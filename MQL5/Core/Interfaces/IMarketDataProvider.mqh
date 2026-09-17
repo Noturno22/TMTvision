@@ -31,9 +31,16 @@ public:
    // Returns the current ask price
    virtual double Ask() const = 0;
    
-   // Returns ATR value for the given period
-   virtual double GetATR(int period) const = 0;
-   
-   // Returns the symbol this provider is bound to
-   virtual string Symbol() const = 0;
+// Returns ATR value for the given period
+    virtual double GetATR(int period) const = 0;
+
+    // Copies up to `count` recent bars for the given timeframe.
+    // Array is resized and set as-series: index 0 = most recent (forming) bar.
+    virtual bool GetRates(const ENUM_TIMEFRAMES timeframe, MqlRates &rates[], const int count) const = 0;
+
+    // Returns the opening time of the currently forming bar for the timeframe
+    virtual datetime BarOpen(const ENUM_TIMEFRAMES timeframe) const = 0;
+
+    // Returns the symbol this provider is bound to
+    virtual string Symbol() const = 0;
 };

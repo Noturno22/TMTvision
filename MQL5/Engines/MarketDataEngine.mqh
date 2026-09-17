@@ -192,16 +192,33 @@ public:
       return 0;
    }
    
-   //+------------------------------------------------------------------+
-   //| IMarketDataProvider: Symbol                                      |
-   //+------------------------------------------------------------------+
-   string Symbol() const override
-   {
-      return m_symbol;
-   }
-   
-   //+------------------------------------------------------------------+
-   //| Get a populated MarketSnapshot                                   |
+//+------------------------------------------------------------------+
+    //| IMarketDataProvider: GetRates                                    |
+    //+------------------------------------------------------------------+
+    bool GetRates(const ENUM_TIMEFRAMES timeframe, MqlRates &rates[], const int count) const override
+    {
+       ArraySetAsSeries(rates, true);
+       return (CopyRates(m_symbol, timeframe, 0, count, rates) > 0);
+    }
+    
+    //+------------------------------------------------------------------+
+    //| IMarketDataProvider: BarOpen                                     |
+    //+------------------------------------------------------------------+
+    datetime BarOpen(const ENUM_TIMEFRAMES timeframe) const override
+    {
+       return iTime(m_symbol, timeframe, 0);
+    }
+    
+    //+------------------------------------------------------------------+
+    //| IMarketDataProvider: Symbol                                      |
+    //+------------------------------------------------------------------+
+    string Symbol() const override
+    {
+       return m_symbol;
+    }
+    
+    //+------------------------------------------------------------------+
+    //| Get a populated MarketSnapshot                                   |
    //+------------------------------------------------------------------+
    void GetSnapshot(MarketSnapshot &out_snapshot)
    {

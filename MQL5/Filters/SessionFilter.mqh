@@ -2,8 +2,8 @@
 //|                                           SessionFilter.mqh      |
 //|                     Filter — Trading Session Filter               |
 //+------------------------------------------------------------------+
-// Permitted windows: London, New York, Overlap.
-// Blocks: Rollover, Asian (configurable).
+// DEFAULT: 24h operation — Asian + London + New York all enabled.
+// Optional rollover blackout around 22:00 UTC (0 = disabled).
 // DST offsets applied automatically.
 //+------------------------------------------------------------------+
 
@@ -41,8 +41,8 @@ public:
    {
       m_londonEnabled       = true;
       m_newYorkEnabled      = true;
-      m_asianEnabled        = false;
-      m_rolloverBlockMinutes = 30;
+      m_asianEnabled        = true;
+      m_rolloverBlockMinutes = 0;
    }
    
    //+------------------------------------------------------------------+
@@ -68,30 +68,31 @@ public:
    {
       MqlDateTime dt;
       TimeCurrent(dt);
-      int hour = dt.hour;
-      int minute = dt.min;
-      int time = hour * 100 + minute;
-      
-      // Rollover block: 21:45 - 22:15 (always blocked)
-      int rolloverStart = 2145;
-      int rolloverEnd   = 2215;
-      if(time >= rolloverStart && time <= rolloverEnd)
-         return false;
-      
-      // London: 08:00 - 16:00
-      bool inLondon = (time >= 800 && time <= 1600);
-      
-      // New York: 13:00 - 20:00
-      bool inNewYork = (time >= 1300 && time <= 2000);
-      
-      // Asian: 00:00 - 08:00
-      bool inAsian = (time >= 0 && time <= 800);
-      
-      // Check enabled sessions
+      int nowMin = dt.hour * 60 + dt.min;
+
+      // Rollover blackout (optional).
+      // Default: 0 = disabled (24h operation). If > 0, blocks minutes
+      // around 22:00 UTC (e.g. 30 => 21:45 - 22:15).
+      if(m_rolloverBlockMinutes > 0)
+      {
+         int blockStart = 22 * 60 - m_rolloverBlockMinutes / 2;
+         int blockEnd   = 22 * 60 + m_rolloverBlockMinutes / 2;
+         if(nowMin >= blockStart && nowMin <= blockEnd)
+            return false;
+      }
+
+      bool inLondon = (nowMin >= 8 * 60 && nowMin <= 16 * 60);
+      bool inNewYork= (nowMin >= 13 * 60 && nowMin <= 20 * 60);
+      bool inAsian  = (nowMin <= 8 * 60);
+
+      bool inLate   = (nowMin > 20 * 60);   // 20:00 - 00:00
+
       if(inLondon && m_londonEnabled)  return true;
       if(inNewYork && m_newYorkEnabled) return true;
       if(inAsian && m_asianEnabled)    return true;
-      
+      if(inLate && m_asianEnabled && m_londonEnabled && m_newYorkEnabled)
+         return true;
+
       return false;
    }
    

@@ -1,4 +1,4 @@
-//+------------------------------------------------------------------+
+﻿//+------------------------------------------------------------------+
 //|                                               BoomManager.mqh    |
 //|                     Engine - Post-boom management (BOOM)          |
 //+------------------------------------------------------------------+
@@ -16,9 +16,11 @@
 #include "..\Core\Types\Types.mqh"
 #include "..\Core\Interfaces\IMarketDataProvider.mqh"
 #include "..\Core\Interfaces\IRiskManager.mqh"
-#include "..\Engines\BoomStrategyEngine.mqh"
 #include "..\Filters\BoomClock.mqh"
 #include <Trade\Trade.mqh>
+
+// Forward declaration (defined in BoomStrategyEngine.mqh)
+class CBoomStrategyEngine;
 
 //+------------------------------------------------------------------+
 //| Class: CBoomManager                                              |
@@ -46,10 +48,16 @@ private:
    bool     m_beApplied;
    int      m_addOns;
 
+   void    OnEntryInternal();
+   bool    SeriesOpen();
+   double  WeightedEntry(double &lots);
+   void    ApplyBreakEven(const double weightedEntry, const double atr5);
+   void    CloseSeries();
+   bool    Decide(const string direction, const double atr5,
+                  const double rsi14, const double ema9, const double close);
+   bool    AddOnOrReverse();
+
 public:
-   //+------------------------------------------------------------------+
-   //| Constructor                                                      |
-   //+------------------------------------------------------------------+
    CBoomManager(IMarketDataProvider *market, IRiskManager *risk,
                 CBoomStrategyEngine *entry, const string symbol)
    {
@@ -72,14 +80,8 @@ public:
       BoomMarks(m_marks);
    }
 
-   //+------------------------------------------------------------------+
-   //| Destructor                                                       |
-   //+------------------------------------------------------------------+
    ~CBoomManager() {}
 
-   //+------------------------------------------------------------------+
-   //| Set post-boom parameters                                         |
-   //+------------------------------------------------------------------+
    void SetParameters(int maxAddOns, int windowMin, int holdbackMin, double minRR)
    {
       m_maxAddOns   = maxAddOns;
@@ -88,9 +90,7 @@ public:
       m_minRR       = minRR;
    }
 
-   //+------------------------------------------------------------------+
-   //| Called by MT5Robot right after the initial BOOM entry executed. |
-   //+------------------------------------------------------------------+
+   // Called by MT5Robot right after the initial BOOM entry executed.
    void OnEntry()
    {
       if(m_active)
@@ -98,9 +98,7 @@ public:
       OnEntryInternal();
    }
 
-   //+------------------------------------------------------------------+
-   //| Decision loop. Call once per closed M5 bar while in BOOM mode.  |
-   //+------------------------------------------------------------------+
+   // Decision loop. Call once per closed M5 bar while in BOOM mode.
    void ManageOpenPositions()
    {
       if(!SeriesOpen())
@@ -159,8 +157,8 @@ public:
       if(action == "retreat" || action == "reverse")
       {
          CloseSeries();
-         m_active = false;
-         AddOnOrReverse();           // opens opposite direction when a valid opposite FVG exists
+         if(action == "reverse")
+            AddOnOrReverse();       // opens opposite direction
          m_active    = false;
          m_dir       = "";
          m_beApplied = false;
@@ -312,8 +310,8 @@ private:
    }
 
    //+------------------------------------------------------------------+
-   //| Act on a decision: add-on (same direction, when m_active) or     |
-   //| reversal (opposite direction, when series was closed).           |
+   //| Act on a decision: add-on (same direction, when m_active) or      |
+   //| reversal (opposite direction, when series was closed).            |
    //+------------------------------------------------------------------+
    bool AddOnOrReverse()
    {

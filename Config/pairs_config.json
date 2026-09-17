@@ -1,0 +1,20 @@
+{
+  "symbols": [
+    {
+      "symbol": "EURUSD",
+      "atrMultiplier": 1.0,
+      "sessionOverrides": {},
+      "maxSpreadPips": 2.0,
+      "minATR": 5.0,
+      "maxATR": 50.0
+    },
+    {
+      "symbol": "GBPUSD",
+      "atrMultiplier": 1.2,
+      "sessionOverrides": {},
+      "maxSpreadPips": 3.0,
+      "minATR": 7.0,
+      "maxATR": 60.0
+    }
+  ]
+}

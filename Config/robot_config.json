@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "risk": {
+    "riskPerTradePct": 0.5,
+    "maxDailyDrawdownPct": 2.0,
+    "maxWeeklyDrawdownPct": 4.0,
+    "maxConsecLosses": 3,
+    "cooldownMinutes": 60,
+    "stopEquityPct": 20.0,
+    "maxOpenTrades": 2,
+    "minRR": 1.8
+  },
+  "volatility": {
+    "maxSpreadPips": 2.0,
+    "minATR": 5.0,
+    "maxATR": 50.0
+  },
+  "trend": {
+    "emaFast": 20,
+    "emaSlow": 50,
+    "emaMacro": 200,
+    "vwapEnabled": true
+  },
+  "sessions": {
+    "londonEnabled": true,
+    "newYorkEnabled": true,
+    "asianEnabled": false,
+    "rolloverBlockMinutes": 30
+  },
+  "tradeManagement": {
+    "breakevenTriggerATR": 1.0,
+    "trailingATR": 1.0,
+    "partialCloseRatio": 0.5
+  },
+  "logging": {
+    "fileLoggingEnabled": true,
+    "dbLoggingEnabled": true,
+    "dbSocketHost": "127.0.0.1",
+    "dbSocketPort": 9876
+  }
+}

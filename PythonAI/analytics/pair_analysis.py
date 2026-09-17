@@ -1,0 +1,1 @@
+# Per-symbol profitability analysis.

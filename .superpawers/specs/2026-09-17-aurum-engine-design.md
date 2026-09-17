@@ -65,12 +65,14 @@ CLOCK.md (marca de 45 min)          → habilita janela de entrada
 ```
 
 ### Relógio de Sessão (CLOCK.md)
-- O bot **só avalia entradas** quando a hora do servidor Exness coincide com uma marca do
-  CLOCK.md (00:30, 01:15, 02:00, 02:45, …, 23:45 — 32 marcas/dia, escala de 45 minutos).
-- Cada marca abre uma **janela de entrada de 45 minutos**.
+- O bot **só avalia entradas** no **beat exato da marca** do CLOCK.md
+  (00:30, 01:15, 02:00, 02:45, …, 23:45 — 32 marcas/dia, escala de 45 minutos).
+- Como as janelas de 45 min cobririam o dia inteiro contiguamente, o filtro de
+  precisão real é **temporal no beat**: a vela de decisão em M5 fecha exatamente
+  na marca; se as camadas confirmam, a entrada ocorre no preço de fecho dessa vela
+  (== marca), com tolerância configurável (`clock_tolerance_minutes`, padrão 0).
 - **Gestão de trades abertos** (trail, SL/TP, parcial) roda ininterruptamente.
-- As 32 marcas são a lista completa; o relógio é um filtro temporal rígido (hora exata do
-  servidor Exness, não hora local, não hora UTC).
+- Horário de referência: hora do servidor Exness dos timestamps exportados do MT5.
 
 ## 5. Regras de Risco e Dimensionamento
 

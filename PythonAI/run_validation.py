@@ -1,0 +1,92 @@
+import argparse
+from pathlib import Path
+
+import pandas as pd
+
+from strategies.aurum.clock import default_clock_path, load_marks
+from strategies.aurum.engine import run_aurum
+from backtesting.backtester import BacktestConfig, run_backtest
+from backtesting.report import annual_table, compute_metrics
+from backtesting.data_loader import load_mt5_csv
+from backtesting.walk_forward import oos_chunks
+
+APPROVE_PF = 1.3
+APPROVE_SHARPE = 1.2
+CHUNK_DAYS = 30
+WARMUP_DAYS = 30
+
+
+def load_datasets(data_dir: str) -> dict:
+    data_dir = Path(data_dir)
+    out = {}
+    for name in ("XAUUSD_H1.csv", "XAUUSD_M15.csv", "XAUUSD_M5.csv"):
+        p = data_dir / name
+        if not p.exists():
+            raise SystemExit(f"missing {p}; run build_dataset.py first")
+        out[name.split("_")[1].split(".")[0]] = load_mt5_csv(p)
+    return out
+
+
+def run_month_chunks(h1, m15, m5, marks, chunk_days, warmup_days):
+    all_positions = []
+    meta = []
+    for warm, seg in oos_chunks(m5, chunk_days, warmup_days):
+        if warm.empty:
+            continue
+        h1_w = h1[h1.index <= seg.index.min()]
+        m15_w = m15[m15.index <= seg.index.min()]
+        trades = run_aurum(h1_w, m15_w, seg, marks, tolerance_minutes=0)
+        cfg = BacktestConfig()
+        result = run_backtest(seg, trades, cfg)
+        all_positions.extend(result["positions"])
+        metrics = compute_metrics(result["positions"], seg.index, cfg.initial_equity)
+        meta.append({"oos_start": seg.index.min(), "oos_end": seg.index.max(), "n_trades": metrics["n_trades"], "pf": metrics["profit_factor"]})
+    return all_positions, meta
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Walk-forward validation of AURUM Engine (XAUUSD)")
+    ap.add_argument("--data-dir", default="dataset")
+    ap.add_argument("--chunk-days", type=int, default=CHUNK_DAYS)
+    ap.add_argument("--warmup-days", type=int, default=WARMUP_DAYS)
+    ap.add_argument("--report", default="Backtests/Reports/aurum-validation.md")
+    args = ap.parse_args()
+
+    datasets = load_datasets(args.data_dir)
+    marks = load_marks(default_clock_path())
+    positions, chunks = run_month_chunks(
+        datasets["H1"], datasets["M15"], datasets["M5"], marks, args.chunk_days, args.warmup_days
+    )
+    metrics = compute_metrics(positions, datasets["M5"].index)
+    decision = "APPROVED" if metrics["profit_factor"] > APPROVE_PF and metrics["sharpe"] > APPROVE_SHARPE else "REJECTED"
+
+    report = Path(args.report)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    body = [
+        "# AURUM Engine — Walk-Forward Validation",
+        "",
+        f"- **Verdict:** {decision}",
+        f"- **Trades:** {metrics['n_trades']} | **Win rate:** {metrics['win_rate']:.3f}",
+        f"- **Profit factor:** {metrics['profit_factor']:.3f} (aprovado > {APPROVE_PF})",
+        f"- **Sharpe:** {metrics['sharpe']:.3f} (aprovado > {APPROVE_SHARPE})",
+        f"- **Max drawdown:** {metrics['max_drawdown']:.3%}",
+        f"- **Chunks (OOS contínuo):** {len(chunks)}",
+        "",
+        "| OOS início | OOS fim | trades | PF |",
+        "|---|---|---|---|",
+    ]
+    for c in chunks:
+        body.append(f"| {c['oos_start'].date()} | {c['oos_end'].date()} | {c['n_trades']} | {c['pf']:.3f} |")
+    body.append("")
+    body.append("## Por ano")
+    at = annual_table(positions)
+    for _, r in at.iterrows():
+        body.append(f"- {int(r['year'])}: {r['pnl']:.2f}")
+    report.write_text("\n".join(body) + "\n", encoding="utf-8")
+    print(f"Verdict: {decision} | PF={metrics['profit_factor']:.3f} Sharpe={metrics['sharpe']:.3f} trades={metrics['n_trades']}")
+    print(f"Relatório: {report}")
+    return 0 if decision == "APPROVED" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

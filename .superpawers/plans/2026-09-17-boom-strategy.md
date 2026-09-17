@@ -16,7 +16,7 @@
   - [Fixed] Dead `string opposite` removed from `Decide()`.
   - [Fixed] `AddOn()` renamed to `AddOnOrReverse()`, documenting the dual role (add-on + reversal); call sites updated.
   - [Fixed] MAs 21/50/210 added to post-boom `Decide()` (mirror of the new Python `decide()`, now with EMA 21/50/210 and mean-alignment checks) closing the spec-coverage gap.
-  - [Fixed] Test counts updated (13 decision tests; 60 total).
+  - [Fixed] Test counts updated (12 decision tests; 59 total).
 
 ---
 
@@ -385,7 +385,7 @@ def decide(direction, mitigated, rsi14, ema9, ema21, ema50, ema210, close) -> Bo
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `.venv\Scripts\python.exe -m pytest tests/test_boom_decision.py -q`
-Expected: PASS (13 passed)
+Expected: PASS (12 passed)
 
 - [ ] **Step 5: Commit**
 
@@ -1459,7 +1459,7 @@ git commit -m "feat(boom): integrate BOOM mode in MT5Robot (manager + pre-boom e
 - [ ] **Step 1: Full Python test suite**
 
 Run: `.venv\Scripts\python.exe -m pytest -q`
-Expected: PASS - 60 tests (41 anteriores + 6 clock + 13 decision)
+Expected: PASS - 59 tests (41 anteriores + 6 clock + 12 decision)
 
 - [ ] **Step 2: MQL5 compile (MetaEditor)**
 

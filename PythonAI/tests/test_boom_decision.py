@@ -58,7 +58,7 @@ def test_rsi_flat_series():
 
 
 def test_rsi_wilder_smoothed():
-    ups = [1.0] * 10 + [0.0] * 10
+    ups = [1.0] * 14 + [-0.5] * 14  # mixed gains/losses → Wilder RSI in 50-90 band
     closes = []
     close = 100.0
     for up in ups:

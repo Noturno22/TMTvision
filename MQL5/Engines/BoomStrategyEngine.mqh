@@ -21,8 +21,11 @@
 #include "..\Core\Interfaces\IMarketDataProvider.mqh"
 #include "..\Filters\BoomClock.mqh"
 
-#ifndef AURUM_ZONE_EXIT_DEFS
-#define AURUM_ZONE_EXIT_DEFS
+// When both engines are included in MT5Robot.mq5, AURUM is included
+// first and defines AURUM_M5_SECONDS. Keying off that symbol skips
+// the duplicate defs/structs. When compiled standalone the guard
+// is false and the fork remains self-contained.  (AURUM is frozen.)
+#ifndef AURUM_M5_SECONDS
 
 //+------------------------------------------------------------------+
 //| AURUM CONSTANTS (mirror PythonAI strategies/aurum/*)             |
@@ -62,7 +65,7 @@ struct AurumExit
    bool     accept;
 };
 
-#endif   // AURUM_ZONE_EXIT_DEFS
+#endif   // AURUM_M5_SECONDS
 
 //+------------------------------------------------------------------+
 //| Class: CBoomStrategyEngine                                       |
@@ -100,7 +103,10 @@ public:
       m_lastDir          = "";
       m_lastZoneBottom   = 0.0;
       m_lastZoneTop      = 0.0;
-      BoomMarks(m_marks);
+      int boomMarks[];
+      ArrayResize(boomMarks, BOOM_MARKS_COUNT);
+      BoomMarks(boomMarks);
+      ArrayCopy(m_marks, boomMarks);
    }
 
    //+------------------------------------------------------------------+

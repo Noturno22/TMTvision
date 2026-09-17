@@ -1,0 +1,19 @@
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts';
+import { corsHeaders, errorJson, json } from '../_shared/http.ts';
+import { fetchPendingLogic } from './_logic.ts';
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return errorJson('Método não permitido.', 405);
+
+  const deviceKey = req.headers.get('x-device-key') ?? '';
+
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  );
+  const result = await fetchPendingLogic(supabase, deviceKey);
+  return result.ok ? json(result) : errorJson(String(result.error), (result as any).status ?? 400);
+});

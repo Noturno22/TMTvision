@@ -53,8 +53,6 @@ private:
    double  WeightedEntry(double &lots);
    void    ApplyBreakEven(const double weightedEntry, const double atr5);
    void    CloseSeries();
-   bool    Decide(const string direction, const double atr5,
-                  const double rsi14, const double ema9, const double close);
    bool    AddOnOrReverse();
 
 public:

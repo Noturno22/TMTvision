@@ -9,6 +9,39 @@
 #property strict
 
 //+------------------------------------------------------------------+
+//| STRATEGY MODE                                                     |
+//+------------------------------------------------------------------+
+enum StrategyMode
+{
+   STRATEGY_PULLBACK = 0,             // Pullback (legacy)
+   STRATEGY_AURUM    = 1,             // AURUM (multi-layer)
+   STRATEGY_BOOM     = 2              // BOOM (clock marks + pre-boom entry)
+};
+
+input group "=== Strategy Mode ==="
+input StrategyMode InpStrategyMode    = STRATEGY_AURUM; // Strategy
+
+//+------------------------------------------------------------------+
+//| AURUM PARAMETERS                                                 |
+//+------------------------------------------------------------------+
+input group "=== AURUM Strategy ==="
+input double InpAurumMinRR            = 1.5;   // AURUM min risk:reward
+input int    InpAurumClockTolerance   = 0;     // AURUM CLOCK tolerance (min)
+input int    InpAurumMaxZoneAgeBars   = 48;    // AURUM max zone age (M15 bars)
+input double InpAurumSLBufferATR      = 0.25;  // AURUM SL buffer (x ATR5)
+input int    InpAurumMaxOpenTrades    = 1;     // AURUM max open positions
+
+//+------------------------------------------------------------------+
+//| BOOM PARAMETERS                                                   |
+//+------------------------------------------------------------------+
+input group "=== BOOM Strategy ==="
+input int    InpBoomEntryWindowMin = 5;    // BOOM entry window before mark (min)
+input int    InpBoomHoldbackMin    = 1;    // BOOM holdback before mark (min)
+input double InpBoomMinRR          = 1.5;  // BOOM min risk:reward
+input int    InpBoomMaxOpenTrades  = 1;    // BOOM max initial positions
+input int    InpBoomMaxAddOns      = 2;    // BOOM max continuation add-ons
+
+//+------------------------------------------------------------------+
 //| RISK PARAMETERS                                                   |
 //+------------------------------------------------------------------+
 input group "=== Risk Management ==="
@@ -42,10 +75,10 @@ input bool   InpVWAPEnabled          = true;    // Enable VWAP filter
 //| SESSION PARAMETERS                                                |
 //+------------------------------------------------------------------+
 input group "=== Trading Sessions ==="
-input bool   InpLondonEnabled        = true;    // London session
-input bool   InpNewYorkEnabled       = true;    // New York session
-input bool   InpAsianEnabled         = false;   // Asian session
-input int    InpRolloverBlockMinutes = 30;      // Rollover blackout (min)
+input bool   InpLondonEnabled        = true;    // London session (08:00-16:00)
+input bool   InpNewYorkEnabled       = true;    // New York session (13:00-20:00)
+input bool   InpAsianEnabled         = true;    // Asian session (00:00-08:00)
+input int    InpRolloverBlockMinutes = 0;       // Rollover blackout (min) — 0 = disabled (24h)
 
 //+------------------------------------------------------------------+
 //| TRADE MANAGEMENT PARAMETERS                                       |
@@ -99,6 +132,21 @@ bool ValidateConfig()
       Print("[CONFIG] ERROR: MinRR must be >= 1.0");
       return false;
    }
+   if(InpAurumMinRR < 1.0)
+   {
+      Print("[CONFIG] ERROR: AurumMinRR must be >= 1.0");
+      return false;
+   }
+   if(InpAurumMaxZoneAgeBars < 1)
+   {
+      Print("[CONFIG] ERROR: AurumMaxZoneAgeBars must be >= 1");
+      return false;
+   }
+   if(InpAurumMaxOpenTrades < 1)
+   {
+      Print("[CONFIG] ERROR: AurumMaxOpenTrades must be >= 1");
+      return false;
+   }
    if(InpMaxSpreadPips <= 0.0)
    {
       Print("[CONFIG] ERROR: MaxSpreadPips must be positive");
@@ -112,6 +160,36 @@ bool ValidateConfig()
    if(InpEMASlow >= InpEMAMacro)
    {
       Print("[CONFIG] ERROR: EMASlow must be < EMAMacro");
+      return false;
+   }
+   if(InpBoomEntryWindowMin < 2)
+   {
+      Print("[CONFIG] ERROR: BoomEntryWindowMin must be >= 2");
+      return false;
+   }
+   if(InpBoomHoldbackMin < 0)
+   {
+      Print("[CONFIG] ERROR: BoomHoldbackMin must be >= 0");
+      return false;
+   }
+   if(InpBoomEntryWindowMin <= InpBoomHoldbackMin)
+   {
+      Print("[CONFIG] ERROR: BoomEntryWindowMin must be > BoomHoldbackMin");
+      return false;
+   }
+   if(InpBoomMinRR < 1.0)
+   {
+      Print("[CONFIG] ERROR: BoomMinRR must be >= 1.0");
+      return false;
+   }
+   if(InpBoomMaxOpenTrades < 1)
+   {
+      Print("[CONFIG] ERROR: BoomMaxOpenTrades must be >= 1");
+      return false;
+   }
+   if(InpBoomMaxAddOns < 0 || InpBoomMaxAddOns > 5)
+   {
+      Print("[CONFIG] ERROR: BoomMaxAddOns must be between 0 and 5");
       return false;
    }
    

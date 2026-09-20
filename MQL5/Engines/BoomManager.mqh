@@ -44,16 +44,17 @@ private:
    string   m_dir;              // "long" | "short"
    double   m_zoneBottom;
    double   m_zoneTop;
-   double   m_beTriggerATR;     // ATR5 multiple for aggregate BE
-   bool     m_beApplied;
+   bool     m_scalpDone;        // scalp leg closed (TP or SL)
+   bool     m_protectionOn;     // scalp hit TP -> manage the long leg
    int      m_addOns;
 
-   void    OnEntryInternal();
-   bool    SeriesOpen();
-   double  WeightedEntry(double &lots);
-   void    ApplyBreakEven(const double weightedEntry, const double atr5);
-   void    CloseSeries();
-   bool    AddOnOrReverse();
+   // Millisecond cycle (3rd leg on high-prob sets)
+   bool     m_cycleEnabled;
+   double   m_cycleTargetR;     // mini take-profit (x setup risk), default 0.3
+   double   m_cycleLotMult;     // cycle lot = main leg volume x factor
+   bool     m_seriesHighProb;   // this series opened on a high-prob signal
+   double   m_setupRisk;        // initial risk (price) of the long leg
+   datetime m_lastCycleBar;     // last M5 close an open cycle was placed on
 
 public:
    CBoomManager(IMarketDataProvider *market, IRiskManager *risk,
@@ -67,14 +68,20 @@ public:
       m_windowMin    = 5;
       m_holdbackMin  = 1;
       m_minRR        = 1.5;
-      m_beTriggerATR = 1.0;
       m_active       = false;
       m_dir          = "";
       m_zoneBottom   = 0.0;
       m_zoneTop      = 0.0;
-      m_beApplied    = false;
+      m_scalpDone    = false;
+      m_protectionOn = false;
       m_addOns       = 0;
-      m_trade.SetExpertMagicNumber(123456);
+      m_cycleEnabled  = false;
+      m_cycleTargetR  = 0.3;
+      m_cycleLotMult  = 1.0;
+      m_seriesHighProb = false;
+      m_setupRisk     = 0.0;
+      m_lastCycleBar  = 0;
+      m_trade.SetExpertMagicNumber(BOOM_LONG_MAGIC);
       BoomMarks(m_marks);
    }
 
@@ -86,6 +93,27 @@ public:
       m_windowMin   = windowMin;
       m_holdbackMin = holdbackMin;
       m_minRR       = minRR;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Configure the millisecond cycle (3rd leg on high-prob series)    |
+   //+------------------------------------------------------------------+
+   void SetCycleParameters(bool enabled, double targetR, double lotMult)
+   {
+      m_cycleEnabled = enabled;
+      if(targetR > 0.0)
+         m_cycleTargetR = targetR;
+      if(lotMult > 0.0)
+         m_cycleLotMult = lotMult;
+   }
+
+   //+------------------------------------------------------------------+
+   //| True once the scalp leg hit TP: the long leg may now be managed   |
+   //| (break-even + wide trailing) by CTradeEngine.                     |
+   //+------------------------------------------------------------------+
+   bool ProtectionActive() const
+   {
+      return m_protectionOn;
    }
 
    // Called by MT5Robot right after the initial BOOM entry executed.
@@ -101,10 +129,14 @@ public:
    {
       if(!SeriesOpen())
       {
-         m_active    = false;
-         m_dir       = "";
-         m_beApplied = false;
-         m_addOns    = 0;
+         CloseCycle();
+         m_active          = false;
+         m_dir             = "";
+         m_scalpDone       = false;
+         m_protectionOn    = false;
+         m_addOns          = 0;
+         m_seriesHighProb  = false;
+         m_setupRisk       = 0.0;
          return;
       }
 
@@ -121,29 +153,30 @@ public:
       }
 
       MqlRates m5[];
-      if(!m_market.GetRates(PERIOD_M5, m5, 40))
+      if(!m_market.GetRates(PERIOD_M5, m5, 260))
          return;
 
-      double atr5   = Atr5Value(m5);
       double rsi14  = Rsi14Value(m5);
-      double ema9   = EmaValue(m5, 9);
-      double ema21  = EmaValue(m5, 21);
-      double ema50  = EmaValue(m5, 50);
-      double ema210 = EmaValue(m5, 210);
+      double sma9   = SmaValue(m5, 9);
+      double sma21  = SmaValue(m5, 21);
+      double sma210 = SmaValue(m5, 210);
       double lastClose = m5[1].close;
 
-      //--- Aggregate break-even (always after series confirmed)
-      if(!m_beApplied && atr5 > 0.0)
+      //--- Scalp leg resolution: once it closes, decide whether the long
+      //    leg gets protected (BE + wide trailing) or left to its own SL/TP.
+      //    Protection is only switched ON when the scalp closed in profit.
+      if(!m_scalpDone && !ScalpOpen())
       {
-         double lots = 0.0;
-         double wAvg = WeightedEntry(lots);
-         double fav  = (m_dir == "long") ? (lastClose - wAvg) : (wAvg - lastClose);
-         if(fav >= m_beTriggerATR * atr5)
-         {
-            ApplyBreakEven(wAvg, atr5);
-            m_beApplied = true;
-         }
+         m_scalpDone    = true;
+         m_protectionOn = LastScalpWin();
+         Print("[BoomManager] scalp leg closed; long protection ",
+               (m_protectionOn ? "ON (BE + wide trailing)" : "OFF"));
       }
+
+      //--- Millisecond cycle: re-enter on each new M5 bar while the
+      //    high-probability main series keeps running.
+      if(m_cycleEnabled && m_seriesHighProb)
+         ManageCycle(m5);
 
       //--- Decision at/near a mark (just hit within 5 min) or any close
       bool atMark = (MinutesUntilNextMark(MinuteOfDay(m_market.BarOpen(PERIOD_M5)),
@@ -151,16 +184,20 @@ public:
       if(!atMark)
          return;
 
-      string action = Decide(m5, m_dir, rsi14, ema9, ema21, ema50, ema210, lastClose);
+      string action = Decide(m5, m_dir, rsi14, sma9, sma21, sma210, lastClose);
       if(action == "retreat" || action == "reverse")
       {
          CloseSeries();
          if(action == "reverse")
             AddOnOrReverse();       // opens opposite direction
-         m_active    = false;
-         m_dir       = "";
-         m_beApplied = false;
-         m_addOns    = 0;
+         m_active          = false;
+         m_dir             = "";
+         m_scalpDone       = false;
+         m_protectionOn    = false;
+         m_addOns          = 0;
+         m_seriesHighProb  = false;
+         m_setupRisk       = 0.0;
+         m_lastCycleBar    = 0;
       }
       else if(action == "continue")
       {
@@ -178,12 +215,28 @@ private:
       string d; double zb, zt;
       if(!m_entry.GetLastSetup(d, zb, zt))
          return;
-      m_active     = true;
-      m_dir        = d;
-      m_zoneBottom = zb;
-      m_zoneTop    = zt;
-      m_beApplied  = false;
-      m_addOns     = 0;
+      m_active       = true;
+      m_dir          = d;
+      m_zoneBottom   = zb;
+      m_zoneTop      = zt;
+      m_scalpDone    = false;
+      m_protectionOn = false;
+      m_addOns       = 0;
+      m_seriesHighProb = m_entry.GetLastHighProb();
+      m_setupRisk    = 0.0;
+      m_lastCycleBar = 0;
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket <= 0) continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_LONG_MAGIC) continue;
+         double openP = PositionGetDouble(POSITION_PRICE_OPEN);
+         double slP   = PositionGetDouble(POSITION_SL);
+         if(slP > 0.0)
+            m_setupRisk = MathAbs(openP - slP);
+         break;
+      }
    }
 
    //+------------------------------------------------------------------+
@@ -196,7 +249,7 @@ private:
          ulong ticket = PositionGetTicket(i);
          if(ticket <= 0) continue;
          if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
-         if(PositionGetInteger(POSITION_MAGIC) != 123456) continue;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_LONG_MAGIC) continue;
          if(PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) return true;
          if(PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_SELL) return true;
       }
@@ -204,53 +257,49 @@ private:
    }
 
    //+------------------------------------------------------------------+
-   //| Volume-weighted average entry of the series                      |
+   //| Is the scalp leg still open?                                     |
    //+------------------------------------------------------------------+
-   double WeightedEntry(double &lots)
+   bool ScalpOpen()
    {
-      double sum = 0.0;
-      double tot = 0.0;
       for(int i = PositionsTotal() - 1; i >= 0; i--)
       {
          ulong ticket = PositionGetTicket(i);
          if(ticket <= 0) continue;
          if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
-         if(PositionGetInteger(POSITION_MAGIC) != 123456) continue;
-         double vol = PositionGetDouble(POSITION_VOLUME);
-         sum += PositionGetDouble(POSITION_PRICE_OPEN) * vol;
-         tot += vol;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_SCALP_MAGIC) continue;
+         return true;
       }
-      lots = tot;
-      return (tot > 0.0) ? (sum / tot) : 0.0;
+      return false;
    }
 
    //+------------------------------------------------------------------+
-   //| Aggregate break-even: move every series SL to WAvg + buffer      |
+   //| Did the last closed scalp deal finish in profit (TP1 hit)?        |
    //+------------------------------------------------------------------+
-   void ApplyBreakEven(const double weightedEntry, const double atr5)
+   bool LastScalpWin()
    {
-      double digits = (double)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS);
-      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      if(!HistorySelect(0, TimeCurrent()))
+         return false;
+      int n = HistoryDealsTotal();
+      double pnl = 0.0;
+      bool found = false;
+      for(int i = n - 1; i >= 0; i--)
       {
-         ulong ticket = PositionGetTicket(i);
-         if(ticket <= 0) continue;
-         if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
-         if(PositionGetInteger(POSITION_MAGIC) != 123456) continue;
-         long type = PositionGetInteger(POSITION_TYPE);
-         double tp = PositionGetDouble(POSITION_TP);
-         double be = 0.0;
-         if(type == POSITION_TYPE_BUY)
-            be = weightedEntry + atr5 * 0.05;
-         else
-            be = weightedEntry - atr5 * 0.05;
-         be = NormalizeDouble(be, (int)digits);
-         m_trade.PositionModify(ticket, be, tp);
-         Print("[BoomManager] Aggregate break-even #", ticket, " -> ", be);
+         ulong deal = HistoryDealGetTicket(i);
+         if(deal == 0) continue;
+         if(HistoryDealGetString(deal, DEAL_SYMBOL) != m_symbol) continue;
+         if(HistoryDealGetInteger(deal, DEAL_MAGIC) != BOOM_SCALP_MAGIC) continue;
+         if(HistoryDealGetInteger(deal, DEAL_ENTRY) != DEAL_ENTRY_OUT) continue;
+         pnl = HistoryDealGetDouble(deal, DEAL_PROFIT)
+             + HistoryDealGetDouble(deal, DEAL_SWAP)
+             + HistoryDealGetDouble(deal, DEAL_COMMISSION);
+         found = true;
+         break;
       }
+      return (found && pnl > 0.0);
    }
 
    //+------------------------------------------------------------------+
-   //| Close every position of the series                               |
+   //| Close every position of the series (long/add-ons + scalp)        |
    //+------------------------------------------------------------------+
    void CloseSeries()
    {
@@ -259,9 +308,161 @@ private:
          ulong ticket = PositionGetTicket(i);
          if(ticket <= 0) continue;
          if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
-         if(PositionGetInteger(POSITION_MAGIC) != 123456) continue;
+         long magic = PositionGetInteger(POSITION_MAGIC);
+         if(magic != BOOM_LONG_MAGIC && magic != BOOM_SCALP_MAGIC
+            && magic != BOOM_CYCLE_MAGIC) continue;
          m_trade.PositionClose(ticket);
          Print("[BoomManager] Series closed #", ticket);
+      }
+   }
+
+   //+------------------------------------------------------------------+
+   //| Any millisecond-cycle position open?                             |
+   //+------------------------------------------------------------------+
+   bool CycleOpen()
+   {
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket <= 0) continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_CYCLE_MAGIC) continue;
+         return true;
+      }
+      return false;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Current SL of the main (BOOM_LONG) leg; 0 when none              |
+   //+------------------------------------------------------------------+
+   double MainStopLoss()
+   {
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket <= 0) continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_LONG_MAGIC) continue;
+         return PositionGetDouble(POSITION_SL);
+      }
+      return 0.0;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Volume of the open main leg; 0 when none                         |
+   //+------------------------------------------------------------------+
+   double MainVolume()
+   {
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket <= 0) continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_LONG_MAGIC) continue;
+         return PositionGetDouble(POSITION_VOLUME);
+      }
+      return 0.0;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Close any lingering cycle position                               |
+   //+------------------------------------------------------------------+
+   void CloseCycle()
+   {
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket <= 0) continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol) continue;
+         if(PositionGetInteger(POSITION_MAGIC) != BOOM_CYCLE_MAGIC) continue;
+         m_trade.PositionClose(ticket);
+         Print("[BoomManager] Cycle closed #", ticket);
+      }
+   }
+
+   //+------------------------------------------------------------------+
+   //| Millisecond cycle re-entry: while the high-prob main series is   |
+   //| open, place one fresh cycle per new M5 bar when the micro-trend  |
+   //| still runs (SMA9>SMA21 and close on the right side). Same SL as  |
+   //| the main leg; mini-TP = m_cycleTargetR x setup risk.             |
+   //+------------------------------------------------------------------+
+   void ManageCycle(MqlRates &m5[])
+   {
+      if(!SeriesOpen() || CycleOpen())
+         return;
+      if(m_setupRisk <= 0.0)
+         return;
+      datetime barClose = m5[1].time + AURUM_M5_SECONDS;
+      if(m_lastCycleBar != 0 && barClose <= m_lastCycleBar)
+         return;
+
+      double sma9  = SmaValue(m5, 9);
+      double sma21 = SmaValue(m5, 21);
+      double close = m5[1].close;
+      if(m_dir == "long")
+      {
+         if(!(sma9 > sma21 && close > sma9))
+            return;
+      }
+      else
+      {
+         if(!(sma9 < sma21 && close < sma9))
+            return;
+      }
+
+      double entry = (m_dir == "long") ? m_market.Ask() : m_market.Bid();
+      int digits = (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS);
+      double sl = MainStopLoss();
+      if(m_dir == "long")
+      {
+         if(sl <= 0.0 || sl >= entry)
+            sl = entry - m_setupRisk;
+         if(sl >= entry)
+            return;
+      }
+      else
+      {
+         if(sl <= 0.0 || sl <= entry)
+            sl = entry + m_setupRisk;
+         if(sl <= entry)
+            return;
+      }
+
+      double tp = (m_dir == "long") ? entry + m_cycleTargetR * m_setupRisk
+                                    : entry - m_cycleTargetR * m_setupRisk;
+      tp = NormalizeDouble(tp, digits);
+      sl = NormalizeDouble(sl, digits);
+
+      // Route the cycle re-entry through the RiskEngine money box.
+      TradeSignal sig;
+      sig.type        = (m_dir == "long") ? SIGNAL_BUY : SIGNAL_SELL;
+      sig.entryPrice  = entry;
+      sig.stopLoss    = sl;
+      sig.takeProfit  = tp;
+      sig.rrRatio     = (m_setupRisk > 0) ? m_cycleTargetR : 0.0;
+      sig.highProb    = true;
+      sig.reason      = "BOOM minute-cycle 0.3R";
+
+      RiskDecision rd = m_risk.Approve(sig);
+      if(!rd.approved || rd.approvedLotSize <= 0)
+      {
+         Print("[BoomManager] cycle blocked: ", rd.blockReason);
+         return;
+      }
+
+      double legLot = MathMax(SymbolInfoDouble(m_symbol, SYMBOL_VOLUME_MIN),
+                              rd.approvedLotSize);
+      m_trade.SetExpertMagicNumber(BOOM_CYCLE_MAGIC);
+      bool ok = false;
+      if(m_dir == "long")
+         ok = m_trade.Buy(legLot, m_symbol, entry, sl, tp, "BOOM minute-cycle 0.3R");
+      else
+         ok = m_trade.Sell(legLot, m_symbol, entry, sl, tp, "BOOM minute-cycle 0.3R");
+      if(ok)
+      {
+         m_lastCycleBar = barClose;
+         Print("[BoomManager] cycle re-entry ", m_dir, " lot ",
+               DoubleToString(legLot, 2), " tp ", DoubleToString(tp, 6));
       }
    }
 
@@ -269,8 +470,8 @@ private:
    //| Continuation decision (mirror PythonAI strategies/boom/decision)|
    //+------------------------------------------------------------------+
    string Decide(MqlRates &m5[], const string direction, const double rsi14,
-                 const double ema9, const double ema21, const double ema50,
-                 const double ema210, const double close)
+                 const double sma9, const double sma21,
+                 const double sma210, const double close)
    {
       // FVG mitigated: any of last 3 closed M5 bars swept the full gap
       bool mitigated = false;
@@ -290,18 +491,18 @@ private:
 
       if(direction == "long")
       {
-         if(!mitigated && rsi14 >= 50.0 && close > ema9 && close > ema21
-            && ema50 > ema210)
+         if(!mitigated && rsi14 >= 50.0 && close > sma9 && close > sma21
+            && sma21 > sma210)
             return "continue";
-         if(mitigated && rsi14 < 50.0 && close < ema9)
+         if(mitigated && rsi14 < 50.0 && close < sma9)
             return "retreat";
       }
       else
       {
-         if(!mitigated && rsi14 <= 50.0 && close < ema9 && close < ema21
-            && ema50 < ema210)
+         if(!mitigated && rsi14 <= 50.0 && close < sma9 && close < sma21
+            && sma21 < sma210)
             return "continue";
-         if(mitigated && rsi14 > 50.0 && close > ema9)
+         if(mitigated && rsi14 > 50.0 && close > sma9)
             return "retreat";
       }
       return "wait";
@@ -369,26 +570,16 @@ private:
       return 100.0 - 100.0 / (1.0 + avgGain / avgLoss);
    }
 
-   double EmaValue(MqlRates &rates[], const int period)
+   double SmaValue(MqlRates &rates[], const int period)
    {
       int n = ArraySize(rates);
-      int count = n - 1;
-      if(count < 1)
+      int m = MathMin(period, n - 1);
+      if(m < 1)
          return 0.0;
-      double c[];
-      ArrayResize(c, count);
-      for(int k = 0; k < count; k++)
-         c[k] = rates[n - 1 - k].close;
-      if(count < period)
-         return c[count - 1];
-      double alpha = 2.0 / (period + 1.0);
-      double emaVal = 0.0;
-      for(int k = 0; k < period; k++)
-         emaVal += c[k];
-      emaVal /= period;
-      for(int k = period; k < count; k++)
-         emaVal = alpha * c[k] + (1.0 - alpha) * emaVal;
-      return emaVal;
+      double sum = 0.0;
+      for(int k = 1; k < 1 + m; k++)
+         sum += rates[k].close;
+      return sum / m;
    }
 
    double Atr5Value(MqlRates &rates[])

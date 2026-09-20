@@ -17,3 +17,36 @@ def sweep_recent(df: pd.DataFrame, now, lookback_minutes: int = 15) -> bool:
     span = pd.Timedelta(minutes=lookback_minutes)
     sweeps = find_sweeps(df.iloc[-DETECT_BARS:], lookback=DETECT_BARS)
     return any((now - s.time) <= span for s in sweeps)
+
+
+_POC_BUCKET = 0.25  # price bucket width in session $
+
+
+def _poc_from_df(df: pd.DataFrame) -> float:
+    if "volume" not in df.columns or df["volume"].sum() <= 0:
+        return float("nan")
+    buckets = {}
+    for lo, hi, vol in zip(df["high"], df["low"], df["volume"]):
+        mid = (hi + lo) / 2.0
+        b = round(mid / _POC_BUCKET)
+        buckets[b] = buckets.get(b, 0.0) + float(vol)
+    if not buckets:
+        return float("nan")
+    return max(buckets, key=buckets.get) * _POC_BUCKET
+
+
+def poc_mitigated(df: pd.DataFrame, now) -> str:
+    """'long' if price closed above session POC, 'short' below, None otherwise."""
+    if df.empty:
+        return None
+    day = pd.Timestamp(now).normalize()
+    session = df[df.index >= day] if (df.index >= day).any() else df
+    poc = _poc_from_df(session)
+    if pd.isna(poc):
+        return None
+    close = session.iloc[-1]["close"]
+    if close > poc:
+        return "long"
+    if close < poc:
+        return "short"
+    return None

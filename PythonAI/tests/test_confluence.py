@@ -56,3 +56,37 @@ def test_sweep_noise_window_is_false():
         (100.5, 100.2, 100.4), (100.6, 100.3, 100.5),
     ]])
     assert sweep_recent(df, df.index[-1], lookback_minutes=30) is False
+
+
+def test_poc_mitigated_above():
+    from strategies.boom.confluence import poc_mitigated
+    df = _df([
+        {"high": 100.0, "low": 99.0, "close": 99.5, "volume": 10},
+        {"high": 100.2, "low": 99.2, "close": 99.8, "volume": 50},   # heavy zone here
+        {"high": 100.4, "low": 99.8, "close": 100.3, "volume": 10},  # above POC
+        {"high": 100.5, "low": 100.1, "close": 100.4, "volume": 10},
+    ])
+    assert poc_mitigated(df, df.index[-1]) == "long"
+
+
+def test_poc_below_is_short():
+    from strategies.boom.confluence import poc_mitigated
+    df = _df([
+        {"high": 100.0, "low": 99.0, "close": 99.5, "volume": 10},
+        {"high": 100.2, "low": 99.2, "close": 99.8, "volume": 50},
+        {"high": 99.4, "low": 98.8, "close": 99.0, "volume": 10},    # below POC
+        {"high": 99.2, "low": 98.7, "close": 98.9, "volume": 10},
+    ])
+    assert poc_mitigated(df, df.index[-1]) == "short"
+
+
+def test_poc_reshapes_session_from_0000():
+    from strategies.boom.confluence import poc_mitigated
+    # bars straddle midnight: new day starts fresh (bar 3 is first of day 2)
+    idx = pd.date_range("2024-01-04 23:50", periods=3, freq="5min")
+    df = pd.DataFrame(
+        [{"high": 100.0, "low": 99.0, "close": 99.5, "volume": 10},
+         {"high": 100.2, "low": 99.2, "close": 99.8, "volume": 10},
+         {"high": 100.4, "low": 100.0, "close": 100.3, "volume": 60}],  # new day heavy
+        index=idx)
+    assert poc_mitigated(df, idx[-1]) == "long"

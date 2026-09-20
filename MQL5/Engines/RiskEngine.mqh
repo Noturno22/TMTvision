@@ -35,6 +35,7 @@ private:
    double m_minRR;
    long   m_magic;
    double m_maxRiskPerLegPct;
+   double m_marginBuffer;
    int    m_lastResetDay;
 
 public:
@@ -61,6 +62,7 @@ public:
       m_minRR              = 1.8;
       m_magic              = 123456;
       m_maxRiskPerLegPct   = 3.0;
+      m_marginBuffer     = 3.0;
       m_lastResetDay       = -1;
    }
    
@@ -85,6 +87,14 @@ public:
       m_maxOpenTrades      = maxOpen;
       m_minRR              = minRR;
       m_maxRiskPerLegPct   = maxRiskPerLegPct;
+   }
+   
+   //+------------------------------------------------------------------+
+   //| Set margin buffer (free margin >= buffer x margin of the lot)    |
+   //+------------------------------------------------------------------+
+   void SetMarginBuffer(double buffer)
+   {
+      m_marginBuffer = buffer;
    }
    
    //+------------------------------------------------------------------+
@@ -203,29 +213,51 @@ public:
          return decision;
       }
 
-      // Min-lot safety: below the broker min-lot the real risk is fixed by
-      // the lot step. Warning only - NEVER blocks a potentially profitable
-      // trade (risk mgmt must not kill the edge).
-      double minLot = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
-      if(lotSize <= minLot + 1e-9)
+      // Min-lot money box: se UMA perna a 0.01 risco mais que o box por perna
+      // (saldo x InpMaxRiskPerLegPct), PULA o setup (HARD). Antes era
+      // WARN-only e deixava o risco desancorado do saldo.
+      double tV = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_VALUE);
+      double tS = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_SIZE);
+      double mL = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
+      double legRisk = (tV > 0 && tS > 0 && mL > 0) ? slPips * (tV / tS) * mL : 0.0;
+      double perLegBox = AccountInfoDouble(ACCOUNT_BALANCE) * (m_maxRiskPerLegPct / 100.0);
+      if(legRisk > perLegBox)
       {
-         double tickValue    = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_VALUE);
-         double tickSize     = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_SIZE);
-         double contractSize = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_CONTRACT_SIZE);
-         double actualRisk   = 0.0;
-         if(tickValue > 0 && tickSize > 0)
-            actualRisk = slPips * (contractSize * tickValue / tickSize) * minLot;
-         double maxLegRisk = AccountInfoDouble(ACCOUNT_BALANCE) * (m_maxRiskPerLegPct / 100.0);
-         if(actualRisk > maxLegRisk)
-         {
-            Print("[RiskEngine] WARN: min-lot risk ", DoubleToString(actualRisk, 2),
-                  " > ", DoubleToString(maxLegRisk, 2),
-                  " (leg cap ", DoubleToString(m_maxRiskPerLegPct, 1), "%) - NOT blocking");
-         }
+         decision.blockReason = "min-lot leg risk " + DoubleToString(legRisk, 2) +
+                                " > box " + DoubleToString(perLegBox, 2) +
+                                " (per-leg " + DoubleToString(m_maxRiskPerLegPct, 1) + "%)";
+         return decision;
       }
-      
+
+      // Adaptive legs: quantas pernas o orcamento do setup comporta (1-3).
+      double setupBudget = AccountInfoDouble(ACCOUNT_BALANCE) * (m_riskPerTradePct / 100.0);
+      int n = (int)MathFloor(setupBudget / legRisk);   // legRisk > 0 (passou o box)
+      decision.adaptiveLegs = MathMax(1, MathMin(n, 3));
+
+      // Per-leg volume: slice do orcamento (NAO o lote cheio por perna).
+      decision.approvedLotSize = AdaptiveLegLotSize(decision.adaptiveLegs, legRisk);
+      if(decision.approvedLotSize <= 0)
+      {
+         decision.blockReason = "adaptive lot size is zero";
+         return decision;
+      }
+      lotSize = decision.approvedLotSize;
+
+      // Margin guard: precisa de free margin >= buffer x margem do lote.
+      double marginReq = 0.0;
+      ENUM_ORDER_TYPE otype = (signal.type == SIGNAL_SELL) ? ORDER_TYPE_SELL : ORDER_TYPE_BUY;
+      if(!OrderCalcMargin(otype, Symbol(), lotSize, signal.entryPrice, marginReq))
+         marginReq = 0.0;
+      double freeMargin = AccountInfoDouble(ACCOUNT_MARGIN_FREE);
+      if(marginReq > 0 && (freeMargin <= 0 || freeMargin < marginReq * m_marginBuffer))
+      {
+         decision.blockReason = "not enough free margin (" +
+                                DoubleToString(freeMargin, 2) + " < " +
+                                DoubleToString(marginReq * m_marginBuffer, 2) + ")";
+         return decision;
+      }
+
       decision.approved       = true;
-      decision.approvedLotSize = lotSize;
       return decision;
    }
    
@@ -291,17 +323,19 @@ public:
       double balance = AccountInfoDouble(ACCOUNT_BALANCE);
       double riskAmount = balance * (m_riskPerTradePct / 100.0);
       
-      // Get symbol info
-      string symbol = Symbol();
-      double tickValue = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE);
-      double tickSize  = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE);
-      double contractSize = SymbolInfoDouble(symbol, SYMBOL_TRADE_CONTRACT_SIZE);
-      
-      if(tickValue == 0 || tickSize == 0 || stopLossPips == 0)
-         return 0;
-      
-      double pipValue = contractSize * tickValue / tickSize;
-      double slValue = stopLossPips * pipValue;
+       // Get symbol info
+       string symbol = Symbol();
+       double tickValue = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE);
+       double tickSize  = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE);
+       
+       if(tickValue == 0 || tickSize == 0 || stopLossPips == 0)
+          return 0;
+       
+       // tickValue is quoted PER LOT (1.0) by MT5; value per price-unit per
+       // lot is (tickValue / tickSize). Do NOT multiply by contractSize again
+       // (that caused a ~100x inflation on XAUUSD, collapsing sizing to min-lot).
+       double pipValue = tickValue / tickSize;
+       double slValue = stopLossPips * pipValue;
       
       if(slValue == 0)
          return 0;
@@ -321,7 +355,31 @@ public:
       
       return NormalizeDouble(rawLots, 2);
    }
-   
+
+private:
+   //+------------------------------------------------------------------+
+   //| Adaptive per-leg volume for a BOOM split (private helper)        |
+   //| Lot de CADA perna = slice do orcamento do setup dividido por N.  |
+   //+------------------------------------------------------------------+
+   double AdaptiveLegLotSize(int nLegs, double legRiskCashMinLot)
+   {
+      if(nLegs <= 0 || legRiskCashMinLot <= 0)
+         return 0.0;
+      double balance  = AccountInfoDouble(ACCOUNT_BALANCE);
+      double budget   = balance * (m_riskPerTradePct / 100.0);
+      double share    = budget / nLegs;
+      double units    = share / legRiskCashMinLot;   // 1.0 => um lote minimo
+      double minLot   = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
+      double maxLot   = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MAX);
+      double lotStep  = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_STEP);
+      double lots     = MathMax(1.0, MathFloor(units / lotStep) * lotStep);
+      lots = MathMin(maxLot, lots * minLot);
+      if(lotStep > 0)
+         lots = MathFloor(lots / lotStep) * lotStep;
+      return NormalizeDouble(MathMax(minLot, lots), 2);
+   }
+
+public:
    //+------------------------------------------------------------------+
    //| Record trade outcome for consecutive loss tracking               |
    //+------------------------------------------------------------------+

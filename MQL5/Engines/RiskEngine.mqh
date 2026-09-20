@@ -33,6 +33,9 @@ private:
    double m_stopEquityPct;
    int    m_maxOpenTrades;
    double m_minRR;
+   long   m_magic;
+   double m_maxRiskPerLegPct;
+   int    m_lastResetDay;
 
 public:
    //+------------------------------------------------------------------+
@@ -56,6 +59,9 @@ public:
       m_stopEquityPct      = 20.0;
       m_maxOpenTrades      = 2;
       m_minRR              = 1.8;
+      m_magic              = 123456;
+      m_maxRiskPerLegPct   = 3.0;
+      m_lastResetDay       = -1;
    }
    
    //+------------------------------------------------------------------+
@@ -68,7 +74,7 @@ public:
    //+------------------------------------------------------------------+
    void SetParameters(double riskPct, double maxDailyDD, double maxWeeklyDD,
                       int maxConsec, int cooldownMin, double stopEquity,
-                      int maxOpen, double minRR)
+                      int maxOpen, double minRR, double maxRiskPerLegPct)
    {
       m_riskPerTradePct    = riskPct;
       m_maxDailyDrawdownPct = maxDailyDD;
@@ -78,6 +84,7 @@ public:
       m_stopEquityPct      = stopEquity;
       m_maxOpenTrades      = maxOpen;
       m_minRR              = minRR;
+      m_maxRiskPerLegPct   = maxRiskPerLegPct;
    }
    
    //+------------------------------------------------------------------+
@@ -85,6 +92,30 @@ public:
    //+------------------------------------------------------------------+
    void CheckCircuitBreakers() override
    {
+      // Daily reset at 00:05 - run ONCE per calendar day and always refresh
+      // the day-start reference (previously it could re-fire every tick,
+      // corrupting the drawdown baseline). Must run BEFORE the shutdown
+      // early-return so the emergency flag survives only the current session.
+      MqlDateTime dt;
+      TimeCurrent(dt);
+      if(dt.hour == 0 && dt.min >= 5 && dt.day != m_lastResetDay)
+      {
+         m_lastResetDay        = dt.day;
+         m_dailyStartBalance   = AccountInfoDouble(ACCOUNT_BALANCE);
+         if(m_shutdownFlag)
+         {
+            m_shutdownFlag = false;
+            if(m_state == RISK_EMERGENCY)
+               m_state = RISK_NORMAL;
+            Print("[RiskEngine] Emergency shutdown reset - trading resumed (new session)");
+         }
+         else if(m_state == RISK_DAILY_BLOCKED)
+         {
+            m_state = RISK_NORMAL;
+             Print("[RiskEngine] Daily block reset - trading resumed");
+          }
+       }
+
       if(m_shutdownFlag)
          return;
       
@@ -115,20 +146,7 @@ public:
          }
       }
       
-      // Daily reset at 00:05
-      MqlDateTime dt;
-      TimeCurrent(dt);
-      if(dt.hour == 0 && dt.min >= 5)
-      {
-         if(m_state == RISK_DAILY_BLOCKED)
-         {
-            m_state = RISK_NORMAL;
-            m_dailyStartBalance = AccountInfoDouble(ACCOUNT_BALANCE);
-            Print("[RiskEngine] Daily block reset — trading resumed");
-         }
-      }
-      
-      // Cooldown timer check
+       // Cooldown timer check
       if(m_state == RISK_COOLDOWN && TimeCurrent() >= m_cooldownUntil)
       {
          m_state = RISK_NORMAL;
@@ -166,11 +184,13 @@ public:
          return decision;
       }
       
-      // Min RR check
+      // Min RR check — relaxed: strategy already validated RR at bar close.
+      // Live requote (spread) can be marginally below the floor; do NOT block.
       if(signal.rrRatio < m_minRR)
       {
-         decision.blockReason = "RR ratio " + DoubleToString(signal.rrRatio, 2) + " below minimum " + DoubleToString(m_minRR, 1);
-         return decision;
+         Print("[RiskEngine] WARN: live RR ", DoubleToString(signal.rrRatio, 2),
+               " below floor ", DoubleToString(m_minRR, 1),
+               " (accepted - strategy validated at bar close)");
       }
       
       // Calculate lot size
@@ -181,6 +201,27 @@ public:
       {
          decision.blockReason = "Calculated lot size is zero or negative";
          return decision;
+      }
+
+      // Min-lot safety: below the broker min-lot the real risk is fixed by
+      // the lot step. Warning only - NEVER blocks a potentially profitable
+      // trade (risk mgmt must not kill the edge).
+      double minLot = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
+      if(lotSize <= minLot + 1e-9)
+      {
+         double tickValue    = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_VALUE);
+         double tickSize     = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_SIZE);
+         double contractSize = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_CONTRACT_SIZE);
+         double actualRisk   = 0.0;
+         if(tickValue > 0 && tickSize > 0)
+            actualRisk = slPips * (contractSize * tickValue / tickSize) * minLot;
+         double maxLegRisk = AccountInfoDouble(ACCOUNT_BALANCE) * (m_maxRiskPerLegPct / 100.0);
+         if(actualRisk > maxLegRisk)
+         {
+            Print("[RiskEngine] WARN: min-lot risk ", DoubleToString(actualRisk, 2),
+                  " > ", DoubleToString(maxLegRisk, 2),
+                  " (leg cap ", DoubleToString(m_maxRiskPerLegPct, 1), "%) - NOT blocking");
+         }
       }
       
       decision.approved       = true;
@@ -202,6 +243,44 @@ public:
    bool IsShutdown() const override
    {
       return m_shutdownFlag;
+   }
+   
+   //+------------------------------------------------------------------+
+   //| Get the trade magic number (for the on-chart panel)               |
+   //+------------------------------------------------------------------+
+   long GetMagic() const
+   {
+      return m_magic;
+   }
+   
+   //+------------------------------------------------------------------+
+   //| Get a short human text for the current risk state                 |
+   //+------------------------------------------------------------------+
+   string RiskStateText() const
+   {
+      return RiskStateToString(m_state);
+   }
+   
+   //+------------------------------------------------------------------+
+   //| Public accessor: open position count (on-chart panel)             |
+   //+------------------------------------------------------------------+
+   int CountOpenPositions() const
+   {
+      int count = 0;
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket == 0)
+            continue;
+         if(!PositionSelectByTicket(ticket))
+            continue;
+         if(PositionGetString(POSITION_SYMBOL) != _Symbol)
+            continue;
+         if(PositionGetInteger(POSITION_MAGIC) != m_magic)
+            continue;
+         count++;
+      }
+      return count;
    }
    
    //+------------------------------------------------------------------+
@@ -290,7 +369,7 @@ private:
    //+------------------------------------------------------------------+
    //| Convert RiskState to string                                      |
    //+------------------------------------------------------------------+
-   string RiskStateToString(RiskState state)
+   string RiskStateToString(RiskState state) const
    {
       switch(state)
       {

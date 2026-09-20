@@ -24,6 +24,7 @@
 #include "..\Indicators\SweepDetector.mqh"
 #include "..\Indicators\VolumeProfile.mqh"
 #include "..\Indicators\OrderBlock.mqh"
+#include "..\Indicators\StructureContext.mqh"
 
 // When both engines are included in MT5Robot.mq5, AURUM is included
 // first and defines AURUM_M5_SECONDS. Keying off that symbol skips
@@ -94,6 +95,10 @@ private:
    CSweepDetector  m_sweep;
    CVolumeProfile  m_volProfile;
    COrderBlock     m_orderBlock;
+   CStructureContext m_structure;
+   bool              m_structureGate;
+   bool              m_structureBlockedLast;
+   string            m_structureBlockReason;
 
    int      m_marks[BOOM_MARKS_COUNT];
 
@@ -125,6 +130,9 @@ public:
       m_confluenceWindowMax = 0;
       m_sweepMinutes     = 15;
       m_volExpansionMult = 1.5;
+      m_structureGate        = false;
+      m_structureBlockedLast = false;
+      m_structureBlockReason = "";
       m_lastDir          = "";
       m_lastZoneBottom   = 0.0;
       m_lastZoneTop      = 0.0;
@@ -171,6 +179,22 @@ public:
       if(use)
          m_useEmaCross     = false;
    }
+
+   //+------------------------------------------------------------------+
+   //| Wyckoff structure gate config (skip ACC/DIST zones)              |
+   //+------------------------------------------------------------------+
+   void SetStructureConfig(const int minTouches, const double rangeAtrMult,
+                           const double breakoutAtrMult, const int breakoutBars,
+                           const bool gate)
+   {
+      m_structure.Configure(minTouches, rangeAtrMult, breakoutAtrMult,
+                            breakoutBars, 0, "Q5_");
+      m_structureGate        = gate;
+      m_structureBlockedLast = false;
+   }
+
+   bool   IsStructureBlockedLast(void) const { return m_structureBlockedLast; }
+   string StructureBlockReason(void)   const { return m_structureBlockReason; }
 
    //+------------------------------------------------------------------+
    //| Last confirmed setup (zone) for the open series                  |
@@ -300,6 +324,24 @@ if(requirePreBoom)
          SetDiag(StringFormat("L1-L4 M5 warmup %d/%d bars",
                               ArraySize(m5), AURUM_MIN_BARS + 1));
          return false;
+      }
+
+      //--- L2' WYCKOFF STRUCTURE GATE: skip accumulation/distribution zones.
+      //    Só rodado quando L1 post-boom já passou (janela de boom garantida).
+      m_structureBlockedLast = false;
+      m_structureBlockReason = "";
+      if(m_structureGate)
+      {
+         m_structure.Update(m15, m5, ArraySize(m15), ArraySize(m5));
+         if(m_structure.IsEntryBlocked())
+         {
+            m_structureBlockedLast = true;
+            m_structureBlockReason = (m_structure.Phase() == PHASE_ACCUMULATION)
+                                   ? "ACCUMULATION" : "DISTRIBUTION";
+            SetDiag(StringFormat("L2' structure %s (SKIP zone)", m_structureBlockReason));
+            return false;
+         }
+         m_structure.DrawObjects();
       }
 
       //--- L3' confluence OR-gate path (no H1 bias; side from SMA9/21 M5)

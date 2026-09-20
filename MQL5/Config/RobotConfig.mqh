@@ -50,6 +50,13 @@ input double InpBoomOBLevel1             = 0.88; // (reservado p/ fib; não usad
 input double InpBoomOBLevel2             = 0.95; // (reservado p/ fib; não usado nas detectors atuais)
 input bool   InpBoomUseH1BiasWeight      = true; // H1 vira PESO (penaliza confidence), não gate — reservado
 
+input group "=== BOOM Structure (Wyckoff) ==="
+input bool   InpStructureGate             = true;  // skip ACC/DIST zones (hard gate)
+input int    InpStructureMinTouches       = 2;     // touches minimos em LTA/LTB
+input double InpStructureRangeAtrMult     = 1.5;   // altura maxima da faixa (x ATR15)
+input double InpStructureBreakoutAtrMult  = 0.3;   // distancia de rompimento (x ATR5)
+input int    InpStructureBreakoutBars     = 2;     // closes M5 p/ confirmar rompimento
+
 //+------------------------------------------------------------------+
 //| BOOM SPLIT ENTRY (scalp + long legs of the same setup)            |
 //+------------------------------------------------------------------+

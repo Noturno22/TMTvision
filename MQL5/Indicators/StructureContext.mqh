@@ -49,7 +49,7 @@ private:
    int      m_curBar;
    datetime m_curTime, m_baseTime;
 
-   double AtrWilder(const MqlRates &rates[], const int n, const int period, const int rev)
+   double AtrWilder(const MqlRates &rates[], const int n, const int period, const int rev) const
    {
       if(n - rev < period)
          return 0.0;
@@ -65,23 +65,23 @@ private:
       return sum / period;
    }
 
-   double LevelAt(const double basePos, const double basePrice, const double slope, const int pos)
+   double LevelAt(const double basePos, const double basePrice, const double slope, const int pos) const
    {
       return basePrice + slope * (pos - basePos);
    }
 
-   double VolMeanLast(const MqlRates &rates[], const int upto, const int look)
+   double VolMeanLast(const MqlRates &rates[], const int upto, const int look) const
    {
       if(upto <= 0)
          return 0.0;
       int from = MathMax(0, upto - look);
       double s = 0.0;
       for(int k = from; k < upto; k++)
-         s += rates[k].tick_volume;
+         s += (double)rates[k].tick_volume;
       return s / (upto - from);
    }
 
-   bool SpikeAt(const MqlRates &rates[], const int i)
+   bool SpikeAt(const MqlRates &rates[], const int i) const
    {
       double mv = VolMeanLast(rates, i, STRUCTURE_VOL_LOOKBACK);
       if(mv <= 0.0)
@@ -89,10 +89,10 @@ private:
       return (rates[i].tick_volume >= STRUCTURE_VOL_SPIKE_MULT * mv);
    }
 
-   void BuildLines(const int pHiPos[], const double pHiLvl[], const int nHi,
-                   const int pLoPos[], const double pLoLvl[], const int nLo,
+   void BuildLines(const int &pHiPos[], const double &pHiLvl[], const int nHi,
+                   const int &pLoPos[], const double &pLoLvl[], const int nLo,
                    double &ltaBP, double &ltaPr, double &ltaSl, double &ltbBP,
-                   double &ltbPr, double &ltbSl, bool &okLta, bool &okLtb)
+                   double &ltbPr, double &ltbSl, bool &okLta, bool &okLtb) const
    {
       okLta = okLtb = false;
       if(nLo >= 2)
@@ -115,9 +115,9 @@ private:
       }
    }
 
-   int TouchCount(const int pPos[], const double pLvl[], const int nP,
+   int TouchCount(const int &pPos[], const double &pLvl[], const int nP,
                   const double basePos, const double basePrice, const double slope,
-                  const double tol)
+                  const double tol) const
    {
       int cnt = 0;
       for(int i = 0; i < nP - 2; i++)

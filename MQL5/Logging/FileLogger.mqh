@@ -169,6 +169,7 @@ private:
          case EVENT_PARTIAL_CLOSE:      return "PARTIAL_CLOSE";
          case EVENT_RISK_BLOCK:         return "RISK_BLOCK";
          case EVENT_FILTER_BLOCK:       return "FILTER_BLOCK";
+         case EVENT_STRUCTURE_BLOCK:    return "STRUCTURE_BLOCK";
          case EVENT_EMERGENCY_SHUTDOWN: return "EMERGENCY_SHUTDOWN";
          case EVENT_ERROR:              return "ERROR";
          case EVENT_HEARTBEAT:          return "HEARTBEAT";

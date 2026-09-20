@@ -272,6 +272,9 @@ int OnInit()
                          InpBoomHoldbackMin, InpAurumMaxZoneAgeBars, InpAurumSLBufferATR, InpBoomUseEmaCross);
       boom.SetConfluence(InpBoomUseConfluenceFilter, 0, InpBoomSweepMinutes,
                          InpBoomVolExpansionMult);
+      boom.SetStructureConfig(InpStructureMinTouches, InpStructureRangeAtrMult,
+                              InpStructureBreakoutAtrMult, InpStructureBreakoutBars,
+                              InpStructureGate);
       g_entry = boom;
       g_boomEntry = boom;
    }
@@ -436,7 +439,14 @@ datetime m5Bar = g_market.BarOpen(PERIOD_M5);
    // Evaluate entry conditions
    TradeSignal signal = g_entry.Evaluate();
    if(signal.type == SIGNAL_NONE)
+   {
+      if(g_boomEntry != NULL && g_boomEntry.IsStructureBlockedLast())
+      {
+         string structureReason = g_boomEntry.StructureBlockReason();
+         g_fileLog.Log(EVENT_STRUCTURE_BLOCK, _Symbol, structureReason);
+      }
       return;
+   }
    
    // Risk approval
    RiskDecision rd = g_risk.Approve(signal);

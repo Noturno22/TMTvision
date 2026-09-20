@@ -108,3 +108,49 @@ def test_null_flat_market():
     quiet = {"high": 100.0, "low": 99.9, "close": 99.95, "volume": 5}
     df = _df([quiet] * 8)
     assert volatility_moment(df, df.index[-1], expansion_mult=1.4) is None
+
+
+def _m15(rows):
+    idx = pd.date_range("2024-01-05 00:00", periods=len(rows), freq="15min")
+    return pd.DataFrame(rows, index=idx)
+
+
+def test_ob_retracement_long():
+    from strategies.boom.confluence import ob_retracement
+    df = _m15([
+        {"high": 101.2, "low": 100.8, "close": 101.0, "volume": 1},
+        {"high": 100.9, "low": 100.4, "close": 100.6, "volume": 1},
+        {"high": 100.6, "low": 99.6, "close": 100.0, "volume": 1},   # pivot low @00:30
+        {"high": 100.2, "low": 99.7, "close": 100.1, "volume": 1},
+        {"high": 100.4, "low": 99.9, "close": 100.3, "volume": 1},
+        {"high": 101.6, "low": 100.5, "close": 101.4, "volume": 1},  # impulse up
+        {"high": 100.8, "low": 99.9, "close": 100.3, "volume": 1},   # retrace into OB
+    ])
+    assert ob_retracement(df, df.index[-1]) == "long"
+
+
+def test_ob_retracement_short():
+    from strategies.boom.confluence import ob_retracement
+    df = _m15([
+        {"high": 99.8, "low": 99.2, "close": 99.6, "volume": 1},
+        {"high": 100.2, "low": 99.4, "close": 100.1, "volume": 1},
+        {"high": 100.8, "low": 100.4, "close": 100.6, "volume": 1},  # pivot high @00:30
+        {"high": 100.5, "low": 99.8, "close": 100.0, "volume": 1},
+        {"high": 100.3, "low": 99.9, "close": 100.1, "volume": 1},
+        {"high": 99.6, "low": 98.6, "close": 98.9, "volume": 1},     # impulse down
+        {"high": 100.2, "low": 99.6, "close": 99.9, "volume": 1},    # retrace into OB
+    ])
+    assert ob_retracement(df, df.index[-1]) == "short"
+
+
+def test_no_retracement_returns_none():
+    from strategies.boom.confluence import ob_retracement
+    df = _m15([
+        {"high": 99.0, "low": 98.6, "close": 98.8, "volume": 1},
+        {"high": 99.2, "low": 98.9, "close": 99.0, "volume": 1},
+        {"high": 100.0, "low": 99.2, "close": 99.8, "volume": 1},    # steady drift up,
+        {"high": 101.0, "low": 100.4, "close": 100.8, "volume": 1},  # no pivot -> no OB
+        {"high": 101.2, "low": 100.6, "close": 101.0, "volume": 1},
+        {"high": 101.5, "low": 100.9, "close": 101.3, "volume": 1},
+    ])
+    assert ob_retracement(df, df.index[-1]) is None

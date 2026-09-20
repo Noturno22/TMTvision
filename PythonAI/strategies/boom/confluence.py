@@ -79,3 +79,36 @@ def volatility_moment(df: pd.DataFrame, now, expansion_mult: float = 1.5) -> str
         return None
     mid = (boom["high"] + boom["low"]) / 2.0
     return "long" if last["close"] > mid else "short"
+
+
+def _ob_zone(df: pd.DataFrame):
+    """(ob_lo, ob_hi, direction) for the last bull/bear impulse OB, else (None,None,None)."""
+    if len(df) < 6:
+        return None, None, None
+    from strategies.aurum.structure import _pivots
+    p_high, p_low = _pivots(df)
+    closes = df["close"].to_numpy()
+    # bull impulse: last pivot low -> current close above it
+    if p_low and closes[-1] > p_low[-1][1]:
+        base = int(p_low[-1][2])
+        lo = min(df["low"].iloc[max(0, base - 1):base + 2])
+        hi = max(df["high"].iloc[max(0, base - 1):base + 2])
+        return float(lo), float(hi), "bull"
+    # bear impulse: last pivot high -> current close below it
+    if p_high and closes[-1] < p_high[-1][1]:
+        base = int(p_high[-1][2])
+        lo = min(df["low"].iloc[max(0, base - 1):base + 2])
+        hi = max(df["high"].iloc[max(0, base - 1):base + 2])
+        return float(lo), float(hi), "bear"
+    return None, None, None
+
+
+def ob_retracement(df: pd.DataFrame, now):
+    """'long' when price pulled back into the bull OB zone, 'short' for bear, else None."""
+    lo, hi, direction = _ob_zone(df)
+    if lo is None:
+        return None
+    close = df["close"].iloc[-1]
+    if lo <= close <= hi:
+        return "long" if direction == "bull" else "short"
+    return None

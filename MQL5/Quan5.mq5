@@ -93,7 +93,8 @@ void RefreshClosedStats()
          ulong deal = HistoryDealGetTicket(i);
          if(deal == 0) continue;
          if(HistoryDealGetString(deal, DEAL_SYMBOL) != _Symbol) continue;
-         if(HistoryDealGetInteger(deal, DEAL_MAGIC) != 123456) continue;
+         long dealMagic = HistoryDealGetInteger(deal, DEAL_MAGIC);
+         if(dealMagic != BOOM_LONG_MAGIC && dealMagic != BOOM_SCALP_MAGIC) continue;
          if(HistoryDealGetInteger(deal, DEAL_ENTRY) != DEAL_ENTRY_OUT) continue;
          if(HistoryDealGetInteger(deal, DEAL_TYPE) != DEAL_TYPE_BUY &&
             HistoryDealGetInteger(deal, DEAL_TYPE) != DEAL_TYPE_SELL) continue;
@@ -136,29 +137,55 @@ void DrawInfoPanel()
 
    string forced = "";
    if(InpStrategyMode != STRATEGY_BOOM)
-      forced = "  (input was " + EnumToString(InpStrategyMode) + " -> BOOM)";
+      forced = "  (forced BOOM)";
 
    string diag = "no evaluation yet";
    datetime dTime = 0;
    if(g_boomEntry != NULL && g_boomEntry.GetLastDiag(diag, dTime))
       diag += StringFormat(" @%s", TimeToString(dTime, TIME_MINUTES));
 
-   string lines[18];
-   int li = 0;
-   lines[li++] = StringFormat("QUAN5  BOOM-only%s", forced);
-   lines[li++] = StringFormat("%s  TF %s | M5 bar %s",
-                            _Symbol,
-                            EnumToString((ENUM_TIMEFRAMES)Period()),
-                            TimeToString(g_market.BarOpen(PERIOD_M5), TIME_MINUTES));
-   lines[li++] = "last: " + diag;
-   lines[li++] = "risk: "  + ((g_risk.IsShutdown()) ? "SHUTDOWN" : "ok") +
-                " | "  + ((g_risk.IsBlocked())     ? "blocked"  : "free");
-   lines[li++] = StringFormat("balance: %.2f  equity: %.2f",
-                            AccountInfoDouble(ACCOUNT_BALANCE),
-                            AccountInfoDouble(ACCOUNT_EQUITY));
+   color led = PANEL_OK;
+   if(g_risk.IsShutdown())
+      led = PANEL_NEG;
+   else if(g_risk.IsBlocked())
+      led = PANEL_WARN;
 
-   //--- Open positions detail (cheap: positions only, no history scan)
-   string posLines[6];
+   g_panel.Begin(led);
+
+   g_panel.Title("QUAN5 · BOOM" + forced);
+   g_panel.Sub(StringFormat("%s  M5  |  bar open %s",
+                            _Symbol,
+                            TimeToString(g_market.BarOpen(PERIOD_M5), TIME_MINUTES)));
+   g_panel.Divider();
+
+   g_panel.Section("status");
+   bool diagBlocked = (StringFind(diag, "no ") == 0) ||
+                      (StringFind(diag, "NO-") == 0)  ||
+                      (StringFind(diag, "warmup") >= 0);
+   g_panel.Row("last eval", diag, diagBlocked ? PANEL_WARN : PANEL_TEXT);
+
+   g_panel.Section("risk");
+   string guardV = "free";
+   color guardC = PANEL_OK;
+   if(g_risk.IsShutdown())
+   {
+      guardV = "SHUTDOWN";
+      guardC = PANEL_NEG;
+   }
+   else if(g_risk.IsBlocked())
+   {
+      guardV = "blocked";
+      guardC = PANEL_WARN;
+   }
+   g_panel.Row("risk guard", guardV, guardC);
+   g_panel.Row("balance", StringFormat("%.2f", AccountInfoDouble(ACCOUNT_BALANCE)), PANEL_TEXT);
+   g_panel.Row("equity",  StringFormat("%.2f", AccountInfoDouble(ACCOUNT_EQUITY)),  PANEL_TEXT);
+   double marginLevel = AccountInfoDouble(ACCOUNT_MARGIN_LEVEL);
+   if(marginLevel > 0.0)
+      g_panel.Row("margin", StringFormat("%.0f%%", marginLevel),
+                  (marginLevel < 200.0) ? PANEL_WARN : PANEL_TEXT);
+
+   g_panel.Section("positions");
    int openCount = 0;
    for(int i = PositionsTotal() - 1; i >= 0 && openCount < 6; i--)
    {
@@ -167,41 +194,45 @@ void DrawInfoPanel()
       if(PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
       long posType = PositionGetInteger(POSITION_TYPE);
       if(posType != POSITION_TYPE_BUY && posType != POSITION_TYPE_SELL) continue;
-      string dir   = (posType == POSITION_TYPE_BUY) ? "BUY " : "SELL";
-      double lots  = PositionGetDouble(POSITION_VOLUME);
+      string dir  = (posType == POSITION_TYPE_BUY) ? "BUY" : "SELL";
+      double lots = PositionGetDouble(POSITION_VOLUME);
       double entry = PositionGetDouble(POSITION_PRICE_OPEN);
       double sl    = PositionGetDouble(POSITION_SL);
       double tp    = PositionGetDouble(POSITION_TP);
       double prof  = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
-      posLines[openCount] = StringFormat("   %s %.2f lot e%.1f sl%.1f tp%.1f pnl%+.2f",
-                                         dir, lots, entry, sl, tp, prof);
+      g_panel.Raw(StringFormat("%s  %.2f lot  e %.5f  sl %.5f  tp %.5f  %+.2f",
+                               dir, lots, entry, sl, tp, prof),
+                  (prof >= 0.0) ? PANEL_OK : PANEL_NEG);
       openCount++;
    }
-   lines[li++] = StringFormat("open: %d pos", openCount);
-   for(int p = 0; p < openCount && li < ArraySize(lines); p++)
-      lines[li++] = posLines[p];
+   if(openCount == 0)
+      g_panel.Raw("no open positions", PANEL_SUB);
 
-   //--- Closed-deal stats from cache
-   if(g_cClosedCnt > 0 && li < ArraySize(lines))
+   g_panel.Section("closed");
+   if(g_cClosedCnt > 0)
    {
       double winRate = 100.0 * g_cWinCnt / double(g_cClosedCnt);
       double bal0 = AccountInfoDouble(ACCOUNT_BALANCE) - g_cClosedPnl;
       double pct  = (bal0 > 0.0) ? (100.0 * g_cClosedPnl / bal0) : 0.0;
-      lines[li++] = StringFormat("closed: %d  win: %d (%.0f%% pos)",
-                                 g_cClosedCnt, g_cWinCnt, winRate);
-      lines[li++] = StringFormat("P/L: %+.2f (%+.2f%%)  days: %d",
-                                 g_cClosedPnl, pct, g_cUniqueDays);
-      if(li < ArraySize(lines))
-         lines[li++] = StringFormat("last close %s %.2f",
-                                    TimeToString(g_cLastPnlTime, TIME_DATE | TIME_MINUTES),
-                                    g_cLastPnl);
+      color pnlC  = (g_cClosedPnl >= 0.0) ? PANEL_OK : PANEL_NEG;
+
+      g_panel.Row("closed", StringFormat("%d", g_cClosedCnt), PANEL_TEXT);
+      g_panel.Row("wins",   StringFormat("%d (%.1f%%)", g_cWinCnt, winRate), PANEL_TEXT);
+      g_panel.Row("P/L",    StringFormat("%+.2f (%+.2f%%)", g_cClosedPnl, pct), pnlC);
+      if(g_cUniqueDays > 0)
+         g_panel.Row("days", StringFormat("%d", g_cUniqueDays), PANEL_TEXT);
+      g_panel.Row("last close",
+                  StringFormat("%s  %+.2f",
+                               TimeToString(g_cLastPnlTime, TIME_DATE | TIME_MINUTES),
+                               g_cLastPnl),
+                  (g_cLastPnl >= 0.0) ? PANEL_OK : PANEL_NEG);
    }
-   else if(li < ArraySize(lines))
+   else
    {
-      lines[li++] = "closed: 0";
+      g_panel.Raw("no closed deals yet", PANEL_SUB);
    }
 
-   g_panel.Draw(lines);
+   g_panel.Commit();
 }
 
 //+------------------------------------------------------------------+
@@ -237,8 +268,10 @@ int OnInit()
    if(g_strategyMode == STRATEGY_BOOM)
    {
       CBoomStrategyEngine *boom = new CBoomStrategyEngine(g_market);
-      boom.SetParameters(InpBoomMinRR, InpBoomEntryWindowMin, InpBoomHoldbackMin,
-                         InpAurumMaxZoneAgeBars, InpAurumSLBufferATR, InpBoomUseEmaCross);
+      boom.SetParameters(InpBoomMinRR, InpBoomEntryWindowMin, InpBoomWindowMaxMin,
+                         InpBoomHoldbackMin, InpAurumMaxZoneAgeBars, InpAurumSLBufferATR, InpBoomUseEmaCross);
+      boom.SetConfluence(InpBoomUseConfluenceFilter, 0, InpBoomSweepMinutes,
+                         InpBoomVolExpansionMult);
       g_entry = boom;
       g_boomEntry = boom;
    }
@@ -266,21 +299,28 @@ int OnInit()
       g_boomMan = new CBoomManager(g_market, g_risk, g_boomEntry, _Symbol);
       g_boomMan.SetParameters(InpBoomMaxAddOns, InpBoomEntryWindowMin,
                               InpBoomHoldbackMin, InpBoomMinRR);
+      g_boomMan.SetCycleParameters(InpBoomCycleEnable, InpBoomCycleTargetR,
+                                   InpBoomCycleLotMult);
    }
    
    // Configure modules with input parameters
    g_session.SetConfig(InpLondonEnabled, InpNewYorkEnabled, InpAsianEnabled, InpRolloverBlockMinutes);
    g_vol.SetParameters(InpMaxSpreadPips, InpMinATR, InpMaxATR);
-   g_risk.SetParameters(InpRiskPerTradePct, InpMaxDailyDrawdownPct, InpMaxWeeklyDrawdownPct,
-                        InpMaxConsecLosses, InpCooldownMinutes, InpStopEquityPct,
-                        (g_strategyMode == STRATEGY_BOOM)  ? (InpBoomMaxOpenTrades + InpBoomMaxAddOns) :
-                        (g_strategyMode == STRATEGY_AURUM) ? InpAurumMaxOpenTrades :
-                                                              InpMaxOpenTrades,
-                        (g_strategyMode == STRATEGY_BOOM)  ? InpBoomMinRR :
-                        (g_strategyMode == STRATEGY_AURUM) ? InpAurumMinRR :
-                                                              InpMinRR);
+g_risk.SetParameters(InpRiskPerTradePct, InpMaxDailyDrawdownPct, InpMaxWeeklyDrawdownPct,
+                         InpMaxConsecLosses, InpCooldownMinutes, InpStopEquityPct,
+                         (g_strategyMode == STRATEGY_BOOM)  ? (InpBoomMaxOpenTrades + InpBoomMaxAddOns
+                                       + (InpBoomCycleEnable ? 1 : 0)) :
+                         (g_strategyMode == STRATEGY_AURUM) ? InpAurumMaxOpenTrades :
+                                                               InpMaxOpenTrades,
+                         (g_strategyMode == STRATEGY_BOOM)  ? InpBoomMinRR :
+                         (g_strategyMode == STRATEGY_AURUM) ? InpAurumMinRR :
+                                                               InpMinRR,
+                         InpMaxRiskPerLegPct);
    g_trade.SetParameters(InpBreakevenTriggerATR, InpTrailingATR, InpPartialCloseRatio,
-                         InpTrailMinStepATR);
+                          InpTrailMinStepATR);
+   // BOOM split entry: keep long-leg management OFF until the scalp hits TP.
+   if(g_strategyMode == STRATEGY_BOOM && InpBoomSplitEntry)
+      g_trade.SetManageEnabled(false);
    
    // Initialize all modules
    if(!g_market.Initialize())
@@ -310,8 +350,15 @@ int OnInit()
    Print("[EA] Strategy mode: ", EnumToString(InpStrategyMode));
    if(g_strategyMode == STRATEGY_BOOM)
    {
-      Print("[EA] BOOM window=", InpBoomEntryWindowMin, " holdback=", InpBoomHoldbackMin,
+      Print("[EA] BOOM window=", InpBoomEntryWindowMin, "-", InpBoomWindowMaxMin, " holdback=", InpBoomHoldbackMin,
             " minRR=", InpBoomMinRR, " maxAddOns=", InpBoomMaxAddOns);
+Print("[EA] BOOM split=", InpBoomSplitEntry,
+              " scalpR=", InpBoomScalpTargetR, " longR=", InpBoomLongTargetR,
+              " trailAfterScalpATR=", InpBoomTrailAfterScalpATR);
+      Print("[EA] BOOM cycle=", InpBoomCycleEnable,
+              " cycleR=", InpBoomCycleTargetR, " cycleLotMult=", InpBoomCycleLotMult);
+      Print("[EA] margin mode=", (int)AccountInfoInteger(ACCOUNT_MARGIN_MODE),
+            " (1=hedging, 0=netting) — split entry requires hedging");
    }
 
    if(g_panel == NULL)
@@ -374,7 +421,17 @@ datetime m5Bar = g_market.BarOpen(PERIOD_M5);
    // Post-boom management first (decisions, add-ons, retreat)
    if(g_strategyMode == STRATEGY_BOOM && g_boomMan != NULL)
       g_boomMan.ManageOpenPositions();
-   
+
+   // BOOM split entry: the scalp hit TP -> protect the long leg from here on
+   // (break-even + a wide trailing distance, instead of the tight 1-ATR one).
+   if(g_strategyMode == STRATEGY_BOOM && InpBoomSplitEntry && g_boomMan != NULL
+      && g_boomMan.ProtectionActive())
+   {
+      g_trade.SetParameters(InpBreakevenTriggerATR, InpBoomTrailAfterScalpATR,
+                            InpPartialCloseRatio, InpTrailMinStepATR);
+      g_trade.SetManageEnabled(true);
+   }
+
    // Evaluate entry conditions
    TradeSignal signal = g_entry.Evaluate();
    if(signal.type == SIGNAL_NONE)
@@ -389,10 +446,64 @@ datetime m5Bar = g_market.BarOpen(PERIOD_M5);
    }
    
    // Execute trade
-   if(g_trade.Execute(signal, rd.approvedLotSize))
+   bool executed = false;
+   if(g_strategyMode == STRATEGY_BOOM && InpBoomSplitEntry)
    {
-      if(g_strategyMode == STRATEGY_BOOM && g_boomMan != NULL)
+      // Same entry and SL, two targets: scalp at ~1R, long at ~2.75R.
+      double risk   = MathAbs(signal.entryPrice - signal.stopLoss);
+      int    digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
+      TradeSignal longLeg  = signal;
+      TradeSignal scalpLeg = signal;
+      if(signal.type == SIGNAL_BUY)
+      {
+         longLeg.takeProfit  = NormalizeDouble(signal.entryPrice + InpBoomLongTargetR  * risk, digits);
+         scalpLeg.takeProfit = NormalizeDouble(signal.entryPrice + InpBoomScalpTargetR * risk, digits);
+      }
+      else
+      {
+         longLeg.takeProfit  = NormalizeDouble(signal.entryPrice - InpBoomLongTargetR  * risk, digits);
+         scalpLeg.takeProfit = NormalizeDouble(signal.entryPrice - InpBoomScalpTargetR * risk, digits);
+      }
+
+      bool okLong  = g_trade.ExecuteLeg(longLeg,  rd.approvedLotSize, BOOM_LONG_MAGIC);
+      bool okScalp = g_trade.ExecuteLeg(scalpLeg, rd.approvedLotSize, BOOM_SCALP_MAGIC);
+
+      // Millisecond cycle (3rd leg): only on high-prob signals. Same entry/SL
+      // as the main leg, mini-TP = InpBoomCycleTargetR x risk.
+      bool okCycle = false;
+      if(InpBoomCycleEnable && signal.highProb)
+      {
+         TradeSignal cycleLeg = signal;
+         cycleLeg.takeProfit = (signal.type == SIGNAL_BUY)
+            ? NormalizeDouble(signal.entryPrice + InpBoomCycleTargetR * risk, digits)
+            : NormalizeDouble(signal.entryPrice - InpBoomCycleTargetR * risk, digits);
+         double cycleLot = MathMax(SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN),
+                                   NormalizeDouble(rd.approvedLotSize * InpBoomCycleLotMult, 2));
+         okCycle = g_trade.ExecuteLeg(cycleLeg, cycleLot, BOOM_CYCLE_MAGIC);
+      }
+
+      executed = (okLong || okScalp || okCycle);
+
+      Print("[EA] BOOM split entry: long=", okLong, " scalp=", okScalp,
+            " cycle=", okCycle, " highProb=", signal.highProb,
+            " risk=", DoubleToString(risk, 2));
+
+      if(executed)
+      {
+         g_trade.SetManageEnabled(false);   // wait for the scalp TP
+         if(g_boomMan != NULL)
+            g_boomMan.OnEntry();
+      }
+   }
+   else
+   {
+      executed = g_trade.Execute(signal, rd.approvedLotSize);
+      if(executed && g_strategyMode == STRATEGY_BOOM && g_boomMan != NULL)
          g_boomMan.OnEntry();
+   }
+
+   if(executed)
+   {
       g_fileLog.Log(EVENT_ORDER_PLACED, _Symbol, signal.reason);
       if(InpDBLoggingEnabled)
          g_dbLog.Send(EVENT_ORDER_PLACED, signal.reason);

@@ -1,10 +1,11 @@
 //+------------------------------------------------------------------+
 //|                                       BoomStrategyEngine.mqh      |
-//|                Engine — BOOM Pre-Boom Entry Strategy               |
+//|                Engine — BOOM Post-Boom Trend Entry                 |
 //+------------------------------------------------------------------+
-// Port of PythonAI/strategies/boom/* (XAUUSD). Entry during the
-// pre-boom window (bar close 1-5 min before a CLOCK.md mark):
-//   L1 CLOCK   -> pre-boom gate (IsPreBoomWindow from BoomClock)
+// Port of PythonAI/strategies/boom/* (XAUUSD). Entry AFTER a CLOCK.md
+// mark hits: wait `waitAfterMark` minutes for the boom to fire, then
+// ride the dominant trend (H1 bias direction):
+//   L1 CLOCK   -> post-boom gate (IsPostBoomWindow from BoomClock)
 //   L2 H1 bias -> EMA20/50 + ATR dead-zones -> bull/bear/neutral
 //   L3 M15 SMC -> FVG zone selection (age, distance to prev close)
 //   L4 M5 rev  -> momentum absorption + pin/engulf inside zone
@@ -20,6 +21,9 @@
 #include "..\Core\Interfaces\IEntryStrategy.mqh"
 #include "..\Core\Interfaces\IMarketDataProvider.mqh"
 #include "..\Filters\BoomClock.mqh"
+#include "..\Indicators\SweepDetector.mqh"
+#include "..\Indicators\VolumeProfile.mqh"
+#include "..\Indicators\OrderBlock.mqh"
 
 // When both engines are included in MT5Robot.mq5, AURUM is included
 // first and defines AURUM_M5_SECONDS. Keying off that symbol skips
@@ -76,10 +80,20 @@ private:
    IMarketDataProvider *m_market;
 
    double   m_minRR;             // default 1.5
-   int      m_boomWindowMin;     // pre-boom window (min), default 5
-   int      m_boomHoldbackMin;   // holdback (min), default 1
+   int      m_boomWindowMin;     // post-boom wait after mark (min), default 5
+   int      m_boomWindowMax;     // post-boom window cap (min after mark), default 20
+   int      m_boomHoldbackMin;   // upper bound of post-boom window (min), FVG path
    int      m_maxZoneAgeBars;    // default 48 (M15)
    double   m_slBufferATR;       // default 0.25 (x ATR5)
+   bool     m_useEmaCross;       // entry trigger: SMA9/21 M5 cross vs FVG+pin
+   bool     m_useConfluence;     // OR-gate confluence path (mirror run_boom confluence)
+   int      m_confluenceWindowMax;  // post-boom window cap (min), 0 = until next mark
+   int      m_sweepMinutes;      // sweep lookback (min), default 15
+   double   m_volExpansionMult;  // volatility moment: range >= mult * ATR5, default 1.5
+
+   CSweepDetector  m_sweep;
+   CVolumeProfile  m_volProfile;
+   COrderBlock     m_orderBlock;
 
    int      m_marks[BOOM_MARKS_COUNT];
 
@@ -87,6 +101,11 @@ private:
    string   m_lastDir;
    double   m_lastZoneBottom;
    double   m_lastZoneTop;
+   bool     m_lastHighProb;   // last signal cleared all 4 confirmation layers
+
+   // Last evaluation decision (reason), consumed by the chart info panel
+   string   m_lastDiag;
+   datetime m_lastDiagTime;
 
 public:
    //+------------------------------------------------------------------+
@@ -97,12 +116,21 @@ public:
       m_market           = market;
       m_minRR            = 1.5;
       m_boomWindowMin    = 5;
+      m_boomWindowMax    = 20;
       m_boomHoldbackMin  = 1;
       m_maxZoneAgeBars   = 48;
       m_slBufferATR      = 0.25;
+      m_useEmaCross      = true;
+      m_useConfluence    = false;
+      m_confluenceWindowMax = 0;
+      m_sweepMinutes     = 15;
+      m_volExpansionMult = 1.5;
       m_lastDir          = "";
       m_lastZoneBottom   = 0.0;
       m_lastZoneTop      = 0.0;
+      m_lastHighProb     = false;
+      m_lastDiag         = "";
+      m_lastDiagTime     = 0;
       int boomMarks[];
       ArrayResize(boomMarks, BOOM_MARKS_COUNT);
       BoomMarks(boomMarks);
@@ -117,14 +145,31 @@ public:
    //+------------------------------------------------------------------+
    //| Set BOOM parameters                                              |
    //+------------------------------------------------------------------+
-   void SetParameters(double minRR, int boomWindowMin, int boomHoldbackMin,
-                      int maxZoneAgeBars, double slBufferATR)
+   void SetParameters(double minRR, int boomWindowMin, int boomWindowMax,
+                      int boomHoldbackMin, int maxZoneAgeBars, double slBufferATR, bool useEmaCross = true)
    {
       m_minRR            = minRR;
       m_boomWindowMin    = boomWindowMin;
-      m_boomHoldbackMin  = boomHoldbackMin;
+      m_boomWindowMax    = (boomWindowMax < boomWindowMin) ? boomWindowMin : boomWindowMax;
+      m_boomHoldbackMin  = (boomHoldbackMin < boomWindowMin) ? boomWindowMin : boomHoldbackMin;
       m_maxZoneAgeBars   = maxZoneAgeBars;
       m_slBufferATR      = slBufferATR;
+      m_useEmaCross      = useEmaCross;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Enable the confluence OR-gate path (mirror of run_boom           |
+   //| confluence=True). Disables the SMA-cross path.                   |
+   //+------------------------------------------------------------------+
+   void SetConfluence(const bool use, const int confluenceWindowMax = 0,
+                      const int sweepMinutes = 15, const double volExpansionMult = 1.5)
+   {
+      m_useConfluence      = use;
+      m_confluenceWindowMax = (confluenceWindowMax < 0) ? 0 : confluenceWindowMax;
+      m_sweepMinutes       = (sweepMinutes < 1) ? 1 : sweepMinutes;
+      m_volExpansionMult   = (volExpansionMult < 1.0) ? 1.0 : volExpansionMult;
+      if(use)
+         m_useEmaCross     = false;
    }
 
    //+------------------------------------------------------------------+
@@ -138,6 +183,26 @@ public:
       zoneBottom = m_lastZoneBottom;
       zoneTop    = m_lastZoneTop;
       return true;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Last evaluation decision (for the chart info panel)              |
+   //+------------------------------------------------------------------+
+   bool GetLastDiag(string &text, datetime &t) const
+   {
+      if(m_lastDiag == "")
+         return false;
+      text = m_lastDiag;
+      t    = m_lastDiagTime;
+      return true;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Last signal cleared all 4 confirmation layers (cycle gate)       |
+   //+------------------------------------------------------------------+
+   bool GetLastHighProb() const
+   {
+      return m_lastHighProb;
    }
 
    //+------------------------------------------------------------------+
@@ -157,7 +222,7 @@ public:
    }
 
    //+------------------------------------------------------------------+
-   //| Recurring evaluation for add-ons / reversals (no pre-boom gate). |
+   //| Recurring evaluation for add-ons / reversals (no post-boom gate). |
    //| requiredDirection: "long" | "short" | "" (any).                 |
    //+------------------------------------------------------------------+
    bool EvaluateNow(const string requiredDirection, TradeSignal &out_signal)
@@ -173,44 +238,90 @@ public:
 
 private:
    //+------------------------------------------------------------------+
+   //| Record the last evaluation decision                              |
+   //+------------------------------------------------------------------+
+   void SetDiag(const string text)
+   {
+      m_lastDiag     = text;
+      m_lastDiagTime = TimeCurrent();
+   }
+
+   //+------------------------------------------------------------------+
    //| Shared evaluation logic (L2-L4 identical to AURUM)               |
    //+------------------------------------------------------------------+
    bool EvaluateInternal(const bool requirePreBoom, const string forceDirection,
                          TradeSignal &signal)
    {
-      //--- L1 CLOCK: the closed M5 bar must end in the pre-boom window
+      //--- L1 CLOCK: the closed M5 bar must be at least m_boomWindowMin
+      //    minutes AFTER a mark has fired (post-boom gate).
       datetime decisionClose = m_market.BarOpen(PERIOD_M5);
       if(decisionClose <= 0)
          return false;
-      if(requirePreBoom)
-      {
-         if(!IsPreBoomWindow(decisionClose, m_boomWindowMin, m_boomHoldbackMin, m_marks))
-            return false;
-      }
+if(requirePreBoom)
+         {
+            bool inWindow = IsPostBoomWindowUntilNextMark(decisionClose, m_boomWindowMin, m_marks);
+            if(!inWindow)
+            {
+               SetDiag(StringFormat("L1 post-boom wait +%d min @%s",
+                                    m_boomWindowMin,
+                                    TimeToString(decisionClose, TIME_MINUTES)));
+               return false;
+            }
+            Print("[BOOM-DIAG] L1 post-boom full-cycle @", TimeToString(decisionClose, TIME_MINUTES));
+            SetDiag(StringFormat("post-boom +%d min .. next mark @%s", m_boomWindowMin,
+                                 TimeToString(decisionClose, TIME_MINUTES)));
+         }
 
       datetime decisionOpen = decisionClose - AURUM_M5_SECONDS;
 
       //--- Rates (series order, index 0 = newest/forming pane)
       MqlRates h1[];
-      if(!m_market.GetRates(PERIOD_H1, h1, 200))
+      if(!m_market.GetRates(PERIOD_H1, h1, 260))
+      {
+         SetDiag("no H1 rates");
          return false;
+      }
 
       MqlRates m15[];
       if(!m_market.GetRates(PERIOD_M15, m15, 150))
+      {
+         SetDiag("no M15 rates");
          return false;
+      }
 
       MqlRates m5[];
       if(!m_market.GetRates(PERIOD_M5, m5, 80))
+      {
+         SetDiag("no M5 rates");
          return false;
+      }
+      if(ArraySize(m5) < AURUM_MIN_BARS + 1)
+      {
+         SetDiag(StringFormat("L1-L4 M5 warmup %d/%d bars",
+                              ArraySize(m5), AURUM_MIN_BARS + 1));
+         return false;
+      }
+
+      //--- L3' confluence OR-gate path (no H1 bias; side from SMA9/21 M5)
+      if(m_useConfluence)
+         return EvaluateConfluence(m5, m15, decisionClose, signal);
 
       //--- L2 H1 bias (merged as-of decision bar open)
       int h1Shift = LastClosedH1Shift(h1, decisionOpen);
       if(h1Shift < 0)
+      {
+         SetDiag("no closed H1 bar for bias");
          return false;
+      }
 
       string dir = BiasDirection(h1, h1Shift);
       if(dir == "neutral")
+      {
+         Print("[BOOM-DIAG] L2 bias neutral @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("L2 H1 bias neutral @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
          return false;
+      }
 
       if(forceDirection != "")
       {
@@ -220,7 +331,22 @@ private:
             return false;
       }
 
-      //--- L3 M15 FVG zones
+      //--- L3/L4/order: EMA-cross trigger (default) or classic FVG path
+      double atr5 = AtrValue(m5, 5, 1);
+      if(atr5 <= 0.0)
+      {
+         SetDiag(StringFormat("L4 ATR unavailable @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
+      if(m_useEmaCross)
+      {
+         string candDirEma = (dir == "bull") ? "long" : "short";
+         return EvaluateEmaCross(m5, m15, candDirEma, signal);
+      }
+
+      //--- L3 M15 FVG zones (classic path)
       AurumZone zones[];
       int zoneCount = BuildFVGs(m15, zones);
 
@@ -229,22 +355,35 @@ private:
       AurumZone zone;
       bool hasZone = ChooseZone(zones, zoneCount, dir, prevClose, decisionClose, zone);
       if(!hasZone)
+      {
+         Print("[BOOM-DIAG] L3 no FVG zone (", dir, ") @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("L3 no M15 FVG zone (%s) @%s", dir,
+                              TimeToString(decisionClose, TIME_MINUTES)));
          return false;
-
-      //--- L4 M5 confirmation on decision bar (shift 1)
-      double atr5 = AtrValue(m5, 5, 1);
-      if(atr5 <= 0.0)
-         return false;
+      }
 
       if(!MomentumOk(m5))
+      {
+         SetDiag(StringFormat("L4 M5 momentum flat @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
          return false;
+      }
 
       if(!ZoneTouch(m5, zone))
+      {
+         SetDiag(StringFormat("L4 M5 no zone touch @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
          return false;
+      }
 
       string candDir = (dir == "bull") ? "long" : "short";
       if(!(IsPin(m5[1], candDir) || IsEngulfing(m5[1], m5[2], candDir)))
+      {
+         Print("[BOOM-DIAG] L4 no candlestick ", candDir, " @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("L4 no %s candlestick @%s", candDir,
+                              TimeToString(decisionClose, TIME_MINUTES)));
          return false;
+      }
 
       //--- Order model
       double swings[]; ArrayResize(swings, 48);
@@ -254,7 +393,13 @@ private:
 
       AurumExit ex = BuildExit(candDir, entry, zone, atr5, swings, nsw);
       if(!ex.accept)
+      {
+         Print("[BOOM-DIAG] order rejected rr=", DoubleToString(ex.rr, 2),
+               " @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("order rejected rr=%.2f @%s", ex.rr,
+                              TimeToString(decisionClose, TIME_MINUTES)));
          return false;
+      }
 
       //--- Publish signal with live quotes
       double liveEntry = (candDir == "long") ? m_market.Ask() : m_market.Bid();
@@ -275,6 +420,7 @@ private:
       signal.stopLoss   = ex.sl;
       signal.takeProfit = ex.tp;
       signal.rrRatio    = rrLive;
+      signal.highProb   = false;   // high-prob cycle gate is an EMA-cross path feature
       signal.reason     = StringFormat(
          "BOOM %s @%s H1 %s M15 FVG M5 confirm RR %.2f",
          (candDir == "long") ? "LONG" : "SHORT",
@@ -285,7 +431,12 @@ private:
       m_lastDir          = candDir;
       m_lastZoneBottom   = zone.bottom;
       m_lastZoneTop      = zone.top;
+      m_lastHighProb     = false;
 
+      Print("[BOOM-DIAG] SIGNAL ", candDir, " rr=", DoubleToString(rrLive, 2),
+            " @", TimeToString(decisionClose, TIME_MINUTES));
+      SetDiag(StringFormat("SIGNAL %s rr=%.2f @%s", candDir, rrLive,
+                           TimeToString(decisionClose, TIME_MINUTES)));
       return true;
    }
 
@@ -310,17 +461,17 @@ private:
    {
       int n = ArraySize(h1);
 
-      //--- EMA20 / EMA50 (span, adjust=False) over the copied window
-      double alpha20 = 2.0 / (20.0 + 1.0);
-      double alpha50 = 2.0 / (50.0 + 1.0);
-
-      double e20 = h1[n - 1].close;
-      double e50 = h1[n - 1].close;
-      for(int s = n - 2; s >= targetShift; s--)
-      {
-         e20 = alpha20 * h1[s].close + (1.0 - alpha20) * e20;
-         e50 = alpha50 * h1[s].close + (1.0 - alpha50) * e50;
-      }
+      //--- SMA21 / SMA210 over closed H1 bars ending at targetShift
+      int count = n - targetShift;
+      double s21 = 0.0, s210 = 0.0;
+      int m21 = MathMin(21, count);
+      for(int s = targetShift; s < targetShift + m21; s++)
+         s21 += h1[s].close;
+      if(m21 > 0) s21 /= m21;
+      int m210 = MathMin(210, count);
+      for(int s = targetShift; s < targetShift + m210; s++)
+         s210 += h1[s].close;
+      if(m210 > 0) s210 /= m210;
 
       //--- ATR14 (Wilder smoothing) as of targetShift
       double atrVal = 0.0;
@@ -343,12 +494,12 @@ private:
       if(atrVal <= 0.0)
          return "neutral";
 
-      double d     = e20 - e50;
+      double d     = s21 - s210;
       double close = h1[targetShift].close;
 
       if(MathAbs(d) < AURUM_BIAS_DEAD_ZONE * atrVal)
          return "neutral";
-      if(MathAbs(close - e20) < AURUM_PRICE_DEAD_ZONE * atrVal)
+      if(MathAbs(close - s21) < AURUM_PRICE_DEAD_ZONE * atrVal)
          return "neutral";
 
       if(d > 0.0) return "bull";
@@ -459,6 +610,172 @@ private:
          atr = atr + (tr - atr) / (double)period;
       }
       return atr;
+   }
+
+   //+------------------------------------------------------------------+
+   //| SMA over closed M5 bars (shift=1 => series ends at newest closed  |
+   //| bar; shift=2 => ends one bar earlier, for crossover detection).   |
+   //+------------------------------------------------------------------+
+   double SmaValue(MqlRates &rates[], const int period, const int shift = 1)
+   {
+      int n = ArraySize(rates);
+      int m = MathMin(period, n - shift);
+      if(m < 1)
+         return 0.0;
+      double sum = 0.0;
+      for(int k = shift; k < shift + m; k++)
+         sum += rates[k].close;
+      return sum / m;
+   }
+
+   //+------------------------------------------------------------------+
+   //| SMA-cross entry: direction from H1 bias, trigger from a FRESH     |
+   //| SMA9/SMA21 M5 crossover on the just-closed decision bar (the boom |
+   //| mark provides timing, the crossover provides confirmation).       |
+   //| Marker/BoomManager series exposure preserved via synthetic zone.  |
+   //+------------------------------------------------------------------+
+   bool EvaluateEmaCross(MqlRates &m5[], MqlRates &m15[], const string candDir,
+                         TradeSignal &signal)
+   {
+      double close1  = m5[1].close;
+      double sma9    = SmaValue(m5, 9, 1);
+      double sma21   = SmaValue(m5, 21, 1);
+      double sma9p   = SmaValue(m5, 9, 2);
+      double sma21p  = SmaValue(m5, 21, 2);
+      if(sma9 <= 0.0 || sma21 <= 0.0 || sma9p <= 0.0 || sma21p <= 0.0)
+      {
+         SetDiag("L3 SMA9/21 unavailable");
+         return false;
+      }
+
+      bool crossed = (candDir == "long")
+                   ? (sma9p <= sma21p && sma9 > sma21 && close1 > sma9)
+                   : (sma9p >= sma21p && sma9 < sma21 && close1 < sma9);
+      if(!crossed)
+      {
+         Print("[BOOM-DIAG] L3 no fresh SMA9/21 cross ", candDir, " @",
+               TimeToString(m5[1].time + AURUM_M5_SECONDS, TIME_MINUTES));
+         SetDiag(StringFormat("L3 no fresh SMA9/21 %s cross @%s", candDir,
+                              TimeToString(m5[1].time + AURUM_M5_SECONDS, TIME_MINUTES)));
+         return false;
+      }
+
+      double atr5 = AtrValue(m5, 5, 1);
+      if(atr5 <= 0.0)
+      {
+         SetDiag("L4 ATR unavailable");
+         return false;
+      }
+
+      //--- Order model: SL beyond decision-bar extreme + ATR buffer, TP at swing target
+      string dir = (candDir == "long") ? "bull" : "bear";
+      double swings[]; ArrayResize(swings, 48);
+      int nsw = TargetSwings(m15, m5[1].time + AURUM_M5_SECONDS, dir, swings);
+
+      double entry = close1;
+      double sl = 0.0, tp = 0.0, risk = 0.0;
+      double buffer = m_slBufferATR * atr5;
+      if(candDir == "long")
+      {
+         double extreme = MathMin(m5[1].low, m5[2].low);
+         sl   = extreme - buffer;
+         risk = entry - sl;
+      }
+      else
+      {
+         double extreme = MathMax(m5[1].high, m5[2].high);
+         sl   = extreme + buffer;
+         risk = sl - entry;
+      }
+     
+      if(risk <= 0.0)
+      {
+         SetDiag("order rejected: no risk");
+         return false;
+      }
+
+      double tpFloor = (candDir == "long") ? entry + m_minRR * risk
+                                           : entry - m_minRR * risk;
+      tp = tpFloor;
+      if(candDir == "long")
+      {
+         for(int k = 0; k < nsw; k++)
+            if(swings[k] > entry && swings[k] >= tpFloor)
+            {
+               tp = swings[k];
+               break;
+            }
+      }
+      else
+      {
+         for(int k = nsw - 1; k >= 0; k--)
+            if(swings[k] < entry && swings[k] <= tpFloor)
+            {
+               tp = swings[k];
+               break;
+            }
+      }
+
+      double rr = (candDir == "long") ? (tp - entry) / risk : (entry - tp) / risk;
+      if(rr < m_minRR)
+      {
+         SetDiag(StringFormat("order rejected rr=%.2f @%s", rr,
+                              TimeToString(m5[1].time + AURUM_M5_SECONDS, TIME_MINUTES)));
+         return false;
+      }
+
+      //--- Millisecond-cycle gate: all four layers agree. H1 bias is already
+      //    in `dir`, the fresh SMA9/21 cross is above; high-prob additionally
+      //    requires a valid M15 FVG zone in the direction and absorbed M5
+      //    momentum (mirror of the classic FVG path checks).
+      bool highProb = false;
+      {
+         AurumZone zones[];
+         int zoneCount = BuildFVGs(m15, zones);
+         AurumZone zone;
+         if(ChooseZone(zones, zoneCount, dir, close1,
+                       m5[1].time + AURUM_M5_SECONDS, zone))
+            highProb = MomentumOk(m5);
+      }
+      m_lastHighProb = highProb;
+
+      //--- Publish signal with live quotes
+      double liveEntry = (candDir == "long") ? m_market.Ask() : m_market.Bid();
+      double rrLive = 0.0;
+      if(candDir == "long")
+      {
+         if(sl < liveEntry)
+            rrLive = (tp - liveEntry) / (liveEntry - sl);
+      }
+      else
+      {
+         if(sl > liveEntry)
+            rrLive = (liveEntry - tp) / (sl - liveEntry);
+      }
+
+      signal.type       = (candDir == "long") ? SIGNAL_BUY : SIGNAL_SELL;
+      signal.entryPrice = liveEntry;
+      signal.stopLoss   = sl;
+      signal.takeProfit = tp;
+      signal.rrRatio    = rrLive;
+      signal.highProb   = highProb;
+      signal.reason     = StringFormat(
+         "BOOM %s @%s H1 %s SMA9/21 M5 cross RR %.2f%s",
+         (candDir == "long") ? "LONG" : "SHORT",
+         TimeToString(m5[1].time + AURUM_M5_SECONDS, TIME_MINUTES),
+         dir,
+         rrLive,
+         highProb ? " HIGHPROB" : "");
+
+      m_lastDir          = candDir;
+      m_lastZoneBottom   = MathMin(sl, entry);
+      m_lastZoneTop      = MathMax(sl, entry);
+
+      Print("[BOOM-DIAG] SIGNAL ", candDir, " rr=", DoubleToString(rrLive, 2),
+            " @", TimeToString(m5[1].time + AURUM_M5_SECONDS, TIME_MINUTES));
+      SetDiag(StringFormat("SIGNAL %s rr=%.2f @%s", candDir, rrLive,
+                           TimeToString(m5[1].time + AURUM_M5_SECONDS, TIME_MINUTES)));
+      return true;
    }
 
    //+------------------------------------------------------------------+
@@ -622,9 +939,272 @@ private:
                break;
             }
          }
-         r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
-         r.accept = (r.rr >= m_minRR);
+r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
+          r.accept = (r.rr >= m_minRR);
+       }
+       return r;
+    }
+
+   //+------------------------------------------------------------------+
+   //| Confluence OR-gate entry (mirror run_boom confluence=True).      |
+   //| Side from SMA9/21 M5 only; signal = any of sweep / POC / vol /   |
+   //| OB; order model identical to the SMA-cross path.                |
+   //+------------------------------------------------------------------+
+   bool EvaluateConfluence(MqlRates &m5[], MqlRates &m15[],
+                           const datetime decisionClose, TradeSignal &signal)
+   {
+      int n5 = ArraySize(m5);
+      if(n5 < 22)
+      {
+         SetDiag(StringFormat("L3 SMA9/21 warmup %d/22 bars", n5));
+         return false;
       }
-      return r;
+
+      string candDir = Sma921Side(m5);
+      if(candDir == "")
+      {
+         Print("[BOOM-DIAG] L3 SMA9/21 flat @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("L3 SMA9/21 flat @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+      string dir = (candDir == "long") ? "bull" : "bear";
+
+      //--- post-boom window (L1 already full-cycle; optional cap here)
+      bool inWindow = (m_confluenceWindowMax > 0)
+                     ? IsPostBoomWindowUntilNextMark(decisionClose, m_boomWindowMin,
+                                                     m_confluenceWindowMax, m_marks)
+                     : IsPostBoomWindowUntilNextMark(decisionClose, m_boomWindowMin, m_marks);
+      if(!inWindow)
+      {
+         SetDiag(StringFormat("L1 confluence window @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
+      //--- OR-gate of the 4 confluence signals
+      int signals = 0;
+
+      if(SweepSignal(m5, n5, decisionClose))
+         signals++;
+
+      if(PocSignal(m5, n5, decisionClose))
+         signals++;
+
+      if(VolatilityMoment(m5))
+         signals++;
+
+      double obLo, obHi;
+      int obDir;
+      if(m_orderBlock.Zone(m15, ArraySize(m15), obLo, obHi, obDir))
+      {
+         double obClose = m15[0].close;
+         if(obClose >= obLo && obClose <= obHi)
+            signals++;
+      }
+
+      if(signals < 1)
+      {
+         Print("[BOOM-DIAG] confluence no valid signal @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("confluence no valid signal @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
+      //--- order model (same as VerifySmaCross path)
+      double atr5 = AtrValue(m5, 5, 1);
+      if(atr5 <= 0.0)
+      {
+         SetDiag(StringFormat("L4 ATR unavailable @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
+      double entry = m5[1].close;
+      double sl = 0.0;
+      if(candDir == "long")
+         sl = MathMin(m5[1].low, m5[2].low) - m_slBufferATR * atr5;
+      else
+         sl = MathMax(m5[1].high, m5[2].high) + m_slBufferATR * atr5;
+
+      double risk = (candDir == "long") ? (entry - sl) : (sl - entry);
+      if(risk <= 0.0)
+      {
+         SetDiag("order rejected: no risk");
+         return false;
+      }
+
+      double swings[]; ArrayResize(swings, 48);
+      int nsw = TargetSwingsConfluence(m15, decisionClose, dir, swings);
+
+      double tpFloor = (candDir == "long") ? entry + m_minRR * risk
+                                           : entry - m_minRR * risk;
+      double tp = tpFloor;
+      if(candDir == "long")
+      {
+         for(int k = 0; k < nsw; k++)
+            if(swings[k] > entry && swings[k] >= tpFloor)
+            {
+               tp = swings[k];
+               break;
+            }
+      }
+      else
+      {
+         for(int k = nsw - 1; k >= 0; k--)
+            if(swings[k] < entry && swings[k] <= tpFloor)
+            {
+               tp = swings[k];
+               break;
+            }
+      }
+
+      double rr = (candDir == "long") ? (tp - entry) / risk : (entry - tp) / risk;
+      if(rr < m_minRR)
+      {
+         SetDiag(StringFormat("order rejected rr=%.2f @%s", rr,
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
+      //--- Publish signal with live quotes
+      double liveEntry = (candDir == "long") ? m_market.Ask() : m_market.Bid();
+      double rrLive = 0.0;
+      if(candDir == "long")
+      {
+         if(sl < liveEntry)
+            rrLive = (tp - liveEntry) / (liveEntry - sl);
+      }
+      else
+      {
+         if(sl > liveEntry)
+            rrLive = (liveEntry - tp) / (sl - liveEntry);
+      }
+
+      signal.type       = (candDir == "long") ? SIGNAL_BUY : SIGNAL_SELL;
+      signal.entryPrice = liveEntry;
+      signal.stopLoss   = sl;
+      signal.takeProfit = tp;
+      signal.rrRatio    = rrLive;
+      signal.highProb   = true;
+      signal.reason     = StringFormat(
+         "BOOM %s @%s CONFLUENCE x%d RR %.2f",
+         (candDir == "long") ? "LONG" : "SHORT",
+         TimeToString(decisionClose, TIME_MINUTES),
+         signals,
+         rrLive);
+
+      m_lastDir          = candDir;
+      m_lastZoneBottom   = MathMin(sl, entry);
+      m_lastZoneTop      = MathMax(sl, entry);
+      m_lastHighProb     = true;
+
+      Print("[BOOM-DIAG] SIGNAL ", candDir, " conflu=", signals,
+            " rr=", DoubleToString(rrLive, 2),
+            " @", TimeToString(decisionClose, TIME_MINUTES));
+      SetDiag(StringFormat("SIGNAL %s conflu=%d rr=%.2f @%s", candDir,
+                           signals, rrLive,
+                           TimeToString(decisionClose, TIME_MINUTES)));
+      return true;
+   }
+
+   //+------------------------------------------------------------------+
+   //| SMA9/21 M5 side (mirror engine._sma9_21_side): "long" when SMA9 > |
+   //| SMA21, "short" when below, "" when equal/insufficient.          |
+   //+------------------------------------------------------------------+
+   string Sma921Side(MqlRates &m5[])
+   {
+      int n5 = ArraySize(m5);
+      if(n5 < 22)
+         return "";
+      double sma9  = SmaValue(m5, 9, 1);
+      double sma21 = SmaValue(m5, 21, 1);
+      if(sma9 > sma21)
+         return "long";
+      if(sma9 < sma21)
+         return "short";
+      return "";
+   }
+
+   //+------------------------------------------------------------------+
+   //| Sweep OR-signal (mirror confluence.sweep_recent)                |
+   //+------------------------------------------------------------------+
+   bool SweepSignal(MqlRates &m5[], int n5, datetime decisionClose)
+   {
+      return m_sweep.SweepRecent(m5, n5, decisionClose, m_sweepMinutes);
+   }
+
+   //+------------------------------------------------------------------+
+   //| POC OR-signal (mirror confluence.poc_mitigated): close vs POC   |
+   //+------------------------------------------------------------------+
+   bool PocSignal(MqlRates &m5[], int n5, datetime decisionClose)
+   {
+      double poc = m_volProfile.SessionPOC(m5, n5, decisionClose);
+      if(poc <= 0.0)
+         return false;
+      double close = m5[1].close;
+      return (close > poc) || (close < poc);
+   }
+
+   //+------------------------------------------------------------------+
+   //| Volatility moment OR-signal (mirror confluence.volatility_moment):|
+   //| decision-bar range >= 1.5 x pre-boom ATR5 (over bars m5[2..7]).  |
+   //+------------------------------------------------------------------+
+   bool VolatilityMoment(MqlRates &m5[])
+   {
+      int n5 = ArraySize(m5);
+      if(n5 < 8)
+         return false;
+
+      double trs[5];
+      for(int k = 0; k < 5; k++)
+      {
+         int s = 6 - k;          // bars m5[6]..m5[2] (chronology c1..c5)
+         int p = 7 - k;          // prev close m5[7]..m5[3]
+         double hl  = m5[s].high - m5[s].low;
+         trs[k] = MathMax(hl, MathMax(MathAbs(m5[s].high - m5[p].close),
+                                      MathAbs(m5[s].low  - m5[p].close)));
+      }
+      double atr5 = (trs[0] + trs[1] + trs[2] + trs[3] + trs[4]) / 5.0;
+      if(atr5 <= 0.0)
+         return false;
+
+      double rng = m5[1].high - m5[1].low;
+      return (rng >= m_volExpansionMult * atr5);
+   }
+
+   //+------------------------------------------------------------------+
+   //| Recent M15 target swings (mirror run_boom recent_m15 filter):  |
+   //| M15 bars with open in [now - 24*15min, now], ascending-sorted.  |
+   //+------------------------------------------------------------------+
+   int TargetSwingsConfluence(MqlRates &m15[], datetime now, string direction,
+                              double &swings[])
+   {
+      int n = ArraySize(m15);
+      int cnt = 0;
+      datetime minTime = now - (datetime)(AURUM_M15_SECONDS * AURUM_TARGET_LOOKBACK_M15);
+
+      for(int s = 0; s < n; s++)
+      {
+         if(m15[s].time < minTime)
+            continue;
+         if(m15[s].time > now)
+            continue;
+         if(direction == "bull")
+            swings[cnt++] = m15[s].high;
+         else
+            swings[cnt++] = m15[s].low;
+      }
+
+      //--- ascending sort (need target picking order for confluence)
+      for(int i = 0; i < cnt - 1; i++)
+         for(int j = i + 1; j < cnt; j++)
+            if(swings[j] < swings[i])
+            {
+               double tmp = swings[i];
+               swings[i] = swings[j];
+               swings[j] = tmp;
+            }
+      return cnt;
    }
 };

@@ -316,6 +316,7 @@ g_risk.SetParameters(InpRiskPerTradePct, InpMaxDailyDrawdownPct, InpMaxWeeklyDra
                          (g_strategyMode == STRATEGY_AURUM) ? InpAurumMinRR :
                                                                InpMinRR,
                          InpMaxRiskPerLegPct);
+   g_risk.SetMarginBuffer(InpRiskMarginBuffer);
    g_trade.SetParameters(InpBreakevenTriggerATR, InpTrailingATR, InpPartialCloseRatio,
                           InpTrailMinStepATR);
    // BOOM split entry: keep long-leg management OFF until the scalp hits TP.
@@ -465,20 +466,26 @@ datetime m5Bar = g_market.BarOpen(PERIOD_M5);
          scalpLeg.takeProfit = NormalizeDouble(signal.entryPrice - InpBoomScalpTargetR * risk, digits);
       }
 
-      bool okLong  = g_trade.ExecuteLeg(longLeg,  rd.approvedLotSize, BOOM_LONG_MAGIC);
-      bool okScalp = g_trade.ExecuteLeg(scalpLeg, rd.approvedLotSize, BOOM_SCALP_MAGIC);
+      // Adaptive legs: rd.adaptiveLegs veio do RiskEngine (1 -> so LONG,
+      // 2 -> LONG+SCALP, 3 -> LONG+SCALP+CYCLE). Cada perna usa o MESMO
+      // lote-por-perna (slice do orcamento), nunca o lote cheio repetido
+      // (que triplicava o risco do setup em contas pequenas).
+      double legLot  = rd.approvedLotSize;
+      bool okLong  = false, okScalp = false, okCycle = false;
+      if(rd.adaptiveLegs >= 1)
+         okLong  = g_trade.ExecuteLeg(longLeg, legLot, BOOM_LONG_MAGIC);
+      if(rd.adaptiveLegs >= 2 && okLong)
+         okScalp = g_trade.ExecuteLeg(scalpLeg, legLot, BOOM_SCALP_MAGIC);
 
-      // Millisecond cycle (3rd leg): only on high-prob signals. Same entry/SL
-      // as the main leg, mini-TP = InpBoomCycleTargetR x risk.
-      bool okCycle = false;
-      if(InpBoomCycleEnable && signal.highProb)
+      // Millisecond cycle (3rd leg): apenas em high-prob e se o orcamento
+      // comportar uma 3a perna. Mesmo entry/SL, mini-TP x risk.
+      if(InpBoomCycleEnable && signal.highProb && rd.adaptiveLegs >= 3)
       {
          TradeSignal cycleLeg = signal;
          cycleLeg.takeProfit = (signal.type == SIGNAL_BUY)
             ? NormalizeDouble(signal.entryPrice + InpBoomCycleTargetR * risk, digits)
             : NormalizeDouble(signal.entryPrice - InpBoomCycleTargetR * risk, digits);
-         double cycleLot = MathMax(SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN),
-                                   NormalizeDouble(rd.approvedLotSize * InpBoomCycleLotMult, 2));
+         double cycleLot = MathMax(SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN), legLot);
          okCycle = g_trade.ExecuteLeg(cycleLeg, cycleLot, BOOM_CYCLE_MAGIC);
       }
 
@@ -486,6 +493,7 @@ datetime m5Bar = g_market.BarOpen(PERIOD_M5);
 
       Print("[EA] BOOM split entry: long=", okLong, " scalp=", okScalp,
             " cycle=", okCycle, " highProb=", signal.highProb,
+            " legs=", rd.adaptiveLegs, " legLot=", DoubleToString(legLot, 2),
             " risk=", DoubleToString(risk, 2));
 
       if(executed)

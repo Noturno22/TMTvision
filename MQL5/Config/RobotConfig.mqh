@@ -75,6 +75,7 @@ input int    InpMaxConsecLosses      = 3;       // Max consecutive losses
 input int    InpCooldownMinutes      = 60;      // Cooldown after max losses (min)
 input double InpStopEquityPct        = 20.0;    // Emergency stop equity (%)
 input double InpMaxRiskPerLegPct     = 3.0;     // Min-lot leg risk alert (% of balance) - warning only, never blocks
+input double InpRiskMarginBuffer     = 3.0;     // Box de margem: free margin >= n x margem do lote
 input int    InpMaxOpenTrades        = 2;       // Max open positions
 input double InpMinRR                = 1.8;     // Minimum risk:reward ratio
 
@@ -151,6 +152,11 @@ bool ValidateConfig()
    {
       Print("[CONFIG] ERROR: MaxRiskPerLegPct must be between 0 and 15");
       return false;
+   }
+   if(InpRiskMarginBuffer < 1.0 || InpRiskMarginBuffer > 100.0)
+   {
+      Print("[CFG] InpRiskMarginBuffer invalido (1-100). Usando default 3.0");
+      InpRiskMarginBuffer = 3.0;
    }
    if(InpMaxOpenTrades < 1)
    {

@@ -119,6 +119,7 @@ struct TradeSignal
    double     stopLoss;
    double     takeProfit;
    double     rrRatio;
+   bool       highProb;   // all confirmation layers agree (BOOM cycle gate)
    string     reason;
 };
 
@@ -128,6 +129,7 @@ struct RiskDecision
    bool   approved;
    double approvedLotSize;
    string blockReason;
+   int    adaptiveLegs;    // BOOM split: quantas pernas o setup pode abrir (1-3); 0 = skip
 };
 
 //+------------------------------------------------------------------+
@@ -146,7 +148,17 @@ struct RiskDecision
 #define MAX_REASON_LEN    256
 #define MAX_LOG_LINE      1024
 
+// BOOM split-entry magic numbers: one setup opens two legs sharing the
+// same SL, each with its own TP. LONG is the primary/series leg; SCALP is
+// closed at ~1R and is never managed (no break-even / trailing). CYCLE is
+// the millisecond/short-cycle third leg (~0.3R) on high-probability setups.
+#define BOOM_LONG_MAGIC   123456
+#define BOOM_SCALP_MAGIC  123457
+#define BOOM_CYCLE_MAGIC  123458
+
 // Invalid/ sentinel values
-#define INVALID_HANDLE    INVALID_HANDLE
+#ifndef INVALID_HANDLE
+#define INVALID_HANDLE    -1
+#endif
 #define EMPTY_PRICE       0.0
 #define EMPTY_TIMESTAMP   0

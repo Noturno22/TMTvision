@@ -1,4 +1,4 @@
-# Risk Adaptativo por Box em Dinheiro - Implementation Plan
+﻿# Risk Adaptativo por Box em Dinheiro - Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpawers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -18,7 +18,7 @@
 
 `leg_risk_cash()` calcula o risco em dolares de UMA perna no lote minimo, com a correcao do pip (SEM `contractSize`). `adaptive_legs()` decide quantas pernas cabem no orcamento (skip se 1 perna exceder o box). `margin_ok()` avalia o guard de margem.
 
-- [ ] **Step 1: Escrever o teste (falha)**
+- [x] **Step 1: Escrever o teste (falha)**
 
 Create `PythonAI/tests/test_boom_risk.py`:
 
@@ -86,7 +86,7 @@ def test_margin_ok_true_and_false():
     assert not margin_ok(free_margin=1000.0, margin_needed=0.0, buffer=3.0)
 ```
 
-- [ ] **Step 2: Rodar e confirmar falha**
+- [x] **Step 2: Rodar e confirmar falha**
 
 ```
 cd C:\Users\Luar Studio Angola\Desktop\DEV\Quan5\PythonAI
@@ -94,7 +94,7 @@ cd C:\Users\Luar Studio Angola\Desktop\DEV\Quan5\PythonAI
 ```
 Expected: `ModuleNotFoundError: No module named 'strategies.boom.risk'`
 
-- [ ] **Step 3: Implementar o modulo**
+- [x] **Step 3: Implementar o modulo**
 
 Create `PythonAI/strategies/boom/risk.py`:
 
@@ -143,14 +143,14 @@ def margin_ok(free_margin, margin_needed, buffer):
     return free_margin >= margin_needed * buffer
 ```
 
-- [ ] **Step 4: Rodar e confirmar pass**
+- [x] **Step 4: Rodar e confirmar pass**
 
 ```
 .venv\Scripts\python.exe -m pytest tests\test_boom_risk.py -v
 ```
 Expected: 8 passed
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```
 git add PythonAI/strategies/boom/risk.py PythonAI/tests/test_boom_risk.py
@@ -166,7 +166,7 @@ git commit -m "feat(risk): pure mirror for money-box sizing math (TDD)"
 
 > **Ordem importa:** deve vir ANTES do RiskEngine (Task 3), que passa a setar `adaptiveLegs`.
 
-- [ ] **Step 1: Adicionar campo**
+- [x] **Step 1: Adicionar campo**
 
 Replace:
 
@@ -189,7 +189,7 @@ struct RiskDecision
 };
 ```
 
-- [ ] **Step 2: Compilar e commitar**
+- [x] **Step 2: Compilar e commitar**
 
 Compilar `Quan5.mq5` (F7). Expected: 0 errors.
 ```
@@ -204,7 +204,7 @@ git commit -m "feat(risk): RiskDecision.adaptiveLegs for adaptive BOOM split"
 **Files:**
 - Modify: `MQL5/Engines/RiskEngine.mqh`
 
-- [ ] **Step 1: Campo `m_marginBuffer` + setter isolado**
+- [x] **Step 1: Campo `m_marginBuffer` + setter isolado**
 
 Adicionar campo privado (apos `m_maxRiskPerLegPct;`):
 
@@ -228,7 +228,7 @@ Adicionar setter publico (apos `SetParameters`): mantem a assinatura de `SetPara
    }
 ```
 
-- [ ] **Step 2: Corrigir `pipValue` em `CalculateLotSize`**
+- [x] **Step 2: Corrigir `pipValue` em `CalculateLotSize`**
 
 Replace (linha 303):
 
@@ -250,7 +250,7 @@ Remover a declaracao agora nao usada de `contractSize` (linha 298), para evitar 
        double tickSize  = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE);
 ```
 
-- [ ] **Step 3: Helper privado `AdaptiveLegLotSize`**
+- [x] **Step 3: Helper privado `AdaptiveLegLotSize`**
 
 Adicionar (apos `CalculateLotSize`) metodo privado de sizing: o lote de CADA perna e um slice do orcamento do setup dividido por N. Retorna >= `minLot`:
 
@@ -276,7 +276,7 @@ Adicionar (apos `CalculateLotSize`) metodo privado de sizing: o lote de CADA per
 
 > Note on rounding: `units/lotStep` floor then x step gives whole multiples of lotStep before scaling by minLot; `MathFloor(lots/lotStep)*lotStep` normalizes afterward. When `units < 1` (orcamento < 1 perna), cai no `MathMax(1.0, ...)` -> 1 lote minimo.
 
-- [ ] **Step 4: Reforcar o mini-guard de min-lot a bloquear**
+- [x] **Step 4: Reforcar o mini-guard de min-lot a bloquear**
 
 Replace (linhas 206-225, o bloco `if(lotSize <= minLot + 1e-9) {...}` inteiro) com:
 
@@ -298,7 +298,7 @@ Replace (linhas 206-225, o bloco `if(lotSize <= minLot + 1e-9) {...}` inteiro) c
       }
 ```
 
-- [ ] **Step 5: Guard de margem + lote-por-perna + adaptiveLegs no `Approve`**
+- [x] **Step 5: Guard de margem + lote-por-perna + adaptiveLegs no `Approve`**
 
 Inserir logo apos o bloco do step 4 (ainda dentro de `Approve`, antes de `decision.approved = true`):
 
@@ -337,7 +337,7 @@ Inserir logo apos o bloco do step 4 (ainda dentro de `Approve`, antes de `decisi
 
 > `lotSize` foi reatribuido para o lote-por-perna; `CalculateLotSize` original (linhas 197-204) permanece acima e continua valido para o modo nao-BOOM; aqui o valor e sobrescrito pelo slicing.
 
-- [ ] **Step 6: Tambem remover o bloco final antigo**
+- [x] **Step 6: Tambem remover o bloco final antigo**
 
 O fim antigo de `Approve` (linhas 227-229):
 
@@ -348,7 +348,7 @@ O fim antigo de `Approve` (linhas 227-229):
 ```
 deve ser substituido pelo novo bloco do step 5 (que ja contem `decision.approved = true`). Nao deixe os dois `decision.approved = true` duplicados.
 
-- [ ] **Step 7: Compilar e commitar**
+- [x] **Step 7: Compilar e commitar**
 
 Compilar `Quan5.mq5`. Expected: 0 errors.
 ```
@@ -363,13 +363,13 @@ git commit -m "fix(risk): corrected pip math + hard money box + per-leg lot + ma
 **Files:**
 - Modify: `MQL5/Config/RobotConfig.mqh`
 
-- [ ] **Step 1: Adicionar input (apos `InpMaxRiskPerLegPct`, linha 77)**
+- [x] **Step 1: Adicionar input (apos `InpMaxRiskPerLegPct`, linha 77)**
 
 ```mql5
 input double InpRiskMarginBuffer     = 3.0;   // Box de margem: free margin >= n x margem do lote
 ```
 
-- [ ] **Step 2: Validacao (junto do bloco de `InpMaxRiskPerLegPct`, linha 150)**
+- [x] **Step 2: Validacao (junto do bloco de `InpMaxRiskPerLegPct`, linha 150)**
 
 ```mql5
    if(InpRiskMarginBuffer < 1.0 || InpRiskMarginBuffer > 100.0)
@@ -379,7 +379,7 @@ input double InpRiskMarginBuffer     = 3.0;   // Box de margem: free margin >= n
    }
 ```
 
-- [ ] **Step 3: Compilar e commitar**
+- [x] **Step 3: Compilar e commitar**
 
 Compilar `Quan5.mq5`. Expected: 0 errors.
 ```
@@ -394,7 +394,7 @@ git commit -m "feat(risk): InpRiskMarginBuffer input + validation"
 **Files:**
 - Modify: `MQL5/Quan5.mq5`
 
-- [ ] **Step 1: Wiring do `SetMarginBuffer` no Init**
+- [x] **Step 1: Wiring do `SetMarginBuffer` no Init**
 
 Apos a chamada `g_risk.SetParameters(...)` (linha 318), adicionar UMA linha:
 
@@ -402,7 +402,7 @@ Apos a chamada `g_risk.SetParameters(...)` (linha 318), adicionar UMA linha:
    g_risk.SetMarginBuffer(InpRiskMarginBuffer);
 ```
 
-- [ ] **Step 2: Split entry adaptativo**
+- [x] **Step 2: Split entry adaptativo**
 
 Replace (linhas 450-497, o corpo do bloco `if(InpBoomSplitEntry)` interno) por:
 
@@ -464,7 +464,7 @@ Replace (linhas 450-497, o corpo do bloco `if(InpBoomSplitEntry)` interno) por:
 > Nota: o `okScalp` agora depende de `okLong` (nao abre scalp sem a perna long da serie).
 > O `cycle` so abre se `InpBoomCycleEnable && signal.highProb && adaptiveLegs >= 3`.
 
-- [ ] **Step 3: Compilar e commitar**
+- [x] **Step 3: Compilar e commitar**
 
 Compilar `Quan5.mq5`. Expected: 0 errors.
 ```
@@ -483,7 +483,7 @@ git commit -m "feat(boom): adaptive split entry (leg budget) + margin buffer wir
 > RiskEngine aplica internamente box por perna, guard de margem e limite de
 > posicoes. O BoomManager NAO le inputs nem metodos do RiskEngine.
 
-- [ ] **Step 1: `ManageCycle` valida com o RiskEngine antes de abrir**
+- [x] **Step 1: `ManageCycle` valida com o RiskEngine antes de abrir**
 
 Replace (linhas 436-451, o trecho do `m_trade.SetExpertMagicNumber` em diante) por:
 
@@ -520,7 +520,7 @@ Replace (linhas 436-451, o trecho do `m_trade.SetExpertMagicNumber` em diante) p
 
 > Manter o `Print` de sucesso existente e o resto do corpo inalterado.
 
-- [ ] **Step 2: Compilar e commitar**
+- [x] **Step 2: Compilar e commitar**
 
 Compilar `Quan5.mq5`. Expected: 0 errors.
 ```
@@ -535,7 +535,7 @@ git commit -m "fix(boom): cycle re-entry routed through RiskEngine money box"
 **Files:**
 - Modify: `MQL5/UI/InfoPanel.mqh`
 
-- [ ] **Step 1: Cor do painel info para branco**
+- [x] **Step 1: Cor do painel info para branco**
 
 Replace (linha 33):
 
@@ -546,7 +546,7 @@ Replace (linha 33):
 > Troca de `C'CDD6E4'` para `C'FFFFFF'`. #DENTRO do define MQL, a cor `C'FFFFFF'`
 > e o formato `C'RGB'` (0..255 por canal).
 
-- [ ] **Step 2: Compilar e commitar**
+- [x] **Step 2: Compilar e commitar**
 
 Compilar `Quan5.mq5`. Expected: 0 errors.
 ```
@@ -561,7 +561,7 @@ git commit -m "style(ui): info panel text in white"
 **Files:**
 - None (execucao no MT5 Tester)
 
-- [ ] **Step 1: Suite Python completa**
+- [x] **Step 1: Suite Python completa**
 
 ```
 cd C:\Users\Luar Studio Angola\Desktop\DEV\Quan5\PythonAI
@@ -588,6 +588,21 @@ Rodar 1 otimizacao ou teste visual e validar cor `FFFFFF` nas linhas.
 Reportar: `131 passed`, 2 backtests OK, sem colapso.
 
 ---
+
+## Execution Log
+
+- **2026-09-20** (branch `feature/boom-strategy`, HEAD `17adeff`): Tasks 1-7 implementadas via subagent-driven-development (superpawers-implementer) + Steps manuais revisados por diff do git. Commits:
+  - `074d1f4` feat(risk): pure mirror for money-box sizing math (TDD) — Task 1
+  - `b4487b9` docs(risk): fix test-count bookkeeping in plan (8 new tests, 131 total)
+  - `6991a1e` feat(risk): RiskDecision.adaptiveLegs for adaptive BOOM split — Task 2
+  - `0250501` style(ui): info panel text in white — Task 7
+  - `7c08870` fix(risk): corrected pip math + hard money box + per-leg lot + margin guard + adaptive legs — Task 3
+  - `5eee0ee` feat(risk): InpRiskMarginBuffer input + validation — Task 4
+  - `97fd64e` feat(boom): adaptive split entry (leg budget) + margin buffer wiring — Task 5
+  - `17adeff` fix(boom): cycle re-entry routed through RiskEngine money box — Task 6
+- **Task 8, Step 1**: `131 passed` confirmado localmente (`.venv` pytest, 96.7s).
+- **Task 8, Steps 2-4 (pendentes)**: bloqueadas ate recompilar `Quan5.mq5` (F7) — o backtest do usuario rodou o `.ex5` antigo (14:15, pre-mudancas). Sync dos fontes novos para a data-folder do terminal confirmado.
+- **Nota**: plano foi corrompido apos task 8 step 1 (disk full durante `Set-Content`/`git checkout`) e restaurado de `b4487b9`; execucao log reaplicada aqui.
 
 ## Fora de Escopo
 

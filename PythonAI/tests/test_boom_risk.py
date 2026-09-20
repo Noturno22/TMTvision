@@ -16,9 +16,28 @@ def test_leg_risk_cash_zero_tick_guard():
 
 
 def test_adaptive_legs_skip_when_one_leg_over_box():
-    # leg de $7 > box de $3 (3% de $100) -> PULA (N = 0)
+    # leg de $7 > box de $3 (3% de $100) -> PULA (N = 0) sem fallback.
     n, total = adaptive_legs(
         leg_risk=7.0, per_leg_box=3.0, setup_budget=1.5, max_legs=3
+    )
+    assert n == 0
+    assert total == 0.0
+
+
+def test_adaptive_legs_fallback_one_leg_over_box():
+    # $100, StopEquity 20% -> fallback_cap = 10% do saldo = $10.
+    # leg de $7 > box $3 mas < cap $10 -> FALLBACK: 1 perna a min-lot.
+    n, total = adaptive_legs(
+        leg_risk=7.0, per_leg_box=3.0, setup_budget=1.5, fallback_cap=10.0, max_legs=3
+    )
+    assert n == 1
+    assert total == pytest.approx(7.0)
+
+
+def test_adaptive_legs_hard_block_when_leg_hits_stop_cap():
+    # leg de $11 >= cap $10 (metade do StopEquity 20% em $100) -> HARD block.
+    n, total = adaptive_legs(
+        leg_risk=11.0, per_leg_box=3.0, setup_budget=1.5, fallback_cap=10.0, max_legs=3
     )
     assert n == 0
     assert total == 0.0

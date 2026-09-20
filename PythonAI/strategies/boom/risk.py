@@ -18,18 +18,25 @@ def leg_risk_cash(sl, tick_value, tick_size, min_lot):
     return sl * per_unit_per_lot * min_lot
 
 
-def adaptive_legs(leg_risk, per_leg_box, setup_budget, max_legs=3):
+def adaptive_legs(leg_risk, per_leg_box, setup_budget, fallback_cap=0.0, max_legs=3):
     """Quantas pernas abrir (e risco total) dado o orcamento da conta.
 
-    Returns (n_legs, total_risk):
-      - (0, 0.0)    -> PULA o setup (nem 1 perna cabe no box por perna).
-      - (1, leg)    -> so LONG (ate o box por perna).
+    Espelha RiskEngine.mqh. Returns (n_legs, total_risk):
+      - (0, 0.0)    -> PULA o setup (min-lot estoura ate o trava do fallback).
+      - (1, leg)    -> so LONG: cabe no box, OU fallback 1 perna min-lot.
       - (n, n*leg)  -> n = min(max(1, floor(orcamento/legRisk)), max_legs).
+
+    Fallback (contas pequenas): quando 0.01 ja passa do box por perna, opera-se
+    1 perna a VOLUME_MIN desde que leg_risk < fallback_cap (metade do StopEquity).
+    fallback_cap <= 0 desativa o fallback (comportamento HARD antigo).
     """
     if leg_risk <= 0.0:
         return 0, 0.0
-    if leg_risk > per_leg_box:
-        return 0, 0.0
+    box_exceeded = leg_risk > per_leg_box
+    if box_exceeded:
+        if fallback_cap <= 0.0 or leg_risk >= fallback_cap:
+            return 0, 0.0
+        return 1, leg_risk
     n = max(1, int(setup_budget // leg_risk))
     n = min(n, max_legs)
     return n, n * leg_risk

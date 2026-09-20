@@ -30,7 +30,7 @@
 #define PANEL_OK C'49D99B'
 #define PANEL_NEG C'FF6B6B'
 #define PANEL_WARN C'F0B04C'
-#define PANEL_TEXT C'FFFFFF'
+#define PANEL_TEXT C'255,255,255'
 
 #define PANEL_MAX_ROWS 40
 

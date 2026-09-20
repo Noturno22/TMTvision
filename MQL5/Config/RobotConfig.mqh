@@ -155,8 +155,8 @@ bool ValidateConfig()
    }
    if(InpRiskMarginBuffer < 1.0 || InpRiskMarginBuffer > 100.0)
    {
-      Print("[CFG] InpRiskMarginBuffer invalido (1-100). Usando default 3.0");
-      InpRiskMarginBuffer = 3.0;
+      Print("[CONFIG] ERROR: RiskMarginBuffer must be between 1 and 100");
+      return false;
    }
    if(InpMaxOpenTrades < 1)
    {

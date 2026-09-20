@@ -214,28 +214,43 @@ public:
       }
 
       // Min-lot money box: se UMA perna a 0.01 risco mais que o box por perna
-      // (saldo x InpMaxRiskPerLegPct), PULA o setup (HARD). Antes era
-      // WARN-only e deixava o risco desancorado do saldo.
+      // (saldo x InpMaxRiskPerLegPct), em contas pequenas vale o FALLBACK:
+      // 1 perna a VOLUME_MIN (nunca split 2-3), enquanto o custo ficar abaixo
+      // de metade do trava (StopEquity/2). O cinto final contra colapso
+      // continua sendo o StopEquity. Se o min-lot ja dispara o trava, e HARD.
       double tV = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_VALUE);
       double tS = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_SIZE);
       double mL = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
       double legRisk = (tV > 0 && tS > 0 && mL > 0) ? slPips * (tV / tS) * mL : 0.0;
       double perLegBox = AccountInfoDouble(ACCOUNT_BALANCE) * (m_maxRiskPerLegPct / 100.0);
+      bool boxExceeded = false;
       if(legRisk > perLegBox)
       {
-         decision.blockReason = "min-lot leg risk " + DoubleToString(legRisk, 2) +
-                                " > box " + DoubleToString(perLegBox, 2) +
-                                " (per-leg " + DoubleToString(m_maxRiskPerLegPct, 1) + "%)";
-         return decision;
+         double fallbackCap = AccountInfoDouble(ACCOUNT_BALANCE) * (m_stopEquityPct / 200.0);
+         if(legRisk >= fallbackCap)
+         {
+            decision.blockReason = "min-lot leg risk " + DoubleToString(legRisk, 2) +
+                                   " > fallback cap " + DoubleToString(fallbackCap, 2) +
+                                   " (box " + DoubleToString(perLegBox, 2) +
+                                   "; stop-equity guard)";
+            return decision;
+         }
+         boxExceeded = true;
+         Print("[RiskEngine] WARN: min-lot leg risk ", DoubleToString(legRisk, 2),
+               " > box ", DoubleToString(perLegBox, 2),
+               " - min-lot fallback (1 leg, stop-equity guard)");
       }
 
       // Adaptive legs: quantas pernas o orcamento do setup comporta (1-3).
+      // Fora do box (fallback) aceita apenas 1 perna a min-lot.
       double setupBudget = AccountInfoDouble(ACCOUNT_BALANCE) * (m_riskPerTradePct / 100.0);
-      int n = (int)MathFloor(setupBudget / legRisk);   // legRisk > 0 (passou o box)
+      int n = boxExceeded ? 1 : (int)MathFloor(setupBudget / legRisk);   // legRisk > 0 (passou o box)
       decision.adaptiveLegs = MathMax(1, MathMin(n, 3));
 
-      // Per-leg volume: slice do orcamento (NAO o lote cheio por perna).
-      decision.approvedLotSize = AdaptiveLegLotSize(decision.adaptiveLegs, legRisk);
+      // Per-leg volume: slice do orcamento (NAO o lote cheio por perna);
+      // no fallback, 1 perna a volume minimo.
+      decision.approvedLotSize = boxExceeded ? mL
+                                             : AdaptiveLegLotSize(decision.adaptiveLegs, legRisk);
       if(decision.approvedLotSize <= 0)
       {
          decision.blockReason = "adaptive lot size is zero";

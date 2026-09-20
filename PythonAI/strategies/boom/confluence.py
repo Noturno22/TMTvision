@@ -50,3 +50,32 @@ def poc_mitigated(df: pd.DataFrame, now) -> str:
     if close < poc:
         return "short"
     return None
+
+
+def _atr5(df: pd.DataFrame) -> float:
+    if len(df) < 6:
+        return 0.0
+    trs = []
+    prev_close = df["close"].iloc[0]
+    for i in range(1, len(df)):
+        h, l, c = df["high"].iloc[i], df["low"].iloc[i], df["close"].iloc[i]
+        prevc = df["close"].iloc[i - 1]
+        trs.append(max(h - l, abs(h - prevc), abs(l - prevc)))
+    if len(trs) >= 5:
+        return float(sum(trs[:5])) / 5.0
+    return float(sum(trs)) / max(1, len(trs))
+
+
+def volatility_moment(df: pd.DataFrame, now, expansion_mult: float = 1.5) -> str:
+    """'long'/'short' if last bar range >= mult * pre-boom ATR5."""
+    if len(df) < 7:
+        return None
+    atr5 = _atr5(df.iloc[-7:-1])
+    if atr5 <= 0.0:
+        return None
+    last, boom = df.iloc[-1], df.iloc[-2]
+    rng = last["high"] - last["low"]
+    if rng < expansion_mult * atr5:
+        return None
+    mid = (boom["high"] + boom["low"]) / 2.0
+    return "long" if last["close"] > mid else "short"

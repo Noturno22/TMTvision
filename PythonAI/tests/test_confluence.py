@@ -90,3 +90,21 @@ def test_poc_reshapes_session_from_0000():
          {"high": 100.4, "low": 100.0, "close": 100.3, "volume": 60}],  # new day heavy
         index=idx)
     assert poc_mitigated(df, idx[-1]) == "long"
+
+
+def test_volatility_expansion_long():
+    from strategies.boom.confluence import volatility_moment
+    quiet = {"high": 100.0, "low": 99.9, "close": 99.95, "volume": 5}
+    df = _df([quiet] * 5 + [
+        {"high": 100.1, "low": 99.8, "close": 99.9, "volume": 5},
+        {"high": 101.0, "low": 99.9, "close": 100.8, "volume": 8},   # boom bar
+        {"high": 101.2, "low": 100.6, "close": 101.0, "volume": 8},
+    ])
+    assert volatility_moment(df, df.index[-1], expansion_mult=1.4) == "long"
+
+
+def test_null_flat_market():
+    from strategies.boom.confluence import volatility_moment
+    quiet = {"high": 100.0, "low": 99.9, "close": 99.95, "volume": 5}
+    df = _df([quiet] * 8)
+    assert volatility_moment(df, df.index[-1], expansion_mult=1.4) is None

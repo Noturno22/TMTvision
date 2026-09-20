@@ -106,7 +106,7 @@ tested walk-forward. The authoritative enforcement runs in MQL5 at tick.
 """
 
 
-def leg_risk_cash(sl_units, tick_value, tick_size, min_lot):
+def leg_risk_cash(sl, tick_value, tick_size, min_lot):
     """Dolares arriscados por UMA perna no lote minimo.
 
     IMPORTANTE: tick_value e cotado POR LOTE (1.0) pelo MT5. O valor por
@@ -116,7 +116,7 @@ def leg_risk_cash(sl_units, tick_value, tick_size, min_lot):
     if tick_value <= 0.0 or tick_size <= 0.0 or min_lot <= 0.0:
         return 0.0
     per_unit_per_lot = tick_value / tick_size
-    return sl_units * per_unit_per_lot * min_lot
+    return sl * per_unit_per_lot * min_lot
 
 
 def adaptive_legs(leg_risk, per_leg_box, setup_budget, max_legs=3):
@@ -148,7 +148,7 @@ def margin_ok(free_margin, margin_needed, buffer):
 ```
 .venv\Scripts\python.exe -m pytest tests\test_boom_risk.py -v
 ```
-Expected: 10 passed
+Expected: 8 passed
 
 - [ ] **Step 5: Commit**
 
@@ -567,7 +567,7 @@ git commit -m "style(ui): info panel text in white"
 cd C:\Users\Luar Studio Angola\Desktop\DEV\Quan5\PythonAI
 .venv\Scripts\python.exe -m pytest -q
 ```
-Expected: baseline 123 + novos 10 = **133 passed**.
+Expected: baseline 123 + novos 8 = **131 passed**.
 
 - [ ] **Step 2: Backtest deposit $100 (janela 2026-01-01 -> 2026-09-20, XAUUSDm M5)**
 
@@ -585,7 +585,7 @@ Rodar 1 otimizacao ou teste visual e validar cor `FFFFFF` nas linhas.
 
 - [ ] **Step 5: Reportar**
 
-Reportar: `133 passed`, 2 backtests OK, sem colapso.
+Reportar: `131 passed`, 2 backtests OK, sem colapso.
 
 ---
 

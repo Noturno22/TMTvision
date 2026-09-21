@@ -41,6 +41,9 @@ public:
     // Returns the opening time of the currently forming bar for the timeframe
     virtual datetime BarOpen(const ENUM_TIMEFRAMES timeframe) const = 0;
 
+    // Populates a snapshot of the current market state
+    virtual void GetSnapshot(MarketSnapshot &out_snapshot) = 0;
+
     // Returns the symbol this provider is bound to
     virtual string Symbol() const = 0;
 };

@@ -36,6 +36,7 @@ private:
 
    int      m_maxAddOns;
    int      m_windowMin;
+   int      m_windowMax;
    int      m_holdbackMin;
    double   m_minRR;
    int      m_marks[BOOM_MARKS_COUNT];
@@ -66,6 +67,7 @@ public:
       m_symbol       = symbol;
       m_maxAddOns    = 2;
       m_windowMin    = 5;
+      m_windowMax    = 15;
       m_holdbackMin  = 1;
       m_minRR        = 1.5;
       m_active       = false;
@@ -87,10 +89,12 @@ public:
 
    ~CBoomManager() {}
 
-   void SetParameters(int maxAddOns, int windowMin, int holdbackMin, double minRR)
+   void SetParameters(int maxAddOns, int windowMin, int holdbackMin, double minRR,
+                      int windowMax = 0)
    {
       m_maxAddOns   = maxAddOns;
       m_windowMin   = windowMin;
+      m_windowMax   = (windowMax > windowMin) ? windowMax : windowMin;
       m_holdbackMin = holdbackMin;
       m_minRR       = minRR;
    }
@@ -152,15 +156,21 @@ public:
          }
       }
 
-      MqlRates m5[];
-      if(!m_market.GetRates(PERIOD_M5, m5, 260))
+      //--- analysis TF drives the continue/retreat/reverse decision
+      MqlRates analysis[];
+      if(!m_market.GetRates(m_entry.AnalysisTF(), analysis, 260))
          return;
 
-      double rsi14  = Rsi14Value(m5);
-      double sma9   = SmaValue(m5, 9);
-      double sma21  = SmaValue(m5, 21);
-      double sma210 = SmaValue(m5, 210);
-      double lastClose = m5[1].close;
+      double rsi14  = Rsi14Value(analysis);
+      double sma9   = SmaValue(analysis, 9);
+      double sma21  = SmaValue(analysis, 21);
+      double sma210 = SmaValue(analysis, 210);
+      double lastClose = analysis[1].close;
+
+      //--- entry TF drives the millisecond cycle micro-trend
+      MqlRates entry[];
+      if(!m_market.GetRates(m_entry.EntryTF(), entry, 260))
+         return;
 
       //--- Scalp leg resolution: once it closes, decide whether the long
       //    leg gets protected (BE + wide trailing) or left to its own SL/TP.
@@ -176,15 +186,15 @@ public:
       //--- Millisecond cycle: re-enter on each new M5 bar while the
       //    high-probability main series keeps running.
       if(m_cycleEnabled && m_seriesHighProb)
-         ManageCycle(m5);
+         ManageCycle(entry);
 
       //--- Decision at/near a mark (just hit within 5 min) or any close
-      bool atMark = (MinutesUntilNextMark(MinuteOfDay(m_market.BarOpen(PERIOD_M5)),
+      bool atMark = (MinutesUntilNextMark(MinuteOfDay(m_market.BarOpen(m_entry.EntryTF())),
                                           m_marks) <= 5);
       if(!atMark)
          return;
 
-      string action = Decide(m5, m_dir, rsi14, sma9, sma21, sma210, lastClose);
+      string action = Decide(analysis, m_dir, rsi14, sma9, sma21, sma210, lastClose);
       if(action == "retreat" || action == "reverse")
       {
          CloseSeries();
@@ -392,8 +402,14 @@ private:
          return;
       if(m_setupRisk <= 0.0)
          return;
-      datetime barClose = m5[1].time + AURUM_M5_SECONDS;
+      datetime barClose = m5[1].time + (datetime)PeriodSeconds(m_entry.EntryTF());
       if(m_lastCycleBar != 0 && barClose <= m_lastCycleBar)
+         return;
+
+      //--- clock gate: a perna de ciclo so re-entra DENTRO da janela
+      //    pos-boom limitada (nunca "a qualquer momento"), espelhando o L1.
+      int since = MinutesSinceLastMark(MinuteOfDay(barClose), m_marks);
+      if(since < m_windowMin || since >= m_windowMax)
          return;
 
       double sma9  = SmaValue(m5, 9);

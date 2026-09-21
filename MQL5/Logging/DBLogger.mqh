@@ -85,7 +85,9 @@ public:
       }
       
       string message = "{\"type\": " + IntegerToString(type) + ", \"data\": " + jsonPayload + "}\n";
-      int bytesSent = SocketSend(m_socketHandle, message, StringLen(message));
+      uchar buffer[];
+      int size = StringToCharArray(message, buffer, 0, StringLen(message));
+      int bytesSent = SocketSend(m_socketHandle, buffer, size);
       
       if(bytesSent <= 0)
       {
@@ -131,7 +133,9 @@ public:
       for(int i = 0; i < m_retryCount; i++)
       {
          string message = m_retryQueue[i] + "\n";
-         int bytesSent = SocketSend(m_socketHandle, message, StringLen(message));
+         uchar buffer[];
+         int size = StringToCharArray(message, buffer, 0, StringLen(message));
+         int bytesSent = SocketSend(m_socketHandle, buffer, size);
          if(bytesSent <= 0)
          {
             Print("[DBLogger] Retry failed at item ", i);

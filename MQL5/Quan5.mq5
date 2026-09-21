@@ -153,9 +153,11 @@ void DrawInfoPanel()
    g_panel.Begin(led);
 
    g_panel.Title("QUAN5 · BOOM" + forced);
-   g_panel.Sub(StringFormat("%s  M5  |  bar open %s",
+   ENUM_TIMEFRAMES panelTF = (g_strategyMode == STRATEGY_BOOM) ? InpBoomEntryTF : PERIOD_M5;
+   g_panel.Sub(StringFormat("%s  %s  |  bar open %s",
                             _Symbol,
-                            TimeToString(g_market.BarOpen(PERIOD_M5), TIME_MINUTES)));
+                            EnumToString(panelTF),
+                            TimeToString(g_market.BarOpen(panelTF), TIME_MINUTES)));
    g_panel.Divider();
 
    g_panel.Section("status");
@@ -270,8 +272,10 @@ int OnInit()
       CBoomStrategyEngine *boom = new CBoomStrategyEngine(g_market);
       boom.SetParameters(InpBoomMinRR, InpBoomEntryWindowMin, InpBoomWindowMaxMin,
                          InpBoomHoldbackMin, InpAurumMaxZoneAgeBars, InpAurumSLBufferATR, InpBoomUseEmaCross);
+      boom.SetTimeframes(InpBoomAnalysisTF, InpBoomEntryTF, InpBoomContextTF);
+      boom.SetRiskModel(InpBoomMinSlAtrMult);
       boom.SetConfluence(InpBoomUseConfluenceFilter, 0, InpBoomSweepMinutes,
-                         InpBoomVolExpansionMult);
+                         InpBoomVolExpansionMult, InpBoomMinConfluence);
       boom.SetStructureConfig(InpStructureMinTouches, InpStructureRangeAtrMult,
                               InpStructureBreakoutAtrMult, InpStructureBreakoutBars,
                               InpStructureGate);
@@ -301,7 +305,7 @@ int OnInit()
    {
       g_boomMan = new CBoomManager(g_market, g_risk, g_boomEntry, _Symbol);
       g_boomMan.SetParameters(InpBoomMaxAddOns, InpBoomEntryWindowMin,
-                              InpBoomHoldbackMin, InpBoomMinRR);
+                              InpBoomHoldbackMin, InpBoomMinRR, InpBoomWindowMaxMin);
       g_boomMan.SetCycleParameters(InpBoomCycleEnable, InpBoomCycleTargetR,
                                    InpBoomCycleLotMult);
    }
@@ -401,16 +405,20 @@ void OnTick()
    // Only evaluate on the strategy's evaluation cadence
    if(g_strategyMode == STRATEGY_BOOM || g_strategyMode == STRATEGY_AURUM)
    {
-datetime m5Bar = g_market.BarOpen(PERIOD_M5);
+      ENUM_TIMEFRAMES cadenceTF = (g_strategyMode == STRATEGY_BOOM) ? InpBoomEntryTF : PERIOD_M5;
+      datetime m5Bar = g_market.BarOpen(cadenceTF);
          if(m5Bar == g_lastM5BarTime)
             return;
          g_lastM5BarTime = m5Bar;
          RefreshClosedStats();
          DrawInfoPanel();
+         if(g_strategyMode == STRATEGY_BOOM && g_boomEntry != NULL)
+            g_boomEntry.RefreshStructure();
          if(g_strategyMode == STRATEGY_BOOM && g_diagEvals < 5)
        {
           g_diagEvals++;
-          Print("[BOOM-DIAG] cadence bar ", TimeToString(m5Bar, TIME_MINUTES));
+          Print("[BOOM-DIAG] cadence bar ", TimeToString(m5Bar, TIME_MINUTES),
+                " (", EnumToString(cadenceTF), ")");
        }
    }
    else if(!g_market.IsNewBar())

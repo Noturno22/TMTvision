@@ -28,6 +28,9 @@ private:
    double m_breakevenTriggerATR;
    double m_trailingATR;
    double m_partialCloseRatio;
+   double m_trailMinStepATR;
+   int    m_atrHandle;
+   bool   m_manageEnabled;      // false while BOOM waits for the scalp TP
 
 public:
    //+------------------------------------------------------------------+
@@ -41,27 +44,56 @@ public:
       m_breakevenTriggerATR = 1.0;
       m_trailingATR        = 1.0;
       m_partialCloseRatio  = 0.5;
+      m_trailMinStepATR    = 0.3;
+      m_atrHandle          = INVALID_HANDLE;
+      m_manageEnabled      = true;
    }
    
    //+------------------------------------------------------------------+
    //| Destructor                                                       |
    //+------------------------------------------------------------------+
-   ~CTradeEngine() {}
+   ~CTradeEngine()
+   {
+      if(m_atrHandle != INVALID_HANDLE)
+      {
+         IndicatorRelease(m_atrHandle);
+         m_atrHandle = INVALID_HANDLE;
+      }
+   }
    
    //+------------------------------------------------------------------+
    //| Set trade management parameters                                  |
    //+------------------------------------------------------------------+
-   void SetParameters(double beTriggerATR, double trailATR, double partialRatio)
+   void SetParameters(double beTriggerATR, double trailATR, double partialRatio,
+                      double trailMinStepATR = 0.3)
    {
       m_breakevenTriggerATR = beTriggerATR;
       m_trailingATR         = trailATR;
       m_partialCloseRatio   = partialRatio;
+      m_trailMinStepATR     = trailMinStepATR;
    }
-   
+
    //+------------------------------------------------------------------+
-   //| ITradeExecutor: Execute a trade signal                           |
+   //| Enable/disable break-even + trailing management. While disabled  |
+   //| (BOOM waiting for the scalp TP) the long leg is left untouched.  |
+   //+------------------------------------------------------------------+
+   void SetManageEnabled(bool enabled)
+   {
+      m_manageEnabled = enabled;
+   }
+
+   //+------------------------------------------------------------------+
+   //| ITradeExecutor: Execute a trade signal (primary/long leg)         |
    //+------------------------------------------------------------------+
    bool Execute(const TradeSignal &signal, double lotSize) override
+   {
+      return ExecuteLeg(signal, lotSize, BOOM_LONG_MAGIC);
+   }
+
+   //+------------------------------------------------------------------+
+   //| Execute a trade signal under a specific magic number             |
+   //+------------------------------------------------------------------+
+   bool ExecuteLeg(const TradeSignal &signal, double lotSize, long magic)
    {
       if(signal.type == SIGNAL_NONE)
          return false;
@@ -73,7 +105,7 @@ public:
       double tp = NormalizeDouble(signal.takeProfit, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
       double entry = NormalizeDouble(signal.entryPrice, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
       
-      m_trade.SetExpertMagicNumber(123456);
+      m_trade.SetExpertMagicNumber(magic);
       m_trade.SetDeviationInPoints(m_slippage);
       m_trade.SetTypeFilling(ORDER_FILLING_IOC);
       
@@ -91,7 +123,8 @@ public:
       if(result)
       {
          Print("[TradeEngine] Order executed: ", EnumToString(signal.type),
-               " Lots: ", lotSize, " Entry: ", entry, " SL: ", sl, " TP: ", tp);
+               " Lots: ", lotSize, " Entry: ", entry, " SL: ", sl, " TP: ", tp,
+               " Magic: ", magic);
       }
       else
       {
@@ -106,12 +139,22 @@ public:
    //+------------------------------------------------------------------+
    void ManageOpenPositions() override
    {
+      // BOOM: management stays off until the scalp leg reaches its TP.
+      if(!m_manageEnabled)
+         return;
+
       for(int i = PositionsTotal() - 1; i >= 0; i--)
       {
          ulong ticket = PositionGetTicket(i);
          if(ticket <= 0) continue;
          
          if(PositionGetString(POSITION_SYMBOL) != m_symbol)
+            continue;
+
+         // The scalp and millisecond-cycle legs run untouched to their TP/SL.
+         if(PositionGetInteger(POSITION_MAGIC) == BOOM_SCALP_MAGIC)
+            continue;
+         if(PositionGetInteger(POSITION_MAGIC) == BOOM_CYCLE_MAGIC)
             continue;
          
          long type = PositionGetInteger(POSITION_TYPE);
@@ -175,13 +218,14 @@ private:
          }
       }
       
-      // Trailing stop after breakeven
+      // Trailing stop after breakeven (min step avoids per-tick modify churn)
       if(currentSL >= openPrice)
       {
          double trailLevel = bid - (atr * m_trailingATR);
          trailLevel = NormalizeDouble(trailLevel, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
-         
-         if(trailLevel > currentSL)
+         double minStep = atr * m_trailMinStepATR;
+
+         if(trailLevel > currentSL && (trailLevel - currentSL) >= minStep)
          {
             m_trade.PositionModify(ticket, trailLevel, currentTP);
             Print("[TradeEngine] Trailing stop moved #", ticket, " to ", trailLevel);
@@ -216,13 +260,14 @@ private:
          }
       }
       
-      // Trailing stop
+      // Trailing stop (min step avoids per-tick modify churn)
       if(currentSL > 0 && currentSL <= openPrice)
       {
          double trailLevel = ask + (atr * m_trailingATR);
          trailLevel = NormalizeDouble(trailLevel, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
-         
-         if(trailLevel < currentSL)
+         double minStep = atr * m_trailMinStepATR;
+
+         if(trailLevel < currentSL && (currentSL - trailLevel) >= minStep)
          {
             m_trade.PositionModify(ticket, trailLevel, currentTP);
             Print("[TradeEngine] Trailing stop moved #", ticket, " to ", trailLevel);
@@ -235,16 +280,17 @@ private:
    //+------------------------------------------------------------------+
    double GetATRValue()
    {
-      int hATR = iATR(m_symbol, PERIOD_CURRENT, 14);
-      if(hATR == INVALID_HANDLE) return 0;
-      
+      if(m_atrHandle == INVALID_HANDLE)
+         m_atrHandle = iATR(m_symbol, PERIOD_CURRENT, 14);
+      if(m_atrHandle == INVALID_HANDLE)
+         return 0;
+
       double buf[];
       ArraySetAsSeries(buf, true);
       double val = 0;
-      if(CopyBuffer(hATR, 0, 0, 1, buf) > 0)
+      if(CopyBuffer(m_atrHandle, 0, 0, 1, buf) > 0)
          val = buf[0];
-      
-      IndicatorRelease(hATR);
+
       return val;
    }
 };

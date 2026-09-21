@@ -46,9 +46,16 @@ input group "=== BOOM Confluence Filter ==="
 input bool   InpBoomUseConfluenceFilter = true;  // gate L3 = OR de 4 sinais pós-boom (sweep/poc/vol/ob)
 input int    InpBoomSweepMinutes         = 15;   // janela de sweep de liquidez (M5)
 input double InpBoomVolExpansionMult     = 1.5;  // range/ATR5 mínimo p/ volatilidade do momento
+input int    InpBoomMinConfluence        = 2;    // min de sinais de confluência p/ entrar (1-4)
+input double InpBoomMinSlAtrMult         = 1.0;  // distância mínima de SL (x ATR do contexto)
 input double InpBoomOBLevel1             = 0.88; // (reservado p/ fib; não usado nas detectors atuais)
 input double InpBoomOBLevel2             = 0.95; // (reservado p/ fib; não usado nas detectors atuais)
 input bool   InpBoomUseH1BiasWeight      = true; // H1 vira PESO (penaliza confidence), não gate — reservado
+
+input group "=== BOOM Timeframes (analise / entrada / contexto) ==="
+input ENUM_TIMEFRAMES InpBoomAnalysisTF  = PERIOD_H1;  // Analise: Wyckoff/LTA-LTB/bias/zonas/alvos
+input ENUM_TIMEFRAMES InpBoomEntryTF     = PERIOD_M1;  // Entrada: gatilho (SMA/sweep/POC/vol/candle)
+input ENUM_TIMEFRAMES InpBoomContextTF   = PERIOD_M5;  // Contexto: confirmacao de rompimento
 
 input group "=== BOOM Structure (Wyckoff) ==="
 input bool   InpStructureGate             = true;  // skip ACC/DIST zones (hard gate)
@@ -67,7 +74,7 @@ input double InpBoomLongTargetR       = 2.75;   // Long take-profit (x initial r
 input double InpBoomTrailAfterScalpATR = 2.0;   // Long trailing distance after scalp TP (x ATR)
 
 input group "=== BOOM Millisecond Cycle ==="
-input bool   InpBoomCycleEnable     = true;    // High-prob (4 confirmations) setups -> cycle scalp 3rd leg
+input bool   InpBoomCycleEnable     = false;   // High-prob (4 confirmations) setups -> cycle scalp 3rd leg
 input double InpBoomCycleTargetR    = 0.3;     // Cycle take-profit (x initial risk)
 input double InpBoomCycleLotMult    = 1.0;     // Cycle lot (x main leg lot; min-lot floor, <= 1.0)
 
@@ -247,8 +254,8 @@ bool ValidateConfig()
    }
    if(InpBoomUseEmaCross)
    {
-      Print("[CONFIG] NOTE: BOOM full-cycle window [", InpBoomEntryWindowMin,
-            ", next mark) min after mark (window cap inputs unused)");
+      Print("[CONFIG] NOTE: BOOM bounded window [", InpBoomEntryWindowMin,
+            ", ", InpBoomWindowMaxMin, ") min after mark (InpBoomWindowMaxMin cap)");
    }
    if(InpBoomUseConfluenceFilter && InpBoomUseEmaCross)
    {
@@ -289,6 +296,17 @@ bool ValidateConfig()
       Print("[CONFIG] ERROR: BoomCycleLotMult must be in (0, 1] (igual ou menor que a main)");
       return false;
    }
+
+   if(PeriodSeconds(InpBoomEntryTF) > PeriodSeconds(InpBoomContextTF)
+      || PeriodSeconds(InpBoomContextTF) > PeriodSeconds(InpBoomAnalysisTF))
+   {
+      Print("[CONFIG] ERROR: BOOM timeframes must satisfy EntryTF <= ContextTF <= AnalysisTF");
+      return false;
+   }
+
+   Print("[CONFIG] BOOM timeframes: entry=", EnumToString(InpBoomEntryTF),
+         " context=", EnumToString(InpBoomContextTF),
+         " analysis=", EnumToString(InpBoomAnalysisTF));
 
    Print("[CONFIG] All parameters validated successfully");
    return true;

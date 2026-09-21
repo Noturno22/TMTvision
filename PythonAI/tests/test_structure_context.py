@@ -85,6 +85,17 @@ def test_detect_events_accumulation():
     assert ev.bu_pos < 0
 
 
+def test_climax_on_last_bar_does_not_raise():
+    m15 = _accumulation_m15()
+    rows = m15.values.tolist()
+    rows.append([95.0, 95.2, 89.5, 90.0, 400])
+    m15b = _make_m15(rows)
+    atr15 = float(atr(m15b, 14).iloc[-1])
+    ev = detect_events(m15b, atr15, None, None)
+    assert ev.sc_pos == -1
+    assert ev.range_top > ev.range_bot
+
+
 def test_accumulation_phase_blocks_then_markup_after_2_closes():
     m15 = _accumulation_m15()
     ctx = StructureContext()

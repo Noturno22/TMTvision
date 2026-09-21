@@ -48,6 +48,7 @@ private:
    double   m_rangeTop, m_rangeBot;
    int      m_curBar;
    datetime m_curTime, m_baseTime;
+   datetime m_ltaBaseTime, m_ltbBaseTime;
 
    double AtrWilder(const MqlRates &rates[], const int n, const int period, const int rev) const
    {
@@ -148,6 +149,8 @@ public:
       m_curBar          = 0;
       m_curTime         = 0;
       m_baseTime        = 0;
+      m_ltaBaseTime     = 0;
+      m_ltbBaseTime     = 0;
       m_chartId         = 0;
       m_prefix          = "Q5_";
    }
@@ -271,27 +274,25 @@ void CStructureContext::Update(const MqlRates &m15[], const MqlRates &m5[], cons
 
    //--- range boundaries: post-SC segment (exclui as 2 barras de rompimento)
    int nTop = v15 - STRUCTURE_LAG_BARS;
-   double rangeTop, rangeBot;
+   int rs0 = win_lo;
+   int rs1 = MathMax(win_lo + 1, nTop);
    if(scPos >= 0)
    {
-      int s0 = scPos + 1;
-      int s1 = MathMax(scPos + 2, nTop);
-      rangeTop = -DBL_MAX; rangeBot = DBL_MAX;
-      for(int i = s0; i < s1; i++)
+      rs0 = scPos + 1;
+      rs1 = MathMin(v15, MathMax(scPos + 2, nTop));
+      if(rs0 >= rs1)   // climax on the newest closed bar: no post-climax segment yet
       {
-         if(c15[i].high > rangeTop) rangeTop = c15[i].high;
-         if(c15[i].low  < rangeBot) rangeBot = c15[i].low;
+         scPos = -1;
+         arPos = -1;
+         rs0 = win_lo;
+         rs1 = MathMax(win_lo + 1, nTop);
       }
    }
-   else
+   double rangeTop = -DBL_MAX, rangeBot = DBL_MAX;
+   for(int i = rs0; i < rs1; i++)
    {
-      int s1 = MathMax(win_lo + 1, nTop);
-      rangeTop = -DBL_MAX; rangeBot = DBL_MAX;
-      for(int i = win_lo; i < s1; i++)
-      {
-         if(c15[i].high > rangeTop) rangeTop = c15[i].high;
-         if(c15[i].low  < rangeBot) rangeBot = c15[i].low;
-      }
+      if(c15[i].high > rangeTop) rangeTop = c15[i].high;
+      if(c15[i].low  < rangeBot) rangeBot = c15[i].low;
    }
 
    bool sos = false, utad = false, sow = false;
@@ -315,6 +316,20 @@ void CStructureContext::Update(const MqlRates &m15[], const MqlRates &m5[], cons
               && ltaT >= m_minTouches && ltbT >= m_minTouches
               && (topNow - botNow) > 0.0 && (topNow - botNow) <= m_rangeAtrMult * atr15;
 
+   //--- LTA/LTB ficam guardadas sempre que existem swings validos, para que o
+   //    desenho mostre as linhas tambem em tendencia (nao so no range).
+   if(okLta && okLtb && ltaT >= m_minTouches && ltbT >= m_minTouches)
+   {
+      m_linesValid  = true;
+      m_ltaBasePos  = ltaBP; m_ltaBasePrice = ltaPr; m_ltaSlope = ltaSl; m_ltaTouches = ltaT;
+      m_ltbBasePos  = ltbBP; m_ltbBasePrice = ltbPr; m_ltbSlope = ltbSl; m_ltbTouches = ltbT;
+      m_curBar      = cur;
+      m_curTime     = c15[cur].time;
+      m_ltaBaseTime = c15[(int)m_ltaBasePos].time;
+      m_ltbBaseTime = c15[(int)m_ltbBasePos].time;
+      m_baseTime    = (m_ltaBaseTime < m_ltbBaseTime) ? m_ltaBaseTime : m_ltbBaseTime;
+   }
+
    if(!rvalid)
    {
       bool declining = (okLta && okLtb && ltbSl <= 0.0 && ltaSl <= 0.0 && closeM5 < topNow);
@@ -333,12 +348,7 @@ void CStructureContext::Update(const MqlRates &m15[], const MqlRates &m5[], cons
 
    m_phase = acc ? PHASE_ACCUMULATION : PHASE_DISTRIBUTION;
    m_linesValid = true;
-   m_ltaBasePos = ltaBP; m_ltaBasePrice = ltaPr; m_ltaSlope = ltaSl; m_ltaTouches = ltaT;
-   m_ltbBasePos = ltbBP; m_ltbBasePrice = ltbPr; m_ltbSlope = ltbSl; m_ltbTouches = ltbT;
    m_rangeTop = topNow; m_rangeBot = botNow;
-   m_curBar = cur;
-   m_curTime = c15[cur].time;
-   m_baseTime = c15[(int)m_ltbBasePos].time;
 
    //--- histerese: N closes M5 alem da linha + evento
    bool upIntent = sos && (closeM5 >= botNow + m_breakoutAtrMult * atr5);
@@ -359,39 +369,57 @@ void CStructureContext::Update(const MqlRates &m15[], const MqlRates &m5[], cons
 void CStructureContext::DrawObjects(void)
 {
    const long chart = (m_chartId == 0 ? 0 : m_chartId);
-   if(m_phase == PHASE_ACCUMULATION || m_phase == PHASE_DISTRIBUTION)
+
+   //--- LTA/LTB sao desenhadas SEMPRE que existem (range OU tendencia),
+   //    para que o operador veja a estrutura usada nas entradas.
+   if(m_linesValid)
    {
+      bool trending = (m_phase == PHASE_MARKUP || m_phase == PHASE_MARKDOWN
+                       || m_phase == PHASE_DECLINE);
+      int  style    = trending ? STYLE_SOLID : STYLE_DOT;
+      int  width    = trending ? 2 : 1;
+      bool ray      = trending;
+
       double botNow  = LtaLevel(m_curBar);
       double topNow  = LtbLevel(m_curBar);
       double botBase = LtaLevel((int)m_ltaBasePos);
       double topBase = LtbLevel((int)m_ltbBasePos);
 
-      ObjectCreate(chart, m_prefix + "STR_LTA", OBJ_TREND, 0, m_baseTime, botBase, m_curTime, botNow);
+      ObjectCreate(chart, m_prefix + "STR_LTA", OBJ_TREND, 0, m_ltaBaseTime, botBase, m_curTime, botNow);
       ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_COLOR, clrSteelBlue);
-      ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_STYLE, STYLE_DOT);
-      ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_WIDTH, 1);
-      ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_RAY_RIGHT, false);
+      ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_STYLE, style);
+      ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_WIDTH, width);
+      ObjectSetInteger(chart, m_prefix + "STR_LTA", OBJPROP_RAY_RIGHT, ray);
 
-      ObjectCreate(chart, m_prefix + "STR_LTB", OBJ_TREND, 0, m_baseTime, topBase, m_curTime, topNow);
+      ObjectCreate(chart, m_prefix + "STR_LTB", OBJ_TREND, 0, m_ltbBaseTime, topBase, m_curTime, topNow);
       ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_COLOR, clrTomato);
-      ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_STYLE, STYLE_DOT);
-      ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_WIDTH, 1);
-      ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_RAY_RIGHT, false);
+      ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_STYLE, style);
+      ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_WIDTH, width);
+      ObjectSetInteger(chart, m_prefix + "STR_LTB", OBJPROP_RAY_RIGHT, ray);
 
-      ObjectCreate(chart, m_prefix + "STR_ZONE", OBJ_RECTANGLE, 0, m_baseTime, topBase, m_curTime, botNow);
-      ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_COLOR, clrGray);
-      ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_STYLE, STYLE_SOLID);
-      ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_BACK, true);
-      ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_FILL, true);
+      //--- zona (retangulo) apenas quando ha range ACC/DIST
+      if(m_phase == PHASE_ACCUMULATION || m_phase == PHASE_DISTRIBUTION)
+      {
+         ObjectCreate(chart, m_prefix + "STR_ZONE", OBJ_RECTANGLE, 0, m_baseTime, m_rangeTop, m_curTime, m_rangeBot);
+         ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_COLOR, clrGray);
+         ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_STYLE, STYLE_SOLID);
+         ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_BACK, true);
+         ObjectSetInteger(chart, m_prefix + "STR_ZONE", OBJPROP_FILL, true);
+      }
+      else
+         ObjectDelete(chart, m_prefix + "STR_ZONE");
 
       string lbl = m_prefix + "STR_LBL";
       ObjectCreate(chart, lbl, OBJ_LABEL, 0, 0, 0);
       ObjectSetInteger(chart, lbl, OBJPROP_CORNER, CORNER_LEFT_UPPER);
       ObjectSetInteger(chart, lbl, OBJPROP_XDISTANCE, 15);
       ObjectSetInteger(chart, lbl, OBJPROP_YDISTANCE, 40);
-      string txt = (m_phase == PHASE_ACCUMULATION)
-                 ? "STRUCTURE: ACCUMULATION"
-                 : "STRUCTURE: DISTRIBUTION";
+      string txt = "STRUCTURE: UNKNOWN (LTA/LTB)";
+      if(m_phase == PHASE_ACCUMULATION)      txt = "STRUCTURE: ACCUMULATION (LTA/LTB)";
+      else if(m_phase == PHASE_DISTRIBUTION) txt = "STRUCTURE: DISTRIBUTION (LTA/LTB)";
+      else if(m_phase == PHASE_MARKUP)       txt = "STRUCTURE: MARKUP (LTA/LTB)";
+      else if(m_phase == PHASE_MARKDOWN)     txt = "STRUCTURE: MARKDOWN (LTA/LTB)";
+      else if(m_phase == PHASE_DECLINE)      txt = "STRUCTURE: DECLINE (LTA/LTB)";
       ObjectSetString(chart, lbl, OBJPROP_TEXT, txt);
       ObjectSetInteger(chart, lbl, OBJPROP_COLOR, clrYellow);
       ObjectSetInteger(chart, lbl, OBJPROP_FONTSIZE, 9);

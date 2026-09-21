@@ -153,11 +153,17 @@ def detect_events(m15: pd.DataFrame, atr15: float, p_high=None, p_low=None) -> W
     ev.spring_hit = spring_found
 
     if ev.sc_pos >= 0:
-        top_seg = highs[ev.sc_pos + 1:max(ev.sc_pos + 2, n - STRUCTURE_LAG_BARS)]
-        bot_seg = lows[ev.sc_pos + 1:max(ev.sc_pos + 2, n - STRUCTURE_LAG_BARS)]
-        ev.range_top = float(top_seg.max())
-        ev.range_bot = float(bot_seg.min())
-    else:
+        stop = min(n, max(ev.sc_pos + 2, n - STRUCTURE_LAG_BARS))
+        top_seg = highs[ev.sc_pos + 1:stop]
+        bot_seg = lows[ev.sc_pos + 1:stop]
+        if top_seg.size:
+            ev.range_top = float(top_seg.max())
+            ev.range_bot = float(bot_seg.min())
+        else:
+            # climax on the newest bar: no post-climax segment yet
+            ev.sc_pos = -1
+            ev.ar_pos = -1
+    if ev.sc_pos < 0:
         ev.range_top = float(highs[win_lo:max(win_lo + 1, n - STRUCTURE_LAG_BARS)].max())
         ev.range_bot = float(lows[win_lo:max(win_lo + 1, n - STRUCTURE_LAG_BARS)].min())
     if ev.ar_pos >= 0:

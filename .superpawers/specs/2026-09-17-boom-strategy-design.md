@@ -168,4 +168,20 @@ continua rodando a cada tick.
 
 - Classificador ML de direção do boom
 - Filtro por força do boom (tamanho do candle do mark)
-- Espelho Python/walk-forward de validação
+
+## 9. Governança — WD-GANN (implementado)
+
+O espelho Python e o harness de validação deixaram de ser Fase 2 e estão implementados
+(Tasks 9–13 de `William/boom-alinhamento-wdgann.md`). A estratégia BOOM passa a emitir
+`BoomVerdict`s e a ser avaliada como qualquer outra técnica:
+
+- `PythonAI/strategies/boom/verdict.py` — contrato `BoomVerdict` + `outcome_of()` (hit/miss/na).
+- `PythonAI/validation/scoreboard.py` — agrega por técnica × ativo × timeframe.
+- `PythonAI/strategies/boom/cycle_scan.py` — testa se existe periodismo real de 45 min.
+- `PythonAI/strategies/boom/engine.py` + `PythonAI/run_boom_validation.py` — walk-forward OOS.
+- `PythonAI/validation/import_mql5_log.py` — Journal MT5 → scoreboard.
+- `PythonAI/db/migrations/0001_gann_scoreboard.sql` — schema canónico `gann_*`.
+
+As **hooks MQL5** (secção 8 do doc de alinhamento) serão acrescentadas às Tasks 5–6,
+quando `BoomStrategyEngine.mqh`/`BoomManager.mqh` existirem. Nenhum agente LLM decide
+entrada/saída/tamanho: `confidence` é determinística (`min(rr/3, 1)`).

@@ -32,3 +32,5 @@ Lista COMPLETA (escala de 45 min)
 23:00  │
 23:45  │
 00:30  ┘ ← ciclo se fecha (dia seguinte)
+
+ opencode -s ses_f4ad1eb8effer7aqwdJ6S1RLSj

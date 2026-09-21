@@ -612,6 +612,12 @@ Keep **verbatim** (same code as AURUM, no edits):
 - Structs `AurumZone`, `AurumExit`; constants `AURUM_M5_SECONDS`, `AURUM_M15_SECONDS`, `AURUM_H1_SECONDS`, `AURUM_MOMENTUM_WINDOW`, `AURUM_TARGET_LOOKBACK_M15`, `AURUM_BIAS_DEAD_ZONE`, `AURUM_PRICE_DEAD_ZONE`, `AURUM_MIN_BARS`
 - `LastClosedH1Shift`, `BiasDirection`, `BuildFVGs`, `ChooseZone`, `AtrValue`, `MomentumOk`, `ZoneTouch`, `IsPin`, `IsEngulfing`, `TargetSwings`, `BuildExit`
 
+**Plan repair (applied during implementation):** the structs and `AURUM_*` macros are wrapped in
+`#ifndef AURUM_ZONE_EXIT_DEFS / #define ... #endif` inside the fork, because `MT5Robot.mq5` compiles
+BOTH engines in one translation unit (include order: AURUM first, BOOM second). Without the guard,
+`struct AurumZone`/`AurumExit` and the `AURUM_*` macros would be duplicate symbols → compile error.
+Guaranteed compile-safe regardless of whether the same defines were already emitted by the AURUM header.
+
 - [ ] **Step 2: Retitle header + includes**
 
 Change header to `BoomStrategyEngine.mqh` / `Engine — BOOM Pre-Boom Entry Strategy`
@@ -1492,3 +1498,55 @@ git commit -m "docs: note BOOM strategy mode in README"
 ```
 
 ---
+
+# Apêndice — Governança BOOM × WD-GANN (Tasks 9–13)
+
+Spec aprovado: `William/boom-alinhamento-wdgann.md` (secções 1–4 são leitura obrigatória
+antes de escrever código). Estes trabalhos **não** alteram o plano Tasks 1–8 nem os
+ficheiros MQL5 das Tasks 5–6; são aditivos.
+
+## Task 9 — Contrato de veredicto (feito)
+
+- [x] `PythonAI/strategies/boom/verdict.py` — `BoomVerdict`, `confidence_from_rr`
+      (`min(rr/3, 1)`), `outcome_of` (SL tem prioridade no mesmo bar; sem toque = `na`).
+- [x] `PythonAI/tests/test_boom_verdict.py` — 11 testes.
+
+## Task 10 — Scoreboard + schema (feito)
+
+- [x] `PythonAI/analytics/performance.py` — `profit_factor`/`win_rate`/`sharpe_ratio`.
+- [x] `PythonAI/validation/scoreboard.py` — agrega `(technique, asset, timeframe)` →
+      `technique_scores.{json,csv}`.
+- [x] `PythonAI/db/migrations/0001_gann_scoreboard.sql` — `gann_verdicts`,
+      `gann_outcomes`, `gann_technique_scores` (aplicar quando o projeto ligar Postgres).
+- [x] `PythonAI/tests/test_performance.py`, `PythonAI/tests/test_scoreboard.py` — 8 testes.
+
+## Task 11 — Validação do periodismo de 45 min (feito)
+
+- [x] `PythonAI/strategies/boom/cycle_scan.py` — detrend + FFT + autocorrelação;
+      `CycleReport.verdict ∈ {strong, weak, none}`; ratio de energia 45/90/135/180 min.
+- [x] `PythonAI/tests/test_cycle_scan.py` — 7 testes.
+
+## Task 12 — Engine + walk-forward (feito)
+
+- [x] `PythonAI/strategies/boom/engine.py` — gate pré-boom + L2 bias H1 + L3 FVG M15 +
+      L4 confirmação M5; saída pós-boom via `decision.decide()`.
+- [x] `PythonAI/run_boom_validation.py` — espelha `run_validation.py`; chunk 60 / warmup 30;
+      falha em dados reais → **dados sintéticos marcados PENDENTE-DADOS**.
+- [x] `PythonAI/tests/test_boom_engine.py` (5) + `PythonAI/tests/test_run_boom_validation.py` (2).
+
+## Task 13 — Journal MT5 → scoreboard (Python feito; hooks MQL5 pendentes)
+
+- [x] `PythonAI/validation/import_mql5_log.py` — parser `[BOOM-VERDICT]`/`[BOOM-OUTCOME]`,
+      emparelha por `(mark, direction)`, escreve `Backtests/Data/verdicts.csv`.
+- [x] `PythonAI/tests/test_import_mql5_log.py` — 3 testes.
+- [ ] Hooks MQL5 em `BoomStrategyEngine.mqh` / `BoomManager.mqh` — **delegado por decisão
+      do utilizador à autora das Tasks 5–6** (donos dos ficheiros). Contrato congelado na
+      secção 8 do doc de alinhamento e em `MQL5/Logging/BOOM_VERDICT_LOG.md`; não alterar
+      o formato sem atualizar `PythonAI/validation/import_mql5_log.py`.
+
+## Verificação
+
+- [x] Suíte `pytest` completa verde (AURUM + BOOM + governança).
+- [ ] `run_boom_validation.py` sobre dados reais MT5 (pendente: export `XAUUSD_M5.csv`).
+- [x] MetaEditor compile de `MQL5/Quan5.mq5` sem erros/warnings (CLI: `0 errors, 0 warnings`).
+      Nota: `MQL5/MT5Robot.mq5` foi renomeado para `MQL5/Quan5.mq5` (ver `RM` no `git status`).

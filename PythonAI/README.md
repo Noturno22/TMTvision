@@ -14,7 +14,10 @@ strategies/aurum/    clock.py, bias.py, indicators.py, structure.py,
 backtesting/         data_loader.py, backtester.py, walk_forward.py, report.py
 build_dataset.py     M5 -> M15/H1 (resample)
 run_validation.py    orquestrador walk-forward + relatório
-tests/               suíte pytest (41 testes)
+strategies/boom/     clock.py, decision.py, verdict.py, cycle_scan.py, engine.py
+validation/          scoreboard.py, import_mql5_log.py (governança WD-GANN)
+run_boom_validation.py  walk-forward BOOM (marks pré-boom) + relatório
+tests/               suíte pytest (AURUM + BOOM + governança)
 ```
 
 ## Exportar dados reais (MT5 Exness)
@@ -39,6 +42,26 @@ PythonAI\.venv\Scripts\python.exe PythonAI/run_validation.py
 O relatório sai em `Backtests/Reports/aurum-validation.md`.
 
 **Critérios de aprovação (OOS contínuo):** `PF > 1.3` e `Sharpe > 1.2`.
+
+## Estratégia BOOM (governança WD-GANN)
+
+Mesmo pipeline, mas a técnica é `boom_clock_marks` (32 marks de 45 min do
+`CLOCK.md`), tratada como **hipótese a validar** — ver `William/boom-alinhamento-wdgann.md`.
+
+```
+PythonAI\.venv\Scripts\python.exe PythonAI/run_boom_validation.py
+```
+
+Gera `Backtests/Reports/boom-validation.md`, `Backtests/Reports/technique_scores.{json,csv}`
+e `Backtests/Data/verdicts.csv`. Sem `Backtests/Data/XAUUSD_M5.csv` real, corre em dados
+sintéticos e o relatório marca **PENDENTE-DADOS** (nunca inventa resultados).
+
+Scoreboard de decisões do Journal MT5 (`[BOOM-VERDICT]` / `[BOOM-OUTCOME]`):
+
+```python
+from validation.import_mql5_log import import_log, write_rows
+write_rows(import_log("MQL5/Files/journal.log"), "Backtests/Data/verdicts.csv")
+```
 
 ## Convenções
 

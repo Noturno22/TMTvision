@@ -23,3 +23,7 @@ Backtests/Data/*.csv
 
 # Logs
 *.log
+
+# MQL5 compiled artifacts (written into Experts == repo MQL5 via junction)
+*.ex4
+*.ex5

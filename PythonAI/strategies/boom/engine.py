@@ -24,7 +24,10 @@ from strategies.aurum.confirmation import confirm_signal
 from strategies.aurum.indicators import atr
 from strategies.aurum.order import build_exit
 from strategies.aurum.structure import choose_zone, find_fvgs
-from strategies.boom.clock import in_postboom_window_until_next_mark
+from strategies.boom.clock import (
+    in_postboom_window_capped,
+    in_postboom_window_until_next_mark,
+)
 from strategies.boom.confluence import (
     DETECT_BARS, sweep_recent, poc_mitigated, volatility_moment, ob_retracement,
 )
@@ -126,10 +129,14 @@ def _sma9_21_side(m5_close_win) -> str | None:
     return None
 
 
-def _confluence_signals(m5, m15, i, close_t) -> list:
-    """List of valid confluence signals at bar i (each string aids analysis)."""
+def _confluence_signals(entry, analysis, i, close_t) -> list:
+    """List of valid confluence signals at bar i (each string aids analysis).
+
+    `entry` = entry-timeframe bars (trigger), `analysis` = analysis-timeframe
+    bars (OB retracement).
+    """
     valid = []
-    window = m5.iloc[max(0, i - DETECT_BARS): i + 1]
+    window = entry.iloc[max(0, i - DETECT_BARS): i + 1]
     now = close_t.to_pydatetime()
     if sweep_recent(window, now, lookback_minutes=15):
         valid.append("sweep")
@@ -137,7 +144,8 @@ def _confluence_signals(m5, m15, i, close_t) -> list:
         valid.append("poc")
     if volatility_moment(window, now, expansion_mult=1.5):
         valid.append("vol")
-    ob_frame = m15.loc[m15.index <= close_t].iloc[-12:] if (m15.index <= close_t).any() else m15
+    ob_frame = analysis.loc[analysis.index <= close_t].iloc[-12:] \
+        if (analysis.index <= close_t).any() else analysis
     if ob_retracement(ob_frame, now):
         valid.append("ob")
     return valid
@@ -168,90 +176,134 @@ def _high_prob(m15_zones, direction, closes, i, close_t, max_zone_age_bars) -> b
     return zone is not None and _momentum_ok(closes, i)
 
 
-def run_boom(h1, m15, m5, marks, wait_min: int = 5,
+def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
              max_zone_age_bars: int = 48, ema_cross: bool = False,
-             confluence: bool = False,
-             outcome_bars: int = DEFAULT_OUTCOME_BARS) -> list:
+             confluence: bool = False, window_max: int = 0,
+             outcome_bars: int = DEFAULT_OUTCOME_BARS,
+             entry=None, analysis=None, context=None,
+             entry_minutes: int = M5_MINUTES, analysis_minutes: int = M15_MINUTES,
+             min_confluence: int = 1, min_sl_atr_mult: float = 0.0) -> list:
     """Generate scored BOOM trades over the given timeframes.
 
-    Entry occurs any time in the post-boom cycle `[mark + wait, next mark)`
-    (mirrors MQL5 `IsPostBoomWindowUntilNextMark`); `marks` is a tuple of
-    minutes-of-day (see `boom.clock.tuple_marks`).
+    Timeframes: ``analysis`` (default legacy ``m15``) feeds the Wyckoff/bias/
+    FVG/target context, ``entry`` (default legacy ``m5``) is the bar the entry
+    trigger is evaluated on and the clock is derived from; ``context`` is
+    optional and, when given, supplies the ATR used for the stop buffer /
+    minimum stop. The new-style call is therefore
+    ``run_boom(h1, marks=..., analysis=h1, entry=m1, entry_minutes=1)``; the
+    legacy ``run_boom(h1, m15, m5, marks)`` keeps the previous behaviour.
 
-    `ema_cross=True`: trigger is the SMA9/SMA21 M5 alignment in the H1 bias
-    direction, SL beyond the decision-bar extreme + ATR buffer.
-    `ema_cross=False` (default): classic FVG zone + M5 confirmation path.
-    `confluence=True`: OR-gate of 4 post-boom signals (sweep, POC, volatility,
-    OB retracement); side from SMA9×21 M5 only; `high_prob` = signal count.
+    Entry occurs in the post-boom cycle `[mark + wait, next mark)` when
+    `window_max <= 0` (mirrors MQL5 `IsPostBoomWindowUntilNextMark`), or in the
+    bounded slice `[mark + wait, mark + window_max)` when `window_max > 0`
+    (mirrors MQL5 `InpBoomWindowMaxMin`); `marks` is a tuple of minutes-of-day
+    (see `boom.clock.tuple_marks`).
+
+    `ema_cross=True`: trigger is the SMA9/SMA21 entry-TF alignment in the
+    analysis-TF bias direction, SL beyond the decision-bar extreme + ATR buffer.
+    `ema_cross=False` (default): classic FVG zone + entry confirmation path.
+    `confluence=True`: gate of the post-boom signals (sweep, POC, volatility,
+    OB retracement); side from SMA9x21 on the entry TF; at least
+    `min_confluence` signals must be valid; `high_prob` = signal count.
+    `min_confluence` defaults to 1 and `min_sl_atr_mult` to 0.0 (both legacy /
+    no-op); the EA wiring (`InpBoomMinConfluence=2`, `InpBoomMinSlAtrMult=1.0`)
+    must be passed explicitly to mirror live behaviour.
     """
     assert not (confluence and ema_cross), "confluence and ema_cross are exclusive"
+    if analysis is None:
+        analysis = m15
+    if entry is None:
+        entry = m5
+    if h1 is None or analysis is None or entry is None:
+        raise ValueError("run_boom requires analysis+entry (or legacy h1/m15/m5)")
+
     h1_bias = compute_bias_series(h1, ma="sma", fast=21, slow=210)
-    m5_dir = _h1_state_at_m5(h1_bias, m5.index)
-    m15_zones = find_fvgs(m15)
-    m5_atr_series = atr(m5, 5)
+    entry_dir = _h1_state_at_m5(h1_bias, entry.index)
+    analysis_zones = find_fvgs(analysis)
+    entry_atr_series = atr(entry, 5)
+    ctx_atr_series = atr(context, 5) if context is not None else None
 
     trades = []
-    for i in range(len(m5)):
-        open_t = m5.index[i]
-        close_t = open_t + pd.Timedelta(minutes=M5_MINUTES)
+    for i in range(len(entry)):
+        open_t = entry.index[i]
+        close_t = open_t + pd.Timedelta(minutes=entry_minutes)
 
-        marks_gate = in_postboom_window_until_next_mark(close_t.to_pydatetime(), marks, wait_min)
+        if window_max > 0:
+            marks_gate = in_postboom_window_capped(close_t.to_pydatetime(), marks,
+                                                   wait_min, window_max)
+        else:
+            marks_gate = in_postboom_window_until_next_mark(close_t.to_pydatetime(),
+                                                            marks, wait_min)
         if not marks_gate:
             continue
 
-        window = m5.iloc[max(0, i - MOMENTUM_WINDOW): i + 1]
+        window = entry.iloc[max(0, i - MOMENTUM_WINDOW): i + 1]
         if window.shape[0] < 7:
             continue
 
-        atr5 = float(m5_atr_series.iloc[i])
-        if not atr5 > 0.0:
+        atr_e = float(entry_atr_series.iloc[i])
+        if not atr_e > 0.0:
             continue
+        if ctx_atr_series is not None and ctx_atr_series.shape[0] > i:
+            atr_ctx = float(ctx_atr_series.iloc[i])
+        else:
+            atr_ctx = atr_e
+        if not atr_ctx > 0.0:
+            atr_ctx = atr_e
+        min_risk = min_sl_atr_mult * atr_ctx
+        sl_buffer = 0.25 * atr_ctx
+
+        def _min_sl(cand_dir, entry_px, sl):
+            risk = entry_px - sl if cand_dir == "long" else sl - entry_px
+            if min_risk > 0.0 and risk < min_risk:
+                risk = min_risk
+                sl = entry_px - min_risk if cand_dir == "long" else entry_px + min_risk
+            return sl, risk
+
+        recent = analysis.loc[
+            (analysis.index >= close_t - pd.Timedelta(minutes=analysis_minutes * TARGET_LOOKBACK_M15))
+            & (analysis.index <= close_t)
+        ]
 
         if confluence:
-            # side does NOT use m5_dir / H1 bias
-            side = _sma9_21_side(m5["close"].iloc[max(0, i - 60): i + 1])
+            # side does NOT use entry_dir / H1 bias
+            side = _sma9_21_side(entry["close"].iloc[max(0, i - 60): i + 1])
             if side is None:
                 continue
-            signals = _confluence_signals(m5, m15, i, close_t)
-            if not signals:
+            signals = _confluence_signals(entry, analysis, i, close_t)
+            if len(signals) < min_confluence:
                 continue
             cand_dir = side
             direction = "bull" if cand_dir == "long" else "bear"
-            entry = float(window["close"].iloc[-1])
+            entry_px = float(window["close"].iloc[-1])
             if cand_dir == "long":
-                sl = min(window["low"].iloc[-2], window["low"].iloc[-1]) - 0.25 * atr5
+                sl = min(window["low"].iloc[-2], window["low"].iloc[-1]) - sl_buffer
             else:
-                sl = max(window["high"].iloc[-2], window["high"].iloc[-1]) + 0.25 * atr5
-            risk = entry - sl if cand_dir == "long" else sl - entry
+                sl = max(window["high"].iloc[-2], window["high"].iloc[-1]) + sl_buffer
+            sl, risk = _min_sl(cand_dir, entry_px, sl)
             if risk <= 0.0:
                 continue
-            recent_m15 = m15.loc[
-                (m15.index >= close_t - pd.Timedelta(minutes=M15_MINUTES * TARGET_LOOKBACK_M15))
-                & (m15.index <= close_t)
-            ]
             if cand_dir == "long":
-                target_swings = sorted(float(x) for x in recent_m15["high"].tolist())
-                tp_floor = entry + 1.5 * risk
-                tp = next((s for s in target_swings if s > entry and s >= tp_floor), tp_floor)
+                target_swings = sorted(float(x) for x in recent["high"].tolist())
+                tp_floor = entry_px + 1.5 * risk
+                tp = next((s for s in target_swings if s > entry_px and s >= tp_floor), tp_floor)
             else:
-                target_swings = sorted(float(x) for x in recent_m15["low"].tolist())
-                tp_floor = entry - 1.5 * risk
-                tp = next((s for s in reversed(target_swings) if s < entry and s <= tp_floor), tp_floor)
-            rr = (tp - entry) / risk if cand_dir == "long" else (entry - tp) / risk
+                target_swings = sorted(float(x) for x in recent["low"].tolist())
+                tp_floor = entry_px - 1.5 * risk
+                tp = next((s for s in reversed(target_swings) if s < entry_px and s <= tp_floor), tp_floor)
+            rr = (tp - entry_px) / risk if cand_dir == "long" else (entry_px - tp) / risk
             if rr < 1.5:
                 continue
-            exit_model = BoomExit(direction=cand_dir, entry=entry, sl=sl, tp=tp, rr=rr)
-            sl_level = sl
-            high_prob = len(signals)  # NEW: count of valid signals (0..4)
-            entry_price = entry
+            exit_model = BoomExit(direction=cand_dir, entry=entry_px, sl=sl, tp=tp, rr=rr)
+            high_prob = len(signals)  # count of valid signals (0..4)
+            entry_price = entry_px
         elif ema_cross:
-            # classic and EMA-cross paths require H1 bias direction
-            if m5_dir[i] == "neutral":
+            # classic and EMA-cross paths require the analysis-TF bias direction
+            if entry_dir[i] == "neutral":
                 continue
-            prev_close = float(window["close"].iloc[-2])
-            direction = "bull" if m5_dir[i] == "bull" else "bear"
+            direction = "bull" if entry_dir[i] == "bull" else "bear"
             cand_dir = "long" if direction == "bull" else "short"
-            ema_win = m5["close"].iloc[max(0, i - 60): i + 1]
+            ema_win = entry["close"].iloc[max(0, i - 60): i + 1]
             sma9 = _sma(ema_win, 9)
             close1 = float(window["close"].iloc[-1])
             if cand_dir == "long":
@@ -261,53 +313,48 @@ def run_boom(h1, m15, m5, marks, wait_min: int = 5,
                 if not (_sma_cross(ema_win, "down") and close1 < sma9):
                     continue
 
-            entry = close1
+            entry_px = close1
+            entry_price = entry_px
             if cand_dir == "long":
                 extreme = min(window["low"].iloc[-2], window["low"].iloc[-1])
-                sl = extreme - 0.25 * atr5
-                risk = entry - sl
+                sl = extreme - sl_buffer
             else:
                 extreme = max(window["high"].iloc[-2], window["high"].iloc[-1])
-                sl = extreme + 0.25 * atr5
-                risk = sl - entry
+                sl = extreme + sl_buffer
+            sl, risk = _min_sl(cand_dir, entry_px, sl)
             if risk <= 0.0:
                 continue
 
-            recent_m15 = m15.loc[
-                (m15.index >= close_t - pd.Timedelta(minutes=M15_MINUTES * TARGET_LOOKBACK_M15))
-                & (m15.index <= close_t)
-            ]
             if direction == "bull":
-                target_swings = sorted(float(x) for x in recent_m15["high"].tolist())
-                tp_floor = entry + 1.5 * risk
-                tp = next((s for s in target_swings if s > entry and s >= tp_floor), tp_floor)
+                target_swings = sorted(float(x) for x in recent["high"].tolist())
+                tp_floor = entry_px + 1.5 * risk
+                tp = next((s for s in target_swings if s > entry_px and s >= tp_floor), tp_floor)
             else:
-                target_swings = sorted(float(x) for x in recent_m15["low"].tolist())
-                tp_floor = entry - 1.5 * risk
-                tp = next((s for s in reversed(target_swings) if s < entry and s <= tp_floor), tp_floor)
-            rr = (tp - entry) / risk if cand_dir == "long" else (entry - tp) / risk
+                target_swings = sorted(float(x) for x in recent["low"].tolist())
+                tp_floor = entry_px - 1.5 * risk
+                tp = next((s for s in reversed(target_swings) if s < entry_px and s <= tp_floor), tp_floor)
+            rr = (tp - entry_px) / risk if cand_dir == "long" else (entry_px - tp) / risk
             if rr < 1.5:
                 continue
             exit_model = BoomExit(
                 direction=cand_dir,
-                entry=entry,
+                entry=entry_px,
                 sl=sl,
                 tp=tp,
                 rr=rr,
             )
-            sl_level = sl
-            high_prob = _high_prob(m15_zones, direction,
-                                   m5["close"].to_numpy(), i, close_t,
+            high_prob = _high_prob(analysis_zones, direction,
+                                   entry["close"].to_numpy(), i, close_t,
                                    max_zone_age_bars)
         else:
-            # classic FVG path also requires H1 bias direction
-            if m5_dir[i] == "neutral":
+            # classic FVG path also requires the analysis-TF bias direction
+            if entry_dir[i] == "neutral":
                 continue
             prev_close = float(window["close"].iloc[-2])
-            direction = "bull" if m5_dir[i] == "bull" else "bear"
+            direction = "bull" if entry_dir[i] == "bull" else "bear"
             cand_dir = "long" if direction == "bull" else "short"
             high_prob = False   # millisecond-cycle gate; set on EMA-cross path
-            zone = choose_zone(m15_zones, direction, prev_close, now=close_t,
+            zone = choose_zone(analysis_zones, direction, prev_close, now=close_t,
                                max_age_bars=max_zone_age_bars)
             if zone is None:
                 continue
@@ -316,14 +363,10 @@ def run_boom(h1, m15, m5, marks, wait_min: int = 5,
             if cand is None:
                 continue
 
-            recent_m15 = m15.loc[
-                (m15.index >= close_t - pd.Timedelta(minutes=M15_MINUTES * TARGET_LOOKBACK_M15))
-                & (m15.index <= close_t)
-            ]
-            if m5_dir[i] == "bull":
-                target_swings = sorted(float(x) for x in recent_m15["high"].tolist())
+            if entry_dir[i] == "bull":
+                target_swings = sorted(float(x) for x in recent["high"].tolist())
             else:
-                target_swings = sorted(float(x) for x in recent_m15["low"].tolist())
+                target_swings = sorted(float(x) for x in recent["low"].tolist())
 
             exit_model = build_exit(
                 direction=cand.direction,
@@ -331,18 +374,16 @@ def run_boom(h1, m15, m5, marks, wait_min: int = 5,
                 zone_top=zone.top,
                 zone_bottom=zone.bottom,
                 sl_level=zone.sl_level,
-                atr5=atr5,
+                atr5=atr_ctx,
                 target_swings=target_swings,
             )
             if not exit_model.accept:
                 continue
             cand_dir = cand.direction
             direction = "bull" if cand_dir == "long" else "bear"
-            entry = cand.entry_price
-            sl_level = zone.sl_level
+            entry_price = cand.entry_price
 
-        entry_price = entry
-        outcome_win = m5.iloc[i + 1: i + 1 + outcome_bars]
+        outcome_win = entry.iloc[i + 1: i + 1 + outcome_bars]
         outcome = outcome_of(
             cand_dir,
             entry_price,

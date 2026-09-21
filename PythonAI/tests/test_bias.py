@@ -1,6 +1,6 @@
 import pandas as pd
 
-from strategies.aurum.bias import compute_bias
+from strategies.aurum.bias import compute_bias, compute_bias_series
 
 
 def _trend(closes):
@@ -33,3 +33,15 @@ def test_bias_flat_neutral_dead():
     b = compute_bias(_trend(closes))
     assert b.direction == "neutral"
     assert b.regime == "dead"
+
+
+def test_bias_bull_sma_mode():
+    closes = [100.0 + 0.5 * k for k in range(260)]
+    b = compute_bias_series(_trend(closes), ma="sma", fast=21, slow=210).iloc[-1]
+    assert b["direction"] == "bull"
+
+
+def test_bias_bear_sma_mode():
+    closes = [100.0 - 0.5 * k for k in range(260)]
+    b = compute_bias_series(_trend(closes), ma="sma", fast=21, slow=210).iloc[-1]
+    assert b["direction"] == "bear"

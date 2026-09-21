@@ -41,15 +41,11 @@ def rsi(closes, period=14) -> float:
     return 100.0 - 100.0 / (1.0 + rs)
 
 
-def ema(closes, period) -> float:
-    """EMA of `closes` (chronological), seeded with SMA of first `period`."""
+def sma(closes, period) -> float:
+    """Simple MA of `closes` (chronological) over the last `period` values."""
     if len(closes) < period:
         return float(closes[-1])
-    alpha = 2.0 / (period + 1.0)
-    ema_val = sum(closes[:period]) / period
-    for c in closes[period:]:
-        ema_val = alpha * c + (1.0 - alpha) * ema_val
-    return ema_val
+    return sum(closes[-period:]) / period
 
 
 def fvg_mitigated(lows, highs, zone_bottom, zone_top, direction: str) -> bool:
@@ -64,26 +60,26 @@ def weighted_avg(entries, lots) -> float:
     return sum(e * l for e, l in zip(entries, lots)) / sum(lots)
 
 
-def decide(direction, mitigated, rsi14, ema9, ema21, ema50, ema210, close) -> BoomAction:
+def decide(direction, mitigated, rsi14, sma9, sma21, sma210, close) -> BoomAction:
     """Post-boom decision: CONTINUE / RETREAT / WAIT.
 
-    long:  CONTINUE when not mitigated and rsi14>=50 and close>ema9 and
-           close>ema21 and ema50>ema210; RETREAT when mitigated and rsi14<50
-           and close<ema9; else WAIT.
-    short: CONTINUE when not mitigated and rsi14<=50 and close<ema9 and
-           close<ema21 and ema50<ema210; RETREAT when mitigated and rsi14>50
-           and close>ema9; else WAIT.
+    long:  CONTINUE when not mitigated and rsi14>=50 and close>sma9 and
+           close>sma21 and sma21>sma210; RETREAT when mitigated and rsi14<50
+           and close<sma9; else WAIT.
+    short: CONTINUE when not mitigated and rsi14<=50 and close<sma9 and
+           close<sma21 and sma21<sma210; RETREAT when mitigated and rsi14>50
+           and close>sma9; else WAIT.
     """
     if direction == "long":
-        if (not mitigated and rsi14 >= 50.0 and close > ema9
-                and close > ema21 and ema50 > ema210):
+        if (not mitigated and rsi14 >= 50.0 and close > sma9
+                and close > sma21 and sma21 > sma210):
             return BoomAction.CONTINUE
-        if mitigated and rsi14 < 50.0 and close < ema9:
+        if mitigated and rsi14 < 50.0 and close < sma9:
             return BoomAction.RETREAT
     else:
-        if (not mitigated and rsi14 <= 50.0 and close < ema9
-                and close < ema21 and ema50 < ema210):
+        if (not mitigated and rsi14 <= 50.0 and close < sma9
+                and close < sma21 and sma21 < sma210):
             return BoomAction.CONTINUE
-        if mitigated and rsi14 > 50.0 and close > ema9:
+        if mitigated and rsi14 > 50.0 and close > sma9:
             return BoomAction.RETREAT
     return BoomAction.WAIT

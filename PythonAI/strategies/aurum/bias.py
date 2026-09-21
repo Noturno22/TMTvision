@@ -17,10 +17,17 @@ class Bias:
     preference: str | None
 
 
-def compute_bias_series(df: pd.DataFrame) -> pd.DataFrame:
+def compute_bias_series(df: pd.DataFrame, ma: str = "ema",
+                        fast: int = 20, slow: int = 50) -> pd.DataFrame:
+    """Return the bias series. `ma="ema"` is the AURUM default (frozen);
+    `ma="sma"` is used by the BOOM engine (SMA next/close fast versus slow)."""
     cols = df[["close"]].copy()
-    cols["e20"] = ema(df["close"], 20)
-    cols["e50"] = ema(df["close"], 50)
+    if ma == "sma":
+        cols["e20"] = df["close"].rolling(fast).mean()
+        cols["e50"] = df["close"].rolling(slow).mean()
+    else:
+        cols["e20"] = ema(df["close"], fast)
+        cols["e50"] = ema(df["close"], slow)
     cols["atr"] = atr(df, 14)
     cols["vwap"] = vwap_session(df)
 

@@ -63,7 +63,8 @@ def load_datasets(data_dir, synthetic_bars: int = SYNTHETIC_BARS):
     }, "SYNTHETIC"
 
 
-def run_chunks(h1, m15, m5, marks, chunk_days, warmup_days, ema_cross=False, confluence=False):
+def run_chunks(h1, m15, m5, marks, chunk_days, warmup_days, ema_cross=False, confluence=False,
+               min_confluence=1, min_sl_atr_mult=0.0):
     positions = []
     rows = []
     meta = []
@@ -73,7 +74,8 @@ def run_chunks(h1, m15, m5, marks, chunk_days, warmup_days, ema_cross=False, con
         h1_w = h1[h1.index <= seg.index.max()]
         m15_w = m15[m15.index <= seg.index.max()]
         trades = run_boom(h1_w, m15_w, seg, marks, wait_min=5, ema_cross=ema_cross,
-                          confluence=confluence)
+                          confluence=confluence, min_confluence=min_confluence,
+                          min_sl_atr_mult=min_sl_atr_mult)
         cfg = BacktestConfig()
         result = run_backtest(seg, trades, cfg)
         positions.extend(result["positions"])
@@ -118,13 +120,15 @@ def validate(data_dir="dataset", chunk_days=CHUNK_DAYS, warmup_days=WARMUP_DAYS,
              scores_dir="Backtests/Reports",
              verdicts_path="Backtests/Data/verdicts.csv",
              confluence=False,
+             min_confluence=1,
+             min_sl_atr_mult=0.0,
              signals_path=None) -> dict:
     datasets, source = load_datasets(data_dir, synthetic_bars)
     marks = server_marks_from_clock(load_marks(default_clock_path()))
 
     positions, rows, chunks = run_chunks(
         datasets["H1"], datasets["M15"], datasets["M5"], marks, chunk_days, warmup_days,
-        confluence=confluence,
+        confluence=confluence, min_confluence=min_confluence, min_sl_atr_mult=min_sl_atr_mult,
     )
     cfg = BacktestConfig()
     metrics = compute_metrics(positions, datasets["M5"].index, cfg.initial_equity)
@@ -204,6 +208,10 @@ def main() -> int:
     ap.add_argument("--verdicts", default="Backtests/Data/verdicts.csv")
     ap.add_argument("--confluence", action="store_true",
                     help="run the confluence OR-gate path (sweep/poc/vol/ob)")
+    ap.add_argument("--min-confluence", type=int, default=1,
+                    help="minimum valid confluence signals required (EA default 2)")
+    ap.add_argument("--min-sl-atr-mult", type=float, default=0.0,
+                    help="minimum stop distance as a multiple of the ATR (EA default 1.0)")
     ap.add_argument("--signals", default=None,
                     help="write per-bar confluence signals CSV for MQL5 cross-check")
     args = ap.parse_args()
@@ -213,6 +221,7 @@ def main() -> int:
         synthetic_bars=args.synthetic_bars, report_path=args.report,
         scores_dir=args.scores_dir, verdicts_path=args.verdicts,
         confluence=args.confluence, signals_path=args.signals,
+        min_confluence=args.min_confluence, min_sl_atr_mult=args.min_sl_atr_mult,
     )
     return 0 if result["decision"] == "APPROVED" else 1
 

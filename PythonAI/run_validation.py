@@ -12,7 +12,7 @@ from backtesting.walk_forward import oos_chunks
 
 APPROVE_PF = 1.3
 APPROVE_SHARPE = 1.2
-CHUNK_DAYS = 30
+CHUNK_DAYS = 60
 WARMUP_DAYS = 30
 
 
@@ -33,8 +33,8 @@ def run_month_chunks(h1, m15, m5, marks, chunk_days, warmup_days):
     for warm, seg in oos_chunks(m5, chunk_days, warmup_days):
         if warm.empty:
             continue
-        h1_w = h1[h1.index <= seg.index.min()]
-        m15_w = m15[m15.index <= seg.index.min()]
+        h1_w = h1[h1.index <= seg.index.max()]
+        m15_w = m15[m15.index <= seg.index.max()]
         trades = run_aurum(h1_w, m15_w, seg, marks, tolerance_minutes=0)
         cfg = BacktestConfig()
         result = run_backtest(seg, trades, cfg)

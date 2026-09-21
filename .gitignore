@@ -27,3 +27,14 @@ Backtests/Data/*.csv
 # MQL5 compiled artifacts (written into Experts == repo MQL5 via junction)
 *.ex4
 *.ex5
+
+# Local artifacts (not part of the repo)
+.playwright-mcp/
+/Backtests/
+/PythonAI/Backtests/
+/ideia.md
+/_tester_estado.png
+/_testermomento.png
+/lq.png
+/periodo20.png
+/MQL5/_testermomento.png

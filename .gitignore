@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 venv/
 .env
+.pytest_cache/
 
 # Node / Next.js
 node_modules/
@@ -32,9 +33,5 @@ Backtests/Data/*.csv
 .playwright-mcp/
 /Backtests/
 /PythonAI/Backtests/
-/ideia.md
-/_tester_estado.png
-/_testermomento.png
-/lq.png
-/periodo20.png
-/MQL5/_testermomento.png
+/VisionMap/output/
+/VisionMap/python/datasets/

@@ -1,10 +1,11 @@
 # PLAN-MASTER — VisionMap
 
 > Roadmap completo, ordem de execução, marcos e critérios de "pronto" por fase.
-> Data de criação: 2026-12-16. Status: **Fase 0 concluída; Fase 1 em andamento
-> (2026-12-17: dataset 12m OK + gate de labels OK + testes 35 verdes +
-> backtest comparativo rodado; falta: critério B≥A, auditoria 20 amostras,
-> docs. Ver `Docs/status/HANDOFF-VISIONMAP-FASE1-2026-12-17.md`).**
+> Data de criação: 2026-12-16. Status: **Fase 0 concluída; Fase 1 CONCLUÍDA
+> (2026-12-17: dataset 12m OK + gate labels OK + testes 35 verdes + critério
+> §7 PASSOU (B-heur R1 ≥ A) + auditoria 20/20 OK + docs atualizados).
+> Ver `Docs/status/HANDOFF-VISIONMAP-FASE1-2026-12-17.md` e
+> `Docs/status/BACKTEST-COMPARE-20261217.md`.**
 
 ## Visão de longo prazo
 
@@ -75,12 +76,14 @@ distância/ATR, nº de toques, recência, confluência, sessão, H1 bias, volume
   (`zone_dataset_20261217.csv`, 2025-12-15→2026-12-15)
 - [x] Distribuição de labels razoável (nenhum label < 5% nem > 80%) —
   **REJECT 36,7% · BREAK 16,2% · NONE 47,1%** (N=40 + filtro 6·ATR, D7/D14)
-- [ ] Backtest comparativo: regras atuais (`reaction()` fixo) vs features → relatório
-  — **rodado** (`Docs/status/BACKTEST-COMPARE-20261217.md`): B-teto +764R prova
-  teto, mas B-heurística (PF 0,99) ainda NÃO vence A; sweep 2 pendente
+- [x] Backtest comparativo: regras atuais (`reaction()` fixo) vs features → relatório
+  — **§7 PASSOU** (`Docs/status/BACKTEST-COMPARE-20261217.md`): B-heurística R1
+  (dist≤1·ATR, toque≤12 barras, + `reaction`) **PF 1,07 / +131,51R** ≥ A
+  (PF 1,00 / −1,69R); B-teto +764R prova teto p/ Fase 2
 - [x] Testes pytest: no look-ahead, labels corretos em casos sintéticos conhecidos
   — **35 passed**
-- [ ] Sample auditado manualmente: 20 zonas×barra conferidas à mão
+- [x] Sample auditado manualmente: 20 zonas×barra conferidas à mão
+  — **20/20 OK** (`VisionMap/python/audit_samples.py`, seed 20261217)
 
 ---
 

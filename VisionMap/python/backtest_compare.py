@@ -50,7 +50,8 @@ from VisionMap.python.zone_walker import DEFAULT_WARMUP, _fetch_mt5, _load_ohlcv
 SL_ATR_MULT = 0.5          # SL alem da zona (espelho do regra atual)
 MIN_RR = 1.5               # RR minimo da regra atual
 MAX_HOLD_BARS = 96         # time-stop ~24h de M15
-HEUR_MAX_DIST_ATR = 1.5    # zona a no max 1.5*ATR do preco (heuristica)
+HEUR_MAX_DIST_ATR = 1.0    # zona a no max 1.0*ATR do preco (heuristica R1)
+HEUR_MAX_BARS_SINCE = 12   # toque nas ultimas 12 barras (heuristica R1)
 MODE_A = "A_fixo"
 MODE_B_ORACLE = "B_teto_oracle"
 MODE_B_HEUR = "B_heuristica"
@@ -254,9 +255,14 @@ def gen_mode_oracle(m15: pd.DataFrame, source, atr: np.ndarray, *,
 
 def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                        builder: FeatureBuilder) -> list[Signal]:
-    """Causal: zona a <=1.5*ATR com toque recente (touch_count_50 >= 1)."""
+    """Causal (variante vencedora R1 do sweep 2): zona a <=1.0*ATR com
+    toque recente (touch_count_50 >= 1, bars_since_touch <= 12) +
+    confirmacao de vela de reacao na linha (`_reaction`)."""
     n = len(m15)
     closes = builder.close
+    opens = m15["open"].to_numpy(float)
+    highs = m15["high"].to_numpy(float)
+    lows = m15["low"].to_numpy(float)
     sigs: list[Signal] = []
     for i in range(DEFAULT_WARMUP, n):
         atr_i = float(atr[i])
@@ -268,22 +274,30 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
         lines = [z.price_at(i) for z in zones]
         close = float(closes[i])
         tol = TOL_ATR_MULT * atr_i
+        o, h, l, c = float(opens[i]), float(highs[i]), float(lows[i]), close
 
-        below = [(lv, z) for z, lv in zip(zones, lines)
-                 if 0.0 < (close - lv) / atr_i <= HEUR_MAX_DIST_ATR]
-        sig = None
-        if below:
-            lv, z = max(below, key=lambda t: t[0])
+        # candidatos com d = (close-lv)/atr; filtra toque recente ANTES de
+        # escolher; selecao por |d| (mais distante dentro da janela), fiel à R1
+        cands = []
+        for z, lv in zip(zones, lines):
+            d = (close - lv) / atr_i
+            if abs(d) > HEUR_MAX_DIST_ATR or d == 0.0:
+                continue
             stats = builder.touch_stats(i, z, tol)
-            if stats["touch_count_50"] >= 1:
+            if (stats["touch_count_50"] >= 1
+                    and stats["bars_since_touch"] <= HEUR_MAX_BARS_SINCE):
+                cands.append((d, lv, z))
+        sig = None
+        below = [t for t in cands if t[0] > 0]
+        if below:
+            d, lv, z = max(below, key=lambda t: t[0])  # maior d = mais distante
+            if _reaction(o, h, l, c, lv, +1, tol):
                 sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
         if sig is None:
-            above = [(lv, z) for z, lv in zip(zones, lines)
-                     if 0.0 < (lv - close) / atr_i <= HEUR_MAX_DIST_ATR]
+            above = [t for t in cands if t[0] < 0]
             if above:
-                lv, z = min(above, key=lambda t: t[0])
-                stats = builder.touch_stats(i, z, tol)
-                if stats["touch_count_50"] >= 1:
+                d, lv, z = min(above, key=lambda t: t[0])  # d mais negativo
+                if _reaction(o, h, l, c, lv, -1, tol):
                     sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
         if sig is not None:
             sigs.append(sig)

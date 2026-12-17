@@ -176,7 +176,7 @@ VisionMap/python/
 | `test_label_break_synthetic` | preço atravessa e fica → BREAK |
 | `test_label_none_synthetic` | preço longe → NONE |
 | `test_label_desempate` | evento primeiro conta |
-| `test_dist_atr_signal` | zona acima → dist_atr > 0 |
+| `test_dist_atr_signal` | zona acima → dist_atr **< 0** (fórmula §4.1 `(price−zone)/atr`; a linha antiga "> 0" estava invertida — D13) |
 | `test_touch_count` | cenário de toque conhecido → contagem correta |
 | `test_dataset_manifest` | distribuição de labels reportada |
 
@@ -192,8 +192,8 @@ VisionMap/python/
 
 ## 11. Critério de "pronto" (copiar de PLAN-MASTER)
 
-- [ ] Dataset ≥ 6 meses M15 gerado
-- [ ] Distribuição de labels: cada classe 5%-80%
-- [ ] Backtest comparativo A vs B com relatório
-- [ ] pytest verde (no-lookahead, labels, features)
-- [ ] 20 amostras auditadas à mão
+- [x] Dataset ≥ 6 meses M15 gerado — **12 meses, 207.616 linhas**
+- [x] Distribuição de labels: cada classe 5%-80% — **REJECT 36,7% · BREAK 16,2% · NONE 47,1%**
+- [x] Backtest comparativo A vs B com relatório — **§7 PASSOU** (B-heur R1 PF 1,07 / +131,51R ≥ A PF 1,00 / −1,69R); B-teto +764R
+- [x] pytest verde (no-lookahead, labels, features) — **35 passed**
+- [x] 20 amostras auditadas à mão — **20/20 OK** (`audit_samples.py`, seed 20261217)

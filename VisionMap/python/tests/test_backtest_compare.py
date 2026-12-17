@@ -7,7 +7,9 @@ import pytest
 from VisionMap.python.backtest_compare import (
     MODE_B_HEUR,
     MODE_C_MODEL,
+    Signal,
     _make_signal,
+    filter_source,
     gen_mode_model,
     render_report,
     select_model_signals,
@@ -38,7 +40,7 @@ class _FakeSource:
 
 
 class _Zone:
-    def __init__(self, zid, price, kind="horizontal", source="grid_auto"):
+    def __init__(self, zid, price, kind="horizontal", source="zonemap"):
         self.id = zid
         self.kind = kind
         self.source = source
@@ -150,7 +152,7 @@ def test_select_model_signals_reselects_at_higher_threshold():
             "close": 2000.0, "atr": 10.0,
             "lines": [1990.0, 1995.0, 2035.0],
             "cands": [
-                (0.5, 0.55, 1, 1995.0, "z_near", "grid_auto"),
+                (0.5, 0.55, 1, 1995.0, "z_near", "zonemap2"),
                 (1.0, 0.85, 1, 1990.0, "z_far", "zonemap"),
             ],
         }
@@ -159,7 +161,7 @@ def test_select_model_signals_reselects_at_higher_threshold():
     assert len(low) == 1
     assert low[0].zone_id == "z_near"
     assert low[0].score == pytest.approx(0.55)
-    assert low[0].source == "grid_auto"
+    assert low[0].source == "zonemap2"
 
     high = select_model_signals(cand_by_bar, min_score=0.8)
     assert len(high) == 1
@@ -174,7 +176,7 @@ def test_select_model_signals_require_reaction():
         "close": 2000.0, "atr": 10.0,
         "lines": [1990.0, 1995.0, 2035.0],
         "open": 2000.0, "high": 2002.0, "low": 1998.0,
-        "cands": [(0.5, 0.9, 1, 1995.0, "z1", "grid_auto")],
+        "cands": [(0.5, 0.9, 1, 1995.0, "z1", "zonemap2")],
     }
     cand_by_bar = {60: dict(base)}
 
@@ -210,10 +212,51 @@ def test_render_report_sweep_costs_and_source_sections():
         "min_confluence": 0, "model_min_score": 0.5, "signals": {},
         "source_counts": {}, "spread": 0.2, "commission_r": 0.0,
     }
-    sweep = [(0.5, _result(MODE_C_MODEL, "grid_auto", 0.2))]
+    sweep = [(0.5, _result(MODE_C_MODEL, "zonemap2", 0.2))]
     text = render_report(results, meta, sweep=sweep)
     assert "metricas LIQUIDAS" in text
     assert "Curva de threshold" in text
     assert "Contribuicao por fonte de zonas" in text
     assert "Total R bruto" in text
     assert "| 0.50 | 1 |" in text
+
+
+def test_filter_source_applies_to_signals():
+    sigs = [
+        Signal(entry_bar=10, direction=1, level=1990.0, zone_id="z1",
+               source="zonemap"),
+        Signal(entry_bar=20, direction=-1, level=2010.0, zone_id="z2",
+               source="other"),
+    ]
+    assert [s.zone_id for s in filter_source(sigs, "zonemap")] == ["z1"]
+    assert [s.zone_id for s in filter_source(sigs, "other")] == ["z2"]
+    assert len(filter_source(sigs, "all")) == 2
+    assert filter_source(sigs, "") == sigs
+
+
+def test_report_single_source_when_filter_applies():
+    """--source zonemap: trades e relatorio so com a fonte pedida."""
+    m15 = _make_m15(200, start=2000.0)
+    lines = [1990.0, 2010.0, 2035.0]
+    close = float(m15["close"].iloc[60])
+    sig_zm = _make_signal(60, 1, 1990.0, close, 10.0, lines, "z1")
+    sig_zm.source = "zonemap"
+    sig_ga = _make_signal(61, 1, 1991.0, close, 10.0, lines, "z2")
+    sig_ga.source = "zonemap2"
+
+    filtered = filter_source([sig_zm, sig_ga], "zonemap")
+    res = simulate(MODE_C_MODEL, filtered, m15)
+    assert res.n_trades == 1
+    assert all(t.source == "zonemap" for t in res.trades)
+
+    meta = {
+        "created_at": "2026-12-17T00:00:00Z", "period_start": "a",
+        "period_end": "b", "bars": 200, "warmup": 850,
+        "min_confluence": 0, "model_min_score": 0.5, "signals": {},
+        "source_counts": {"zonemap": 1, "zonemap2": 2},
+        "source_filter": "zonemap", "spread": 0.2, "commission_r": 0.0,
+    }
+    text = render_report([res], meta)
+    assert "Filtro de fonte: zonemap" in text
+    assert "| grid_auto |" not in text
+    assert "| zonemap |" in text

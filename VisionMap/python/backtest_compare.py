@@ -84,7 +84,7 @@ class Signal:
     tp: float = 0.0
     rr: float = 0.0
     score: float = 0.0      # P(REJECT) no modo C; 0 nos demais
-    source: str = ""        # zonemap | grid_auto
+    source: str = ""        # zonemap
 
 
 @dataclass
@@ -440,6 +440,14 @@ def gen_mode_model(m15: pd.DataFrame, h1, source, atr: np.ndarray,
     )
     return select_model_signals(cand_by_bar, min_score=min_score)
 
+#-- filtro por fonte (--source) ----------------------------------------------
+def filter_source(signals: list[Signal], source: str) -> list[Signal]:
+    """Mantem so os sinais da fonte pedida; 'all' (ou vazio) = sem filtro."""
+    if not source or source == "all":
+        return signals
+    return [s for s in signals if s.source == source]
+
+
 #-- simulador (idêntico p/ todos os modos) -----------------------------------
 def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
              spread: float = 0.0, commission_r: float = 0.0) -> ModeResult:
@@ -594,6 +602,7 @@ def render_report(results: list[ModeResult], meta: dict,
         "",
         "- Sinais por modo: " + ", ".join(f"{m}={meta['signals'].get(m, 0)}" for m in order),
         f"- Fonte de zonas: {meta['source_counts']}",
+        f"- Filtro de fonte: {meta.get('source_filter', 'all')}",
         f"- Confluencia minima (A): {meta['min_confluence']}",
         f"- Score minimo (C): {meta.get('model_min_score')}",
         f"- Reacao de vela exigida (C): {meta.get('model_reaction', False)}",
@@ -627,7 +636,7 @@ def render_report(results: list[ModeResult], meta: dict,
             "",
             "## Contribuicao por fonte de zonas",
             "",
-            "> zonemap = mapa desenhado (Fase 0); grid_auto = grid gerado. "
+            "> zonemap = mapa desenhado (Fase 0). "
             "Periodo do mapa cobre so o fim da amostra (D6: fallback).",
             "",
             "| Modo | Fonte | N trades | Win rate | PF (R) | Total R |",
@@ -673,6 +682,9 @@ def main(argv=None) -> int:
                     help="limiares do curva threshold do modo C; vazio desliga")
     ap.add_argument("--model-reaction", action="store_true",
                     help="modo C exige confirmacao de vela (diagnostico)")
+    ap.add_argument("--source", choices=("zonemap", "all"),
+                    default="all",
+                    help="restringe sinais/trades a uma fonte de zonas")
     ap.add_argument("--report", default=None,
                     help="caminho do .md do relatorio (default: Docs/status/BACKTEST-COMPARE-<data>.md)")
     args = ap.parse_args(argv)
@@ -712,6 +724,8 @@ def main(argv=None) -> int:
             cand_by_bar, min_score=args.model_min_score,
             require_reaction=args.model_reaction)
     mode_order = [MODE_A, MODE_B_ORACLE, MODE_B_HEUR] + ([MODE_C_MODEL] if MODE_C_MODEL in signals else [])
+    if args.source != "all":
+        signals = {m: filter_source(s, args.source) for m, s in signals.items()}
     results = [simulate(m, signals[m], m15, **cost) for m in mode_order]
 
     sweep: list[tuple[float, ModeResult]] = []
@@ -722,8 +736,9 @@ def main(argv=None) -> int:
             t = float(raw)
             sweep.append((t, simulate(
                 MODE_C_MODEL,
-                select_model_signals(cand_by_bar, min_score=t,
-                                     require_reaction=args.model_reaction),
+                filter_source(select_model_signals(cand_by_bar, min_score=t,
+                                                  require_reaction=args.model_reaction),
+                              args.source),
                 m15, **cost,
             )))
 
@@ -749,6 +764,7 @@ def main(argv=None) -> int:
         "sweep_thresholds": [t for t, _ in sweep],
         "signals": {m: len(s) for m, s in signals.items()},
         "source_counts": src_counts,
+        "source_filter": args.source,
         "n_label_bars": args.n_label,
     }
 

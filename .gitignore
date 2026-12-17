@@ -35,3 +35,5 @@ Backtests/Data/*.csv
 /PythonAI/Backtests/
 /VisionMap/output/
 /VisionMap/python/datasets/
+# LightGBM booster (regenerável); versionar só .meta.json/.metrics.json/latest.json
+/VisionMap/python/artifacts/*.txt

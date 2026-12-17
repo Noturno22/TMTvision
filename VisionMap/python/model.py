@@ -1,0 +1,475 @@
+"""LightGBM walk-forward — Fase 2 (fase2-model.md).
+
+Classificação 3 classes (REJECT/BREAK/NONE) por zona×barra, com split
+temporal expanding window (nunca shuffle — look-ahead temporal).
+
+Uso:
+    python -m VisionMap.python.model --dataset VisionMap/python/datasets/zone_dataset_20261217.csv
+    python -m VisionMap.python.model --dataset ... --version 1
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+_ROOT = Path(__file__).resolve().parents[2]
+for _p in (_ROOT, _ROOT / "PythonAI"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from VisionMap.python.feature_builder import FEATURE_COLUMNS
+from VisionMap.python.labels import LABEL_BREAK, LABEL_NONE, LABEL_REJECT
+
+#-- hiperparâmetros congelados (fase2-model.md §2) ----------------------------
+CLASSES = [LABEL_BREAK, LABEL_NONE, LABEL_REJECT]   # ordem canônica (alpha)
+N_ESTIMATORS = 500
+LEARNING_RATE = 0.05
+EARLY_STOPPING_ROUNDS = 50
+RANDOM_STATE = 42
+MIN_TRAIN_MONTHS = 6
+VAL_FRACTION = 0.10   # cauda do treino p/ early stopping (nunca o teste)
+ARTIFACTS_DIR = _ROOT / "VisionMap" / "python" / "artifacts"
+
+# features categóricas (LightGBM nativo com pandas category)
+CATEGORICAL_COLS = ("session",)
+
+
+#-- carga / preparação --------------------------------------------------------
+def load_dataset(path: Path | str) -> pd.DataFrame:
+    df = pd.read_csv(path)
+    missing = [c for c in FEATURE_COLUMNS + ["label", "timestamp"]
+               if c not in df.columns]
+    if missing:
+        raise SystemExit(f"dataset sem colunas: {missing}")
+    df = df.copy()
+    df["timestamp"] = pd.to_datetime(df["timestamp"])
+    for col in CATEGORICAL_COLS:
+        df[col] = df[col].astype("category")
+    return df
+
+
+def prepare_xy(df: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:
+    """X na ordem congelada FEATURE_COLUMNS; y como índice em CLASSES."""
+    X = df[list(FEATURE_COLUMNS)].copy()
+    y = df["label"].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
+    if np.isnan(y).any():
+        bad = df.loc[np.isnan(y), "label"].unique().tolist()
+        raise SystemExit(f"labels desconhecidos: {bad}")
+    return X, y.astype(np.int64)
+
+
+#-- split walk-forward (expanding, temporal) ----------------------------------
+def month_keys(df: pd.DataFrame) -> pd.Series:
+    return df["timestamp"].dt.to_period("M")
+
+
+def walkforward_splits(
+    df: pd.DataFrame,
+    min_train_months: int = MIN_TRAIN_MONTHS,
+) -> list[tuple[np.ndarray, np.ndarray, str]]:
+    """Expanding window: treina meses m0..m(k-1), teste m_k.
+
+    Retorna (train_idx, test_idx, test_month_str) — todos os índices de
+    teste são temporamente posteriores aos de treino (contrato §3).
+    """
+    months = month_keys(df)
+    uniq = sorted(months.unique())
+    if len(uniq) <= min_train_months:
+        raise SystemExit(
+            f"dados com {len(uniq)} meses; walk-forward exige > {min_train_months}"
+        )
+    splits: list[tuple[np.ndarray, np.ndarray, str]] = []
+    for k in range(min_train_months, len(uniq)):
+        test_m = uniq[k]
+        test_mask = (months == test_m).to_numpy()
+        train_mask = months.isin(uniq[:k]).to_numpy()
+        tr = np.flatnonzero(train_mask)
+        te = np.flatnonzero(test_mask)
+        if te.size == 0 or tr.size == 0:
+            continue
+        # contrato: todo teste é posterior a todo treino
+        if df["timestamp"].iloc[te].min() <= df["timestamp"].iloc[tr].max():
+            raise SystemExit(f"look-ahead no split do mês {test_m}")
+        splits.append((tr, te, str(test_m)))
+    return splits
+
+
+#-- treino de 1 fold ----------------------------------------------------------
+def _make_model():
+    from lightgbm import LGBMClassifier
+
+    return LGBMClassifier(
+        objective="multiclass",
+        num_class=len(CLASSES),
+        n_estimators=N_ESTIMATORS,
+        learning_rate=LEARNING_RATE,
+        class_weight="balanced",
+        random_state=RANDOM_STATE,
+        verbose=-1,
+    )
+
+
+def _early_stop_slice(
+    tr: np.ndarray, df: pd.DataFrame
+) -> tuple[np.ndarray, np.ndarray]:
+    """Cauda temporal do treino como validação p/ early stopping.
+
+    O mês de teste NUNCA é usado para early stopping (evita vazamento
+    de seleção de hiperparâmetro no teste).
+    """
+    if tr.size < 100:
+        return tr, np.array([], dtype=int)
+    timestamps = df["timestamp"].iloc[tr].to_numpy()
+    order = np.argsort(timestamps, kind="stable")
+    tr_sorted = tr[order]
+    n_val = max(1, int(round(tr.size * VAL_FRACTION)))
+    n_val = min(n_val, tr.size // 5)  # no máx 20% p/ validação
+    return tr_sorted[: tr.size - n_val], tr_sorted[tr.size - n_val:]
+
+
+def train_fold(
+    X: pd.DataFrame,
+    y: np.ndarray,
+    df: pd.DataFrame,
+    tr: np.ndarray,
+    te: np.ndarray,
+) -> tuple[object, dict]:
+    from sklearn.metrics import (
+        accuracy_score,
+        confusion_matrix,
+        f1_score,
+        log_loss,
+    )
+
+    tr_fit, tr_val = _early_stop_slice(tr, df)
+    model = _make_model()
+    if tr_val.size > 0:
+        import lightgbm as lgb
+
+        model.fit(
+            X.iloc[tr_fit], y[tr_fit],
+            eval_X=X.iloc[tr_val], eval_y=y[tr_val],
+            eval_metric="multi_logloss",
+            callbacks=[
+                lgb.early_stopping(EARLY_STOPPING_ROUNDS, verbose=False)
+            ],
+        )
+    else:
+        model.fit(X.iloc[tr_fit], y[tr_fit])
+
+    y_pred = model.predict(X.iloc[te])
+    y_proba = model.predict_proba(X.iloc[te])
+    y_true = y[te]
+
+    # baseline: sempre a classe mais frequente do TREINO (fit)
+    train_labels, train_counts = np.unique(y[tr_fit], return_counts=True)
+    baseline_class = int(train_labels[np.argmax(train_counts)])
+    baseline_acc = float((y_true == baseline_class).mean())
+
+    acc = float(accuracy_score(y_true, y_pred))
+    f1s = f1_score(y_true, y_pred, labels=list(range(len(CLASSES))),
+                   average=None, zero_division=0)
+    metrics = {
+        "accuracy": acc,
+        "baseline": baseline_acc,
+        "margin_pp": (acc - baseline_acc) * 100.0,
+        "log_loss": float(log_loss(y_true, y_proba,
+                                   labels=list(range(len(CLASSES))))),
+        "f1": {c: float(v) for c, v in zip(CLASSES, f1s)},
+        "confusion_matrix": confusion_matrix(
+            y_true, y_pred, labels=list(range(len(CLASSES)))
+        ).tolist(),
+        "n_train": int(tr.size),
+        "n_test": int(te.size),
+        "best_iteration": int(getattr(model, "best_iteration_", 0) or 0),
+        "baseline_class": CLASSES[baseline_class],
+    }
+    return model, metrics
+
+
+def feature_importance(model, top_n: int = 30) -> dict[str, float]:
+    """Gain médio normalizado (LightGBM split gain)."""
+    gain = np.asarray(model.booster_.feature_importance(importance_type="gain"),
+                      dtype=float)
+    total = gain.sum()
+    if total <= 0:
+        return {}
+    imp = {f: float(g / total) for f, g in zip(FEATURE_COLUMNS, gain)}
+    ranked = dict(sorted(imp.items(), key=lambda kv: -kv[1]))
+    return dict(list(ranked.items())[:top_n])
+
+
+def permutation_importance_fold(
+    model, X_te: pd.DataFrame, y_te: np.ndarray, n_repeats: int = 5
+) -> dict[str, float]:
+    """Permutation importance (accuracy drop) no fold — mais confiável (§5)."""
+    from sklearn.inspection import permutation_importance
+    from sklearn.metrics import accuracy_score
+
+    base = accuracy_score(y_te, model.predict(X_te))
+    result = permutation_importance(
+        model, X_te, y_te, n_repeats=n_repeats,
+        random_state=RANDOM_STATE, scoring="accuracy", n_jobs=1,
+    )
+    imp = {
+        f: float(base - r)
+        for f, r in zip(X_te.columns, result.importances_mean)
+    }
+    return dict(sorted(imp.items(), key=lambda kv: -kv[1]))
+
+
+#-- walk-forward completo -----------------------------------------------------
+def run_walkforward(
+    df: pd.DataFrame,
+    *,
+    compute_perm: bool = True,
+    min_train_months: int = MIN_TRAIN_MONTHS,
+) -> dict:
+    X, y = prepare_xy(df)
+    splits = walkforward_splits(df, min_train_months=min_train_months)
+    if not splits:
+        raise SystemExit("nenhum fold walk-forward gerado")
+
+    folds = []
+    last_model = None
+    last_te: np.ndarray | None = None
+    importances: list[dict[str, float]] = []
+    perm_importances: list[dict[str, float]] = []
+
+    for tr, te, month in splits:
+        model, metrics = train_fold(X, y, df, tr, te)
+        imp = feature_importance(model)
+        metrics["test_month"] = month
+        metrics["feature_importance"] = imp
+        if compute_perm:
+            perm = permutation_importance_fold(
+                model, X.iloc[te], y[te], n_repeats=3
+            )
+            metrics["permutation_importance_top"] = dict(
+                list(perm.items())[:10]
+            )
+            perm_importances.append(perm)
+        folds.append(metrics)
+        importances.append(imp)
+        last_model, last_te = model, te
+        print(
+            f"fold {month}: acc={metrics['accuracy']:.3f} "
+            f"base={metrics['baseline']:.3f} "
+            f"margin={metrics['margin_pp']:+.1f}pp "
+            f"F1(REJECT)={metrics['f1']['REJECT']:.3f} "
+            f"F1(BREAK)={metrics['f1']['BREAK']:.3f} "
+            f"logloss={metrics['log_loss']:.3f} "
+            f"n_test={metrics['n_test']}",
+            file=sys.stderr,
+        )
+
+    #-- gate (§4 / PLAN-MASTER) ----------------------------------------------
+    accs = [f["accuracy"] for f in folds]
+    margins = [f["margin_pp"] for f in folds]
+    gate_all_folds = all(m >= 10.0 for m in margins)
+    rej_f1 = [f["f1"]["REJECT"] for f in folds]
+    brk_f1 = [f["f1"]["BREAK"] for f in folds]
+    f1_stable = (
+        (max(rej_f1) - min(rej_f1)) <= 0.05
+        and (max(brk_f1) - min(brk_f1)) <= 0.05
+    )
+    # sanity: dist_atr no topo-5 do ganho médio
+    mean_imp: dict[str, float] = {}
+    for imp in importances:
+        for k, v in imp.items():
+            mean_imp[k] = mean_imp.get(k, 0.0) + v / len(importances)
+    mean_impRanked = dict(sorted(mean_imp.items(), key=lambda kv: -kv[1]))
+    top5 = list(mean_impRanked)[:5]
+    dist_atr_ok = "dist_atr" in top5
+    # nenhuma feature isolada > 40%
+    max_imp = max(mean_impRanked.values()) if mean_impRanked else 1.0
+    no_dominant = max_imp <= 0.40
+
+    summary = {
+        "folds": len(folds),
+        "accuracy_mean": float(np.mean(accs)),
+        "accuracy_min": float(np.min(accs)),
+        "margin_pp_mean": float(np.mean(margins)),
+        "margin_pp_min": float(np.min(margins)),
+        "gate_acc_baseline_10pp_all_folds": bool(gate_all_folds),
+        "f1_reject_stable_5pp": bool(
+            (max(rej_f1) - min(rej_f1)) <= 0.05
+        ),
+        "f1_break_stable_5pp": bool(
+            (max(brk_f1) - min(brk_f1)) <= 0.05
+        ),
+        "f1_stable": bool(f1_stable),
+        "dist_atr_in_top5": bool(dist_atr_ok),
+        "dist_atr_top5": top5,
+        "no_feature_above_40pct": bool(no_dominant),
+        "max_feature_importance": float(max_imp),
+        "mean_feature_importance": mean_impRanked,
+        "gate_pass": bool(gate_all_folds and dist_atr_ok and no_dominant),
+    }
+
+    return {
+        "folds": folds,
+        "summary": summary,
+        "model": last_model,
+        "feature_order": list(FEATURE_COLUMNS),
+        "classes": list(CLASSES),
+        "perm_importances": perm_importances,
+    }
+
+
+#-- artifacts -----------------------------------------------------------------
+def save_artifacts(
+    result: dict,
+    df: pd.DataFrame,
+    version: int,
+    dataset_path: Path | str,
+) -> Path:
+    from lightgbm import LGBMClassifier  # noqa: F401  (garante booster API)
+
+    ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
+    stem = f"zone_model_v{version}"
+    booster_path = ARTIFACTS_DIR / f"{stem}.txt"
+    meta_path = ARTIFACTS_DIR / f"{stem}.meta.json"
+    metrics_path = ARTIFACTS_DIR / f"{stem}.metrics.json"
+    latest_path = ARTIFACTS_DIR / "latest.json"
+
+    model = result["model"]
+    model.booster_.save_model(str(booster_path))
+
+    ts = df["timestamp"]
+    summary = result["summary"]
+    metrics_doc = {
+        "schema": "visionmap.model.metrics.v1",
+        "version": version,
+        "folds": result["folds"],
+        "summary": summary,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    metrics_path.write_text(
+        json.dumps(metrics_doc, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+    meta = {
+        "schema": "visionmap.model.v1",
+        "version": version,
+        "algorithm": "lightgbm",
+        "classes": result["classes"],
+        "feature_columns": result["feature_order"],
+        "feature_order": "exact_as_dataset",
+        "train_period": {
+            "start": str(ts.min()),
+            "end": str(ts.max()),
+        },
+        "dataset": str(dataset_path),
+        "metrics": {
+            "accuracy": summary["accuracy_mean"],
+            "baseline": float(
+                np.mean([f["baseline"] for f in result["folds"]])
+            ),
+            "f1": {
+                c: float(
+                    np.mean([f["f1"][c] for f in result["folds"]])
+                )
+                for c in result["classes"]
+            },
+            "walkforward_folds": summary["folds"],
+            "gate_pass": summary["gate_pass"],
+        },
+        "hyperparams": {
+            "n_estimators": N_ESTIMATORS,
+            "learning_rate": LEARNING_RATE,
+            "early_stopping_rounds": EARLY_STOPPING_ROUNDS,
+            "class_weight": "balanced",
+            "random_state": RANDOM_STATE,
+            "min_train_months": MIN_TRAIN_MONTHS,
+        },
+        "zonemap_schema_version": 1,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    meta_path.write_text(
+        json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+
+    prev = None
+    if latest_path.exists():
+        try:
+            prev = json.loads(latest_path.read_text(encoding="utf-8")).get(
+                "active"
+            )
+        except (json.JSONDecodeError, OSError):
+            prev = None
+    latest_path.write_text(
+        json.dumps(
+            {
+                "active": stem,
+                "promoted_at": datetime.now(timezone.utc).isoformat(),
+                "previous": prev,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    return booster_path
+
+
+#-- CLI -----------------------------------------------------------------------
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--dataset",
+        default=str(
+            _ROOT / "VisionMap/python/datasets/zone_dataset_20261217.csv"
+        ),
+    )
+    ap.add_argument("--version", type=int, default=1)
+    ap.add_argument("--min-train-months", type=int,
+                    default=MIN_TRAIN_MONTHS)
+    ap.add_argument("--no-perm", action="store_true",
+                    help="pula permutation importance (mais rápido)")
+    ap.add_argument("--no-save", action="store_true")
+    args = ap.parse_args(argv)
+
+    df = load_dataset(args.dataset)
+    print(f"dataset: {len(df)} linhas · "
+          f"{df['timestamp'].min()} → {df['timestamp'].max()}",
+          file=sys.stderr)
+
+    result = run_walkforward(
+        df,
+        compute_perm=not args.no_perm,
+        min_train_months=args.min_train_months,
+    )
+    s = result["summary"]
+    print(
+        f"\n=== gate ===\n"
+        f"acc base+10pp em TODOS os folds: "
+        f"{'PASS' if s['gate_acc_baseline_10pp_all_folds'] else 'FAIL'} "
+        f"(margin min={s['margin_pp_min']:+.1f}pp)\n"
+        f"F1 estável (±5pp): {'PASS' if s['f1_stable'] else 'FAIL'}\n"
+        f"dist_atr no top-5: {'PASS' if s['dist_atr_in_top5'] else 'FAIL'} "
+        f"{s['dist_atr_top5']}\n"
+        f"nenhuma feature >40%: {'PASS' if s['no_feature_above_40pct'] else 'FAIL'} "
+        f"(max={s['max_feature_importance']:.1%})\n"
+        f"GATE GERAL: {'PASS' if s['gate_pass'] else 'FAIL'}"
+    )
+    print("\nimportância média (gain):")
+    for k, v in list(s["mean_feature_importance"].items())[:10]:
+        print(f"  {k:24s} {v:6.1%}")
+
+    if not args.no_save:
+        path = save_artifacts(result, df, args.version, args.dataset)
+        print(f"\nartifacts: {path.parent} "
+              f"(zone_model_v{args.version} + latest.json)")
+
+    return 0 if s["gate_pass"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

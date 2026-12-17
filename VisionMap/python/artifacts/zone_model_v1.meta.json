@@ -1,0 +1,61 @@
+{
+  "schema": "visionmap.model.v1",
+  "version": 1,
+  "algorithm": "lightgbm",
+  "classes": [
+    "BREAK",
+    "NONE",
+    "REJECT"
+  ],
+  "feature_columns": [
+    "dist_atr",
+    "dist_step",
+    "dir_to_zone",
+    "touch_count_200",
+    "touch_count_50",
+    "bars_since_touch",
+    "touch_rejected_before",
+    "touch_broken_before",
+    "h1_bias",
+    "session",
+    "hour",
+    "atr14",
+    "vol_ratio",
+    "bar_range_atr",
+    "confluence_count",
+    "nearest_line_dist",
+    "diagonal_nearby",
+    "angle_ratio",
+    "ema9_21_state",
+    "swing_high_dist",
+    "swing_low_dist",
+    "in_range"
+  ],
+  "feature_order": "exact_as_dataset",
+  "train_period": {
+    "start": "2025-12-29 09:00:00",
+    "end": "2026-12-14 17:45:00"
+  },
+  "dataset": "VisionMap/python/datasets/zone_dataset_20261217.csv",
+  "metrics": {
+    "accuracy": 0.5244877678160951,
+    "baseline": 0.4666295600710723,
+    "f1": {
+      "BREAK": 0.27705098645226683,
+      "NONE": 0.6962112674384268,
+      "REJECT": 0.4354149994979409
+    },
+    "walkforward_folds": 7,
+    "gate_pass": false
+  },
+  "hyperparams": {
+    "n_estimators": 500,
+    "learning_rate": 0.05,
+    "early_stopping_rounds": 50,
+    "class_weight": "balanced",
+    "random_state": 42,
+    "min_train_months": 6
+  },
+  "zonemap_schema_version": 1,
+  "created_at": "2026-12-17T09:37:43.388716+00:00"
+}

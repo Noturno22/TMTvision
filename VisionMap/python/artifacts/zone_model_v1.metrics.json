@@ -1,0 +1,452 @@
+{
+  "schema": "visionmap.model.metrics.v1",
+  "version": 1,
+  "folds": [
+    {
+      "accuracy": 0.5041813113561993,
+      "baseline": 0.47400315113319597,
+      "margin_pp": 3.0178160223003294,
+      "log_loss": 0.9569336254780737,
+      "f1": {
+        "BREAK": 0.285790243254021,
+        "NONE": 0.6815887353878852,
+        "REJECT": 0.40556354916067144
+      },
+      "confusion_matrix": [
+        [
+          1075,
+          700,
+          1134
+        ],
+        [
+          1285,
+          5131,
+          1406
+        ],
+        [
+          2254,
+          1403,
+          2114
+        ]
+      ],
+      "n_train": 87128,
+      "n_test": 16502,
+      "best_iteration": 67,
+      "baseline_class": "NONE",
+      "test_month": "2026-06",
+      "feature_importance": {
+        "bars_since_touch": 0.2563121885918441,
+        "dist_atr": 0.21579905535640992,
+        "dist_step": 0.13550504616408193,
+        "atr14": 0.08516109902037361,
+        "touch_count_200": 0.07142707846382741,
+        "hour": 0.038178300298824734,
+        "touch_rejected_before": 0.03444331770835187,
+        "angle_ratio": 0.031185214117011067,
+        "touch_count_50": 0.024398519100652452,
+        "h1_bias": 0.023119945226722526,
+        "touch_broken_before": 0.02220726977341163,
+        "session": 0.015139647015800154,
+        "swing_low_dist": 0.014847245743477098,
+        "swing_high_dist": 0.010206070871253395,
+        "vol_ratio": 0.008801149620802232,
+        "ema9_21_state": 0.006631321914431606,
+        "nearest_line_dist": 0.003149353529650343,
+        "diagonal_nearby": 0.002825283365203732,
+        "bar_range_atr": 0.000518484614794938,
+        "confluence_count": 8.081229739600643e-05,
+        "dir_to_zone": 6.359720567923803e-05,
+        "in_range": 0.0
+      }
+    },
+    {
+      "accuracy": 0.5393601971432483,
+      "baseline": 0.47606443663578696,
+      "margin_pp": 6.329576050746138,
+      "log_loss": 0.915426830487619,
+      "f1": {
+        "BREAK": 0.2791722786825028,
+        "NONE": 0.7091907376462163,
+        "REJECT": 0.4420280005436999
+      },
+      "confusion_matrix": [
+        [
+          1140,
+          1024,
+          1498
+        ],
+        [
+          860,
+          7427,
+          2145
+        ],
+        [
+          2505,
+          2062,
+          3252
+        ]
+      ],
+      "n_train": 103630,
+      "n_test": 21913,
+      "best_iteration": 45,
+      "baseline_class": "NONE",
+      "test_month": "2026-07",
+      "feature_importance": {
+        "bars_since_touch": 0.2960050459505687,
+        "dist_atr": 0.25911217704947825,
+        "dist_step": 0.12209164175436765,
+        "atr14": 0.07249280064537236,
+        "touch_count_200": 0.055133363989480606,
+        "hour": 0.03453784648713372,
+        "touch_rejected_before": 0.030197777252243967,
+        "angle_ratio": 0.023875923482983407,
+        "touch_count_50": 0.019812242582420585,
+        "session": 0.01820365929956491,
+        "h1_bias": 0.015651127037112376,
+        "touch_broken_before": 0.014804267531994325,
+        "swing_low_dist": 0.011431302642721332,
+        "swing_high_dist": 0.009216493785040648,
+        "ema9_21_state": 0.007100196394552027,
+        "vol_ratio": 0.004539050429433806,
+        "diagonal_nearby": 0.00310337214912346,
+        "nearest_line_dist": 0.0024388133043781366,
+        "bar_range_atr": 0.0001676381453983056,
+        "confluence_count": 8.526008663143336e-05,
+        "dir_to_zone": 0.0,
+        "in_range": 0.0
+      }
+    },
+    {
+      "accuracy": 0.5391358443614975,
+      "baseline": 0.43462278022848094,
+      "margin_pp": 10.451306413301658,
+      "log_loss": 0.9326086449253307,
+      "f1": {
+        "BREAK": 0.27579250720461096,
+        "NONE": 0.7009951845906902,
+        "REJECT": 0.48517394349754844
+      },
+      "confusion_matrix": [
+        [
+          957,
+          801,
+          1373
+        ],
+        [
+          733,
+          5459,
+          1493
+        ],
+        [
+          2119,
+          1630,
+          3117
+        ]
+      ],
+      "n_train": 125543,
+      "n_test": 17682,
+      "best_iteration": 43,
+      "baseline_class": "NONE",
+      "test_month": "2026-08",
+      "feature_importance": {
+        "bars_since_touch": 0.29847511521649933,
+        "dist_atr": 0.2778353343027308,
+        "dist_step": 0.14710168408179863,
+        "atr14": 0.07000489598593648,
+        "touch_count_200": 0.04469310003745424,
+        "hour": 0.02943302432492207,
+        "angle_ratio": 0.02600222789178993,
+        "touch_rejected_before": 0.023063299918354933,
+        "touch_count_50": 0.016379338340789567,
+        "touch_broken_before": 0.013511960098852659,
+        "h1_bias": 0.012104179303386016,
+        "session": 0.012018073680020298,
+        "swing_low_dist": 0.009795054347341816,
+        "swing_high_dist": 0.007565498213484247,
+        "ema9_21_state": 0.004896958079181031,
+        "vol_ratio": 0.003317617350858535,
+        "nearest_line_dist": 0.0020942353566877447,
+        "diagonal_nearby": 0.0013682275237167398,
+        "bar_range_atr": 0.0002681177981917505,
+        "confluence_count": 7.205814800316835e-05,
+        "dir_to_zone": 0.0,
+        "in_range": 0.0
+      }
+    },
+    {
+      "accuracy": 0.542232400894269,
+      "baseline": 0.4763618517912645,
+      "margin_pp": 6.587054910300455,
+      "log_loss": 0.9242744894799052,
+      "f1": {
+        "BREAK": 0.2865208186309104,
+        "NONE": 0.705469024475934,
+        "REJECT": 0.4642429085097883
+      },
+      "confusion_matrix": [
+        [
+          1015,
+          648,
+          1193
+        ],
+        [
+          1042,
+          6024,
+          1670
+        ],
+        [
+          2172,
+          1670,
+          2905
+        ]
+      ],
+      "n_train": 143225,
+      "n_test": 18339,
+      "best_iteration": 185,
+      "baseline_class": "NONE",
+      "test_month": "2026-09",
+      "feature_importance": {
+        "bars_since_touch": 0.23700221862895884,
+        "dist_atr": 0.23226918214266085,
+        "dist_step": 0.10426500422615417,
+        "atr14": 0.0937619067889214,
+        "touch_count_200": 0.06462173928312025,
+        "touch_rejected_before": 0.03785618677352301,
+        "hour": 0.036180511353619216,
+        "angle_ratio": 0.03127743511776596,
+        "touch_count_50": 0.03041694127236258,
+        "touch_broken_before": 0.029809767475376902,
+        "h1_bias": 0.023186982697216644,
+        "swing_low_dist": 0.017991449916586934,
+        "swing_high_dist": 0.01741789322227927,
+        "session": 0.015137409672627706,
+        "vol_ratio": 0.009953774459315766,
+        "nearest_line_dist": 0.007213278253588936,
+        "ema9_21_state": 0.006873631295118227,
+        "diagonal_nearby": 0.002617850787821677,
+        "bar_range_atr": 0.0019369347737346618,
+        "confluence_count": 0.00019763822448218244,
+        "dir_to_zone": 1.2263634764795522e-05,
+        "in_range": 0.0
+      }
+    },
+    {
+      "accuracy": 0.5228554399156389,
+      "baseline": 0.4733391408005135,
+      "margin_pp": 4.95162991151254,
+      "log_loss": 0.9334207928532323,
+      "f1": {
+        "BREAK": 0.27429947460595444,
+        "NONE": 0.6965925321362987,
+        "REJECT": 0.44657976078484074
+      },
+      "confusion_matrix": [
+        [
+          1253,
+          568,
+          1075
+        ],
+        [
+          1603,
+          6828,
+          1893
+        ],
+        [
+          3384,
+          1884,
+          3323
+        ]
+      ],
+      "n_train": 161564,
+      "n_test": 21811,
+      "best_iteration": 117,
+      "baseline_class": "NONE",
+      "test_month": "2026-10",
+      "feature_importance": {
+        "bars_since_touch": 0.26405571898038105,
+        "dist_atr": 0.2549884422712404,
+        "dist_step": 0.12089686678218461,
+        "atr14": 0.09063784690871698,
+        "touch_count_200": 0.048980133577088525,
+        "hour": 0.03506337719873633,
+        "touch_rejected_before": 0.027812586510242047,
+        "angle_ratio": 0.026277842183687863,
+        "touch_count_50": 0.025097262539671972,
+        "touch_broken_before": 0.0239824361528667,
+        "h1_bias": 0.018701618816444082,
+        "session": 0.014988403337695721,
+        "swing_low_dist": 0.014947323982033904,
+        "swing_high_dist": 0.01317422818626416,
+        "vol_ratio": 0.0064937140733009385,
+        "ema9_21_state": 0.006289589774097651,
+        "nearest_line_dist": 0.004378368224725105,
+        "bar_range_atr": 0.001814618525255428,
+        "diagonal_nearby": 0.001311179167086123,
+        "confluence_count": 0.0001084428082803837,
+        "dir_to_zone": 0.0,
+        "in_range": 0.0
+      }
+    },
+    {
+      "accuracy": 0.5290762692909864,
+      "baseline": 0.4679601878774323,
+      "margin_pp": 6.111608141355407,
+      "log_loss": 0.9242678116058877,
+      "f1": {
+        "BREAK": 0.29901960784313725,
+        "NONE": 0.7031673142588014,
+        "REJECT": 0.4226654578422484
+      },
+      "confusion_matrix": [
+        [
+          1159,
+          904,
+          1121
+        ],
+        [
+          1150,
+          5972,
+          1247
+        ],
+        [
+          2259,
+          1741,
+          2331
+        ]
+      ],
+      "n_train": 183375,
+      "n_test": 17884,
+      "best_iteration": 74,
+      "baseline_class": "NONE",
+      "test_month": "2026-11",
+      "feature_importance": {
+        "bars_since_touch": 0.29744397876566087,
+        "dist_atr": 0.2734600162746202,
+        "dist_step": 0.13790336410271858,
+        "atr14": 0.0786069193775485,
+        "touch_count_200": 0.045687690400659745,
+        "hour": 0.033770057922539815,
+        "angle_ratio": 0.022563086537280657,
+        "touch_rejected_before": 0.019004029148552194,
+        "touch_broken_before": 0.01799652197809299,
+        "touch_count_50": 0.016158045330083793,
+        "h1_bias": 0.014460247797714971,
+        "session": 0.01024436768432502,
+        "swing_low_dist": 0.009634303085288643,
+        "swing_high_dist": 0.009500332397599653,
+        "ema9_21_state": 0.0051150617763578606,
+        "vol_ratio": 0.0038915978451859556,
+        "nearest_line_dist": 0.0028179496607101074,
+        "diagonal_nearby": 0.0011746210589845061,
+        "bar_range_atr": 0.0005678088560759802,
+        "dir_to_zone": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      }
+    },
+    {
+      "accuracy": 0.49457291175082585,
+      "baseline": 0.46405537203083214,
+      "margin_pp": 3.0517539719993714,
+      "log_loss": 0.9617446054222901,
+      "f1": {
+        "BREAK": 0.23876197494473103,
+        "NONE": 0.6764753435731609,
+        "REJECT": 0.381651376146789
+      },
+      "confusion_matrix": [
+        [
+          324,
+          421,
+          434
+        ],
+        [
+          433,
+          2092,
+          425
+        ],
+        [
+          778,
+          722,
+          728
+        ]
+      ],
+      "n_train": 201259,
+      "n_test": 6357,
+      "best_iteration": 81,
+      "baseline_class": "NONE",
+      "test_month": "2026-12",
+      "feature_importance": {
+        "bars_since_touch": 0.29885088826078676,
+        "dist_atr": 0.2683437055456682,
+        "dist_step": 0.1469502068402081,
+        "atr14": 0.0688254395197921,
+        "touch_count_200": 0.04256856291989821,
+        "hour": 0.033038010011594586,
+        "touch_count_50": 0.02188285201517073,
+        "angle_ratio": 0.021225458960670084,
+        "touch_broken_before": 0.020251591297796186,
+        "touch_rejected_before": 0.019002897454357705,
+        "h1_bias": 0.0128148958094865,
+        "session": 0.011142166425713605,
+        "swing_high_dist": 0.010177409339683181,
+        "swing_low_dist": 0.00912228071860274,
+        "ema9_21_state": 0.005494144076470237,
+        "vol_ratio": 0.004917997443659949,
+        "nearest_line_dist": 0.0035614113674486787,
+        "diagonal_nearby": 0.0010810397689465638,
+        "bar_range_atr": 0.0006415650660491183,
+        "confluence_count": 0.00010747715799678045,
+        "dir_to_zone": 0.0,
+        "in_range": 0.0
+      }
+    }
+  ],
+  "summary": {
+    "folds": 7,
+    "accuracy_mean": 0.5244877678160951,
+    "accuracy_min": 0.49457291175082585,
+    "margin_pp_mean": 5.785820774502271,
+    "margin_pp_min": 3.0178160223003294,
+    "gate_acc_baseline_10pp_all_folds": false,
+    "f1_reject_stable_5pp": false,
+    "f1_break_stable_5pp": false,
+    "f1_stable": false,
+    "dist_atr_in_top5": true,
+    "dist_atr_top5": [
+      "bars_since_touch",
+      "dist_atr",
+      "dist_step",
+      "atr14",
+      "touch_count_200"
+    ],
+    "no_feature_above_40pct": true,
+    "max_feature_importance": 0.27830645062781423,
+    "mean_feature_importance": {
+      "bars_since_touch": 0.27830645062781423,
+      "dist_atr": 0.25454398756325836,
+      "dist_step": 0.1306734019930734,
+      "atr14": 0.07992727260666592,
+      "touch_count_200": 0.05330166695307557,
+      "hour": 0.03431444679962436,
+      "touch_rejected_before": 0.02734001353794653,
+      "angle_ratio": 0.026058169755884136,
+      "touch_count_50": 0.022020743025878815,
+      "touch_broken_before": 0.02036625918691306,
+      "h1_bias": 0.017148428098297586,
+      "session": 0.013839103873678203,
+      "swing_low_dist": 0.012538422919436066,
+      "swing_high_dist": 0.011036846573657796,
+      "ema9_21_state": 0.006057271901458377,
+      "vol_ratio": 0.005987843031793883,
+      "nearest_line_dist": 0.0036647728138841503,
+      "diagonal_nearby": 0.0019259391172689714,
+      "bar_range_atr": 0.000845023968500026,
+      "confluence_count": 9.309838896999354e-05,
+      "dir_to_zone": 1.0837262920576222e-05,
+      "in_range": 0.0
+    },
+    "gate_pass": false
+  },
+  "created_at": "2026-12-17T09:37:43.364914+00:00"
+}

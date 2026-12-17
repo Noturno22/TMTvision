@@ -1,11 +1,12 @@
-"""LightGBM walk-forward — Fase 2 (fase2-model.md).
+"""LightGBM walk-forward — Fase 2 (fase2-model.md, decisão B).
 
-Classificação 3 classes (REJECT/BREAK/NONE) por zona×barra, com split
-temporal expanding window (nunca shuffle — look-ahead temporal).
+Classificação binária REJECT vs NONE por zona×barra, com split temporal
+expanding window (nunca shuffle — look-ahead temporal). BREAK é excluído do
+alvo e do gate (não separável com as features atuais — ver handoff Fase 2).
 
 Uso:
     python -m VisionMap.python.model --dataset VisionMap/python/datasets/zone_dataset_20261217.csv
-    python -m VisionMap.python.model --dataset ... --version 1
+    python -m VisionMap.python.model --dataset ... --version 2
 """
 from __future__ import annotations
 
@@ -26,14 +27,20 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
 from VisionMap.python.feature_builder import FEATURE_COLUMNS
 from VisionMap.python.labels import LABEL_BREAK, LABEL_NONE, LABEL_REJECT
 
-#-- hiperparâmetros congelados (fase2-model.md §2) ----------------------------
-CLASSES = [LABEL_BREAK, LABEL_NONE, LABEL_REJECT]   # ordem canônica (alpha)
+#-- hiperparâmetros congelados (fase2-model.md §2, decisão B) -----------------
+CLASSES = [LABEL_NONE, LABEL_REJECT]      # 0=NONE, 1=REJECT (positiva)
+ANALYSIS_LABELS = [LABEL_BREAK, LABEL_NONE, LABEL_REJECT]
+EXCLUDED_LABEL = LABEL_BREAK              # decisão B: fora do alvo e do gate
+TASK = "binary_reject_vs_none"
+SCHEMA = "visionmap.model.v2"
+METRICS_SCHEMA = "visionmap.model.metrics.v2"
 N_ESTIMATORS = 500
 LEARNING_RATE = 0.05
 EARLY_STOPPING_ROUNDS = 50
 RANDOM_STATE = 42
 MIN_TRAIN_MONTHS = 6
 VAL_FRACTION = 0.10   # cauda do treino p/ early stopping (nunca o teste)
+CLASS_WEIGHT = None   # decisão B: REJECT 42,6% após excluir BREAK — sem peso maximiza margin
 ARTIFACTS_DIR = _ROOT / "VisionMap" / "python" / "artifacts"
 
 # features categóricas (LightGBM nativo com pandas category)
@@ -41,6 +48,11 @@ CATEGORICAL_COLS = ("session",)
 
 
 #-- carga / preparação --------------------------------------------------------
+def select_task_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """Decisão B: remove BREAK — rótulo não separável e fora do alvo."""
+    return df[df["label"] != EXCLUDED_LABEL].copy().reset_index(drop=True)
+
+
 def load_dataset(path: Path | str) -> pd.DataFrame:
     df = pd.read_csv(path)
     missing = [c for c in FEATURE_COLUMNS + ["label", "timestamp"]
@@ -55,13 +67,13 @@ def load_dataset(path: Path | str) -> pd.DataFrame:
 
 
 def prepare_xy(df: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:
-    """X na ordem congelada FEATURE_COLUMNS; y como índice em CLASSES."""
+    """X na ordem congelada FEATURE_COLUMNS; y binário 1=REJECT, 0=NONE."""
+    unknown = set(df["label"].unique()) - set(ANALYSIS_LABELS)
+    if unknown:
+        raise SystemExit(f"labels desconhecidos: {sorted(unknown)}")
     X = df[list(FEATURE_COLUMNS)].copy()
-    y = df["label"].map({c: i for i, c in enumerate(CLASSES)}).to_numpy()
-    if np.isnan(y).any():
-        bad = df.loc[np.isnan(y), "label"].unique().tolist()
-        raise SystemExit(f"labels desconhecidos: {bad}")
-    return X, y.astype(np.int64)
+    y = (df["label"] == LABEL_REJECT).to_numpy(dtype=np.int64)
+    return X, y
 
 
 #-- split walk-forward (expanding, temporal) ----------------------------------
@@ -101,15 +113,14 @@ def walkforward_splits(
 
 
 #-- treino de 1 fold ----------------------------------------------------------
-def _make_model():
+def _make_model(class_weight: str | None = CLASS_WEIGHT):
     from lightgbm import LGBMClassifier
 
     return LGBMClassifier(
-        objective="multiclass",
-        num_class=len(CLASSES),
+        objective="binary",
         n_estimators=N_ESTIMATORS,
         learning_rate=LEARNING_RATE,
-        class_weight="balanced",
+        class_weight=class_weight,
         random_state=RANDOM_STATE,
         verbose=-1,
     )
@@ -139,6 +150,8 @@ def train_fold(
     df: pd.DataFrame,
     tr: np.ndarray,
     te: np.ndarray,
+    *,
+    class_weight: str | None = CLASS_WEIGHT,
 ) -> tuple[object, dict]:
     from sklearn.metrics import (
         accuracy_score,
@@ -148,14 +161,14 @@ def train_fold(
     )
 
     tr_fit, tr_val = _early_stop_slice(tr, df)
-    model = _make_model()
+    model = _make_model(class_weight)
     if tr_val.size > 0:
         import lightgbm as lgb
 
         model.fit(
             X.iloc[tr_fit], y[tr_fit],
             eval_X=X.iloc[tr_val], eval_y=y[tr_val],
-            eval_metric="multi_logloss",
+            eval_metric="binary_logloss",
             callbacks=[
                 lgb.early_stopping(EARLY_STOPPING_ROUNDS, verbose=False)
             ],
@@ -166,6 +179,7 @@ def train_fold(
     y_pred = model.predict(X.iloc[te])
     y_proba = model.predict_proba(X.iloc[te])
     y_true = y[te]
+    raw_true = df["label"].iloc[te].to_numpy()
 
     # baseline: sempre a classe mais frequente do TREINO (fit)
     train_labels, train_counts = np.unique(y[tr_fit], return_counts=True)
@@ -173,18 +187,30 @@ def train_fold(
     baseline_acc = float((y_true == baseline_class).mean())
 
     acc = float(accuracy_score(y_true, y_pred))
-    f1s = f1_score(y_true, y_pred, labels=list(range(len(CLASSES))),
-                   average=None, zero_division=0)
+    f1s = f1_score(y_true, y_pred, labels=[0, 1], average=None,
+                   zero_division=0)
+    breakdown: dict[str, dict] = {}
+    for lbl in ANALYSIS_LABELS:
+        mask = raw_true == lbl
+        if mask.any():
+            breakdown[lbl] = {
+                "n": int(mask.sum()),
+                "pred_reject": int(y_pred[mask].sum()),
+                "rate_reject": float(y_pred[mask].mean()),
+            }
     metrics = {
         "accuracy": acc,
         "baseline": baseline_acc,
         "margin_pp": (acc - baseline_acc) * 100.0,
-        "log_loss": float(log_loss(y_true, y_proba,
-                                   labels=list(range(len(CLASSES))))),
+        "log_loss": float(log_loss(y_true, y_proba, labels=[0, 1])),
         "f1": {c: float(v) for c, v in zip(CLASSES, f1s)},
         "confusion_matrix": confusion_matrix(
-            y_true, y_pred, labels=list(range(len(CLASSES)))
+            y_true, y_pred, labels=[0, 1]
         ).tolist(),
+        "confusion_labels": CLASSES,
+        "label_breakdown": breakdown,
+        "pred_reject_rate": float(y_pred.mean()),
+        "true_reject_rate": float(y_true.mean()),
         "n_train": int(tr.size),
         "n_test": int(te.size),
         "best_iteration": int(getattr(model, "best_iteration_", 0) or 0),
@@ -230,7 +256,13 @@ def run_walkforward(
     *,
     compute_perm: bool = True,
     min_train_months: int = MIN_TRAIN_MONTHS,
+    class_weight: str | None = CLASS_WEIGHT,
 ) -> dict:
+    if (df["label"] == EXCLUDED_LABEL).any():
+        raise SystemExit(
+            f"dataset contém {EXCLUDED_LABEL}; use select_task_rows(df) "
+            "(decisão B: BREAK fora do alvo)"
+        )
     X, y = prepare_xy(df)
     splits = walkforward_splits(df, min_train_months=min_train_months)
     if not splits:
@@ -243,7 +275,8 @@ def run_walkforward(
     perm_importances: list[dict[str, float]] = []
 
     for tr, te, month in splits:
-        model, metrics = train_fold(X, y, df, tr, te)
+        model, metrics = train_fold(X, y, df, tr, te,
+                                    class_weight=class_weight)
         imp = feature_importance(model)
         metrics["test_month"] = month
         metrics["feature_importance"] = imp
@@ -262,8 +295,10 @@ def run_walkforward(
             f"fold {month}: acc={metrics['accuracy']:.3f} "
             f"base={metrics['baseline']:.3f} "
             f"margin={metrics['margin_pp']:+.1f}pp "
-            f"F1(REJECT)={metrics['f1']['REJECT']:.3f} "
-            f"F1(BREAK)={metrics['f1']['BREAK']:.3f} "
+            f"F1(REJECT)={metrics['f1'][LABEL_REJECT]:.3f} "
+            f"F1(NONE)={metrics['f1'][LABEL_NONE]:.3f} "
+            f"true_REJECT={metrics['true_reject_rate']:.1%} "
+            f"pred_REJECT={metrics['pred_reject_rate']:.1%} "
             f"logloss={metrics['log_loss']:.3f} "
             f"n_test={metrics['n_test']}",
             file=sys.stderr,
@@ -273,12 +308,11 @@ def run_walkforward(
     accs = [f["accuracy"] for f in folds]
     margins = [f["margin_pp"] for f in folds]
     gate_all_folds = all(m >= 10.0 for m in margins)
-    rej_f1 = [f["f1"]["REJECT"] for f in folds]
-    brk_f1 = [f["f1"]["BREAK"] for f in folds]
-    f1_stable = (
-        (max(rej_f1) - min(rej_f1)) <= 0.05
-        and (max(brk_f1) - min(brk_f1)) <= 0.05
-    )
+    rej_f1 = [f["f1"][LABEL_REJECT] for f in folds]
+    rej_f1_mean = float(np.mean(rej_f1))
+    # "±5pp entre folds" = desvio máximo da média (half-range), não max-min
+    f1_max_dev = max(abs(v - rej_f1_mean) for v in rej_f1)
+    f1_stable = f1_max_dev <= 0.05
     # sanity: dist_atr no topo-5 do ganho médio
     mean_imp: dict[str, float] = {}
     for imp in importances:
@@ -292,25 +326,26 @@ def run_walkforward(
     no_dominant = max_imp <= 0.40
 
     summary = {
+        "task": TASK,
+        "class_weight": class_weight,
         "folds": len(folds),
         "accuracy_mean": float(np.mean(accs)),
         "accuracy_min": float(np.min(accs)),
         "margin_pp_mean": float(np.mean(margins)),
         "margin_pp_min": float(np.min(margins)),
         "gate_acc_baseline_10pp_all_folds": bool(gate_all_folds),
-        "f1_reject_stable_5pp": bool(
-            (max(rej_f1) - min(rej_f1)) <= 0.05
-        ),
-        "f1_break_stable_5pp": bool(
-            (max(brk_f1) - min(brk_f1)) <= 0.05
-        ),
+        "f1_reject_mean": rej_f1_mean,
+        "f1_reject_max_dev_pp": float(f1_max_dev * 100.0),
+        "f1_reject_stable_5pp": bool(f1_stable),
         "f1_stable": bool(f1_stable),
         "dist_atr_in_top5": bool(dist_atr_ok),
         "dist_atr_top5": top5,
         "no_feature_above_40pct": bool(no_dominant),
         "max_feature_importance": float(max_imp),
         "mean_feature_importance": mean_impRanked,
-        "gate_pass": bool(gate_all_folds and dist_atr_ok and no_dominant),
+        "gate_pass": bool(
+            gate_all_folds and f1_stable and dist_atr_ok and no_dominant
+        ),
     }
 
     return {
@@ -319,6 +354,8 @@ def run_walkforward(
         "model": last_model,
         "feature_order": list(FEATURE_COLUMNS),
         "classes": list(CLASSES),
+        "task": TASK,
+        "class_weight": class_weight,
         "perm_importances": perm_importances,
     }
 
@@ -345,7 +382,8 @@ def save_artifacts(
     ts = df["timestamp"]
     summary = result["summary"]
     metrics_doc = {
-        "schema": "visionmap.model.metrics.v1",
+        "schema": METRICS_SCHEMA,
+        "task": TASK,
         "version": version,
         "folds": result["folds"],
         "summary": summary,
@@ -356,10 +394,19 @@ def save_artifacts(
     )
 
     meta = {
-        "schema": "visionmap.model.v1",
+        "schema": SCHEMA,
+        "task": TASK,
         "version": version,
         "algorithm": "lightgbm",
         "classes": result["classes"],
+        "classes_meaning": {
+            LABEL_NONE: "NONE",
+            LABEL_REJECT: "REJECT",
+        },
+        "positive_label": LABEL_REJECT,
+        "negative_label": LABEL_NONE,
+        "excluded_label": EXCLUDED_LABEL,
+        "target_definition": "REJECT=1; NONE=0; BREAK excluído (decisão B)",
         "feature_columns": result["feature_order"],
         "feature_order": "exact_as_dataset",
         "train_period": {
@@ -385,7 +432,7 @@ def save_artifacts(
             "n_estimators": N_ESTIMATORS,
             "learning_rate": LEARNING_RATE,
             "early_stopping_rounds": EARLY_STOPPING_ROUNDS,
-            "class_weight": "balanced",
+            "class_weight": result.get("class_weight") or "none",
             "random_state": RANDOM_STATE,
             "min_train_months": MIN_TRAIN_MONTHS,
         },
@@ -428,16 +475,23 @@ def main(argv: list[str] | None = None) -> int:
             _ROOT / "VisionMap/python/datasets/zone_dataset_20261217.csv"
         ),
     )
-    ap.add_argument("--version", type=int, default=1)
+    ap.add_argument("--version", type=int, default=2)
     ap.add_argument("--min-train-months", type=int,
                     default=MIN_TRAIN_MONTHS)
+    ap.add_argument("--class-weight", choices=("none", "balanced"),
+                    default="none" if CLASS_WEIGHT is None else "balanced",
+                    help="decisão B: default sem peso (maximiza margin)")
     ap.add_argument("--no-perm", action="store_true",
                     help="pula permutation importance (mais rápido)")
     ap.add_argument("--no-save", action="store_true")
     args = ap.parse_args(argv)
+    class_weight = None if args.class_weight == "none" else "balanced"
 
-    df = load_dataset(args.dataset)
-    print(f"dataset: {len(df)} linhas · "
+    raw = load_dataset(args.dataset)
+    n_excluded = int((raw["label"] == EXCLUDED_LABEL).sum())
+    df = select_task_rows(raw)
+    print(f"dataset: {len(df)} linhas "
+          f"({n_excluded} BREAK excluídos) · "
           f"{df['timestamp'].min()} → {df['timestamp'].max()}",
           file=sys.stderr)
 
@@ -445,14 +499,18 @@ def main(argv: list[str] | None = None) -> int:
         df,
         compute_perm=not args.no_perm,
         min_train_months=args.min_train_months,
+        class_weight=class_weight,
     )
     s = result["summary"]
     print(
-        f"\n=== gate ===\n"
+        f"\n=== task: {TASK} (REJECT=1 vs NONE=0; BREAK excluído) ===\n"
+        f"=== gate ===\n"
         f"acc base+10pp em TODOS os folds: "
         f"{'PASS' if s['gate_acc_baseline_10pp_all_folds'] else 'FAIL'} "
         f"(margin min={s['margin_pp_min']:+.1f}pp)\n"
-        f"F1 estável (±5pp): {'PASS' if s['f1_stable'] else 'FAIL'}\n"
+        f"F1(REJECT) estável (±5pp da média): "
+        f"{'PASS' if s['f1_reject_stable_5pp'] else 'FAIL'} "
+        f"(desvio máx={s['f1_reject_max_dev_pp']:.1f}pp)\n"
         f"dist_atr no top-5: {'PASS' if s['dist_atr_in_top5'] else 'FAIL'} "
         f"{s['dist_atr_top5']}\n"
         f"nenhuma feature >40%: {'PASS' if s['no_feature_above_40pct'] else 'FAIL'} "

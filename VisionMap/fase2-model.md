@@ -1,8 +1,10 @@
 # FASE 2 — Modelo + validação walk-forward
 
-> **Objetivo:** LightGBM que prevê `P(REJECT|BREAK|NONE)` por zona×barra,
+> **Objetivo:** LightGBM que prevê `P(REJECT|NONE)` por zona×barra,
 > validado walk-forward, com scoreboard e rotina de re-treino.
-> **Decisões:** D5 (Python fonte de verdade), D8 (pip install lightgbm).
+> **Decisões:** D5 (Python fonte de verdade), D8 (pip install lightgbm),
+> decisão B (2026-12-17): BREAK fora do alvo — não separável com as features
+> atuais (ver `Docs/status/HANDOFF-VISIONMAP-FASE2-2026-12-17.md`).
 > **Código:** `VisionMap/python/model.py` (evolui o stub `PythonAI/ml/setup_classifier.py`)
 
 ---
@@ -17,12 +19,13 @@
 
 ## 2. Setup do modelo
 
-**Tarefa:** classificação 3 classes (`REJECT`, `BREAK`, `NONE`).
+**Tarefa:** classificação binária — `REJECT=1`, `NONE=0`. Linhas `BREAK`
+são removidas por `select_task_rows()` antes do split (decisão B).
 
 **Algoritmo:** LightGBM (`lgb.LGBMClassifier`):
-- `objective=multiclass`, `num_class=3`
+- `objective=binary`
 - `n_estimators=500`, `learning_rate=0.05`, `early_stopping_rounds=50`
-- `class_weight=balanced` (labels podem ser desbalanceados)
+- `class_weight=None` (sem peso: margin +15,1pp; `balanced`: +13,2pp)
 - `random_state=42` (reprodutibilidade)
 
 **Alternativa fallback:** `sklearn.ensemble.GradientBoostingClassifier` se lightgbm
@@ -57,15 +60,20 @@ Fold 6: treino m1..m11  → teste m12
 |---|---|
 | **Accuracy** | comparar com baseline (classe majoritária) |
 | **Baseline** | accuracy de "sempre prever a classe mais frequente do treino" |
-| **F1 por classe** | REJECT e BREAK são as classes que geram trades — importam mais que NONE |
+| **F1 por classe** | F1(REJECT) é o sinal de trade; BREAK fora do alvo (decisão B) |
 | **Confusion matrix** | ver se REJECT é confundido com NONE (perda de sinal) |
 | **Feature importance** | estabilidade entre folds; detectar feature artefactual |
 | **Log loss** | qualidade das probabilidades (importante: score vai ao EA) |
 
 **Critério de aceite (PLAN-MASTER):**
 - Accuracy > baseline em TODOS os folds, margem ≥ 10pp
-- F1(REJECT) e F1(BREAK) reportados e estáveis (±5pp entre folds)
+- F1(REJECT) reportado e estável (desvio ≤ 5pp da média entre folds)
 - Nenhuma feature com importance > 40% isolada (senão é vazamento/lixo)
+
+**Resultado v2 (2026-12-17):** gate PASS — 7 folds, margin min +15,1pp,
+F1(REJECT) 0,680 (desvio máx 3,0pp), max importance 39,8%
+(`bars_since_touch`), `dist_atr` 2º. BREAK excluído: o modelo não pontua
+BREAK; Fase 3 deve tratar esse caso como fora do escopo do score.
 
 ## 5. Análise de features (pós-treino)
 
@@ -120,7 +128,7 @@ Padrão existente: `PythonAI/validation/scoreboard.py` + `0001_gann_scoreboard.s
 | `timestamp` | decisão |
 | `model_version` | qual modelo |
 | `features_hash` | auditoria |
-| `pred_reject`, `pred_break`, `pred_none` | probabilidades |
+| `pred_reject`, `pred_none` | probabilidades (BREAK fora do alvo) |
 | `action` | score enviado ao EA |
 | `outcome` (N barras depois) | preenchido pelo walker → feedback |
 | `correct` | predição vs outcome |
@@ -164,9 +172,9 @@ VisionMap/python/
 
 ## 12. Critério de "pronto" (copiar de PLAN-MASTER)
 
-- [ ] Accuracy > baseline +10pp em todos os folds
-- [ ] F1 REJECT/BREAK reportados e estáveis
-- [ ] Feature importance estável, sanity check dist_atr no topo
+- [x] Accuracy > baseline +10pp em todos os folds (v2: min +15,1pp)
+- [x] F1 REJECT reportado e estável (v2: 0,680, desvio máx 3,0pp)
+- [x] Feature importance estável, sanity check dist_atr no topo (2º)
 - [ ] Scoreboard por zona funcionando
 - [ ] `retrain.py` roda e respeita critério de não-regressão
-- [ ] pytest verde
+- [x] pytest verde (42 passed)

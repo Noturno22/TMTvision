@@ -1,0 +1,610 @@
+{
+  "schema": "visionmap.model.metrics.v2",
+  "task": "binary_reject_vs_none",
+  "version": 2,
+  "folds": [
+    {
+      "accuracy": 0.726476863091297,
+      "baseline": 0.5754432428455822,
+      "margin_pp": 15.103362024571476,
+      "log_loss": 0.5302895935251803,
+      "f1": {
+        "NONE": 0.766925777331996,
+        "REJECT": 0.6690404130318676
+      },
+      "confusion_matrix": [
+        [
+          6117,
+          1705
+        ],
+        [
+          2013,
+          3758
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 7822,
+          "pred_reject": 1705,
+          "rate_reject": 0.21797494246995652
+        },
+        "REJECT": {
+          "n": 5771,
+          "pred_reject": 3758,
+          "rate_reject": 0.6511869693294057
+        }
+      },
+      "pred_reject_rate": 0.40189803575369676,
+      "true_reject_rate": 0.4245567571544177,
+      "n_train": 73250,
+      "n_test": 13593,
+      "best_iteration": 63,
+      "baseline_class": "NONE",
+      "test_month": "2026-06",
+      "feature_importance": {
+        "bars_since_touch": 0.38183011752314167,
+        "dist_atr": 0.3040431749879575,
+        "dist_step": 0.09025988452859583,
+        "atr14": 0.06721522058892819,
+        "touch_count_200": 0.032282825153522585,
+        "hour": 0.03202241890982681,
+        "touch_rejected_before": 0.014422416659423783,
+        "h1_bias": 0.014327680146402753,
+        "touch_count_50": 0.012702451052065479,
+        "touch_broken_before": 0.011845659756461874,
+        "angle_ratio": 0.011834054487209283,
+        "session": 0.006948484758692082,
+        "swing_low_dist": 0.006522568846353394,
+        "vol_ratio": 0.004711191689711619,
+        "swing_high_dist": 0.003852286645321227,
+        "ema9_21_state": 0.0024789409713015867,
+        "diagonal_nearby": 0.0016844616061227563,
+        "nearest_line_dist": 0.0008636080358449589,
+        "bar_range_atr": 0.00015255365311657467,
+        "dir_to_zone": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "hour": 0.7346918757203462,
+        "touch_count_50": 0.7303759287868756,
+        "touch_count_200": 0.7278010740822483,
+        "vol_ratio": 0.7274332376958729,
+        "session": 0.7269918340322225,
+        "angle_ratio": 0.7265749527943304,
+        "diagonal_nearby": 0.726550430368572,
+        "dir_to_zone": 0.726476863091297,
+        "confluence_count": 0.726476863091297,
+        "nearest_line_dist": 0.726476863091297
+      }
+    },
+    {
+      "accuracy": 0.7311380198345296,
+      "baseline": 0.571585118623637,
+      "margin_pp": 15.955290121089261,
+      "log_loss": 0.5329888662138589,
+      "f1": {
+        "NONE": 0.771118055879472,
+        "REJECT": 0.6742348801699528
+      },
+      "confusion_matrix": [
+        [
+          8266,
+          2166
+        ],
+        [
+          2741,
+          5078
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 10432,
+          "pred_reject": 2166,
+          "rate_reject": 0.20763036809815952
+        },
+        "REJECT": {
+          "n": 7819,
+          "pred_reject": 5078,
+          "rate_reject": 0.6494436628724901
+        }
+      },
+      "pred_reject_rate": 0.3969097583694044,
+      "true_reject_rate": 0.42841488137636297,
+      "n_train": 86843,
+      "n_test": 18251,
+      "best_iteration": 58,
+      "baseline_class": "NONE",
+      "test_month": "2026-07",
+      "feature_importance": {
+        "bars_since_touch": 0.38612279893034673,
+        "dist_atr": 0.31945629483375004,
+        "dist_step": 0.09235579150172497,
+        "atr14": 0.06177757545783168,
+        "hour": 0.02579461771058449,
+        "touch_count_200": 0.025306012125105918,
+        "touch_rejected_before": 0.014610940705589659,
+        "touch_count_50": 0.01254655714478468,
+        "h1_bias": 0.012532147562320475,
+        "touch_broken_before": 0.010677450108548371,
+        "angle_ratio": 0.010535546755925076,
+        "session": 0.007439448909229932,
+        "ema9_21_state": 0.0054387790911414125,
+        "swing_low_dist": 0.004776627621664628,
+        "vol_ratio": 0.0038094460994087137,
+        "swing_high_dist": 0.003270708589447307,
+        "diagonal_nearby": 0.001852127862664526,
+        "nearest_line_dist": 0.0016971289899314296,
+        "dir_to_zone": 0.0,
+        "bar_range_atr": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "h1_bias": 0.7364527971070078,
+        "ema9_21_state": 0.7320877394845945,
+        "touch_broken_before": 0.7318320457326539,
+        "diagonal_nearby": 0.7314119774258945,
+        "dir_to_zone": 0.7311380198345296,
+        "bar_range_atr": 0.7311380198345296,
+        "confluence_count": 0.7311380198345296,
+        "in_range": 0.7311380198345296,
+        "nearest_line_dist": 0.7310284367979837,
+        "vol_ratio": 0.7308092707248918
+      }
+    },
+    {
+      "accuracy": 0.7423544773555082,
+      "baseline": 0.5281423957116349,
+      "margin_pp": 21.42120816438733,
+      "log_loss": 0.5180662094683949,
+      "f1": {
+        "NONE": 0.7712210898883262,
+        "REJECT": 0.7051513959889893
+      },
+      "confusion_matrix": [
+        [
+          6319,
+          1366
+        ],
+        [
+          2383,
+          4483
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 7685,
+          "pred_reject": 1366,
+          "rate_reject": 0.17774886141834742
+        },
+        "REJECT": {
+          "n": 6866,
+          "pred_reject": 4483,
+          "rate_reject": 0.6529274686862803
+        }
+      },
+      "pred_reject_rate": 0.4019655006528761,
+      "true_reject_rate": 0.47185760428836504,
+      "n_train": 105094,
+      "n_test": 14551,
+      "best_iteration": 50,
+      "baseline_class": "NONE",
+      "test_month": "2026-08",
+      "feature_importance": {
+        "bars_since_touch": 0.4265669070731564,
+        "dist_atr": 0.33889563763523006,
+        "dist_step": 0.08741851562896966,
+        "atr14": 0.050528651320932615,
+        "hour": 0.019031483615557253,
+        "touch_count_200": 0.01824860684489463,
+        "h1_bias": 0.010391283119547096,
+        "touch_count_50": 0.008683759347434278,
+        "touch_rejected_before": 0.00741962364148176,
+        "touch_broken_before": 0.007257682199623822,
+        "session": 0.006935384858401363,
+        "angle_ratio": 0.0059115372747699565,
+        "swing_low_dist": 0.0032435465827124832,
+        "swing_high_dist": 0.0031256197264482428,
+        "vol_ratio": 0.0031217287432285636,
+        "ema9_21_state": 0.0016260512138788013,
+        "nearest_line_dist": 0.00090614064377849,
+        "diagonal_nearby": 0.0006878405299544897,
+        "dir_to_zone": 0.0,
+        "bar_range_atr": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "touch_count_200": 0.7454470483128307,
+        "h1_bias": 0.7444849151261081,
+        "hour": 0.7441183881978329,
+        "session": 0.7439580326667125,
+        "touch_broken_before": 0.7436602295374888,
+        "vol_ratio": 0.7429729915469727,
+        "touch_rejected_before": 0.7429500836139555,
+        "ema9_21_state": 0.7429500836139555,
+        "swing_high_dist": 0.7426522804847319,
+        "swing_low_dist": 0.7426293725517147
+      }
+    },
+    {
+      "accuracy": 0.7432668087579927,
+      "baseline": 0.5642317380352645,
+      "margin_pp": 17.903507072272816,
+      "log_loss": 0.5160197093757583,
+      "f1": {
+        "NONE": 0.7822752916689489,
+        "REJECT": 0.6872295223857109
+      },
+      "confusion_matrix": [
+        [
+          7141,
+          1595
+        ],
+        [
+          2380,
+          4367
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 8736,
+          "pred_reject": 1595,
+          "rate_reject": 0.18257783882783882
+        },
+        "REJECT": {
+          "n": 6747,
+          "pred_reject": 4367,
+          "rate_reject": 0.6472506299095895
+        }
+      },
+      "pred_reject_rate": 0.3850674933798359,
+      "true_reject_rate": 0.4357682619647355,
+      "n_train": 119645,
+      "n_test": 15483,
+      "best_iteration": 93,
+      "baseline_class": "NONE",
+      "test_month": "2026-09",
+      "feature_importance": {
+        "bars_since_touch": 0.38682554606630526,
+        "dist_atr": 0.3190043405578431,
+        "dist_step": 0.0747159767024385,
+        "atr14": 0.06378261678339261,
+        "touch_count_200": 0.029241626420204645,
+        "hour": 0.027757620126908803,
+        "touch_rejected_before": 0.017026676265559818,
+        "touch_count_50": 0.01493185823422894,
+        "angle_ratio": 0.013403082791645177,
+        "h1_bias": 0.013112665588841332,
+        "touch_broken_before": 0.011032328772521924,
+        "session": 0.007278272789372932,
+        "swing_low_dist": 0.006413218787745991,
+        "swing_high_dist": 0.006216321109030861,
+        "vol_ratio": 0.0038580562817492237,
+        "ema9_21_state": 0.0023623984760207267,
+        "nearest_line_dist": 0.002120374468402941,
+        "diagonal_nearby": 0.0005305524545372918,
+        "bar_range_atr": 0.0003241818933537429,
+        "confluence_count": 6.228542989615804e-05,
+        "dir_to_zone": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "swing_low_dist": 0.7440203233654116,
+        "swing_high_dist": 0.7439342074102779,
+        "nearest_line_dist": 0.7433744537019096,
+        "bar_range_atr": 0.7433529247131262,
+        "dir_to_zone": 0.7432668087579927,
+        "in_range": 0.7432668087579927,
+        "diagonal_nearby": 0.7432452797692093,
+        "confluence_count": 0.743073047858942,
+        "ema9_21_state": 0.743073047858942,
+        "session": 0.7428792869598915
+      }
+    },
+    {
+      "accuracy": 0.7377213851440656,
+      "baseline": 0.5458102035421623,
+      "margin_pp": 19.191118160190335,
+      "log_loss": 0.5297977234708063,
+      "f1": {
+        "NONE": 0.7651597633136095,
+        "REJECT": 0.7030230469919185
+      },
+      "confusion_matrix": [
+        [
+          8082,
+          2242
+        ],
+        [
+          2719,
+          5872
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 10324,
+          "pred_reject": 2242,
+          "rate_reject": 0.2171638899651298
+        },
+        "REJECT": {
+          "n": 8591,
+          "pred_reject": 5872,
+          "rate_reject": 0.6835059946455593
+        }
+      },
+      "pred_reject_rate": 0.4289717155696537,
+      "true_reject_rate": 0.4541897964578377,
+      "n_train": 135128,
+      "n_test": 18915,
+      "best_iteration": 128,
+      "baseline_class": "NONE",
+      "test_month": "2026-10",
+      "feature_importance": {
+        "bars_since_touch": 0.3777051657152637,
+        "dist_atr": 0.30202046344154704,
+        "dist_step": 0.08140330991722647,
+        "atr14": 0.06981020535434958,
+        "touch_count_200": 0.0309002961223635,
+        "hour": 0.0263828673967166,
+        "touch_count_50": 0.016819948547167417,
+        "touch_rejected_before": 0.016070395501682374,
+        "angle_ratio": 0.015667439155878118,
+        "touch_broken_before": 0.014099736799103054,
+        "h1_bias": 0.012896192167541,
+        "swing_high_dist": 0.007949702310104742,
+        "session": 0.007724964262852325,
+        "swing_low_dist": 0.006676872169241162,
+        "vol_ratio": 0.005691492745492976,
+        "ema9_21_state": 0.004905204406418668,
+        "nearest_line_dist": 0.0022262909819672837,
+        "diagonal_nearby": 0.0006382870482808856,
+        "bar_range_atr": 0.0004111659568031618,
+        "dir_to_zone": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "hour": 0.7410520750726937,
+        "session": 0.7407701119041326,
+        "touch_count_50": 0.7399947131905895,
+        "ema9_21_state": 0.7388844832143802,
+        "touch_rejected_before": 0.7383734249713632,
+        "diagonal_nearby": 0.7378623667283462,
+        "swing_low_dist": 0.7378623667283462,
+        "bar_range_atr": 0.7378447440303111,
+        "vol_ratio": 0.7377742532381708,
+        "dir_to_zone": 0.7377213851440656
+      }
+    },
+    {
+      "accuracy": 0.743265306122449,
+      "baseline": 0.5693197278911565,
+      "margin_pp": 17.394557823129254,
+      "log_loss": 0.523852559443622,
+      "f1": {
+        "NONE": 0.7879537026632206,
+        "REJECT": 0.6747112566798827
+      },
+      "confusion_matrix": [
+        [
+          7012,
+          1357
+        ],
+        [
+          2417,
+          3914
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 8369,
+          "pred_reject": 1357,
+          "rate_reject": 0.1621460150555622
+        },
+        "REJECT": {
+          "n": 6331,
+          "pred_reject": 3914,
+          "rate_reject": 0.6182277681250987
+        }
+      },
+      "pred_reject_rate": 0.3585714285714286,
+      "true_reject_rate": 0.4306802721088435,
+      "n_train": 154043,
+      "n_test": 14700,
+      "best_iteration": 65,
+      "baseline_class": "NONE",
+      "test_month": "2026-11",
+      "feature_importance": {
+        "bars_since_touch": 0.4152747271083859,
+        "dist_atr": 0.3356720389986703,
+        "dist_step": 0.09218307688381383,
+        "atr14": 0.05907054905680512,
+        "hour": 0.022492437268939465,
+        "touch_count_200": 0.020903921340676625,
+        "h1_bias": 0.00915197003324621,
+        "touch_count_50": 0.007648711687961344,
+        "session": 0.00717860576243146,
+        "touch_broken_before": 0.006700753307803022,
+        "angle_ratio": 0.0061971496262874575,
+        "touch_rejected_before": 0.005058443250147894,
+        "vol_ratio": 0.004213407088997049,
+        "swing_high_dist": 0.0028060905513670243,
+        "ema9_21_state": 0.00232935688952527,
+        "swing_low_dist": 0.0020639327873442368,
+        "nearest_line_dist": 0.0008894601326574323,
+        "diagonal_nearby": 0.00016536822494034594,
+        "dir_to_zone": 0.0,
+        "bar_range_atr": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "hour": 0.7447619047619047,
+        "ema9_21_state": 0.743718820861678,
+        "vol_ratio": 0.7436507936507937,
+        "h1_bias": 0.7436054421768707,
+        "touch_rejected_before": 0.7433560090702948,
+        "diagonal_nearby": 0.7433333333333334,
+        "dir_to_zone": 0.743265306122449,
+        "bar_range_atr": 0.743265306122449,
+        "confluence_count": 0.743265306122449,
+        "in_range": 0.743265306122449
+      }
+    },
+    {
+      "accuracy": 0.7300115874855156,
+      "baseline": 0.5697180378524527,
+      "margin_pp": 16.029354963306297,
+      "log_loss": 0.5421360655921134,
+      "f1": {
+        "NONE": 0.7800503461296413,
+        "REJECT": 0.6505
+      },
+      "confusion_matrix": [
+        [
+          2479,
+          471
+        ],
+        [
+          927,
+          1301
+        ]
+      ],
+      "confusion_labels": [
+        "NONE",
+        "REJECT"
+      ],
+      "label_breakdown": {
+        "NONE": {
+          "n": 2950,
+          "pred_reject": 471,
+          "rate_reject": 0.15966101694915255
+        },
+        "REJECT": {
+          "n": 2228,
+          "pred_reject": 1301,
+          "rate_reject": 0.5839317773788151
+        }
+      },
+      "pred_reject_rate": 0.3422170722286597,
+      "true_reject_rate": 0.4302819621475473,
+      "n_train": 168743,
+      "n_test": 5178,
+      "best_iteration": 70,
+      "baseline_class": "NONE",
+      "test_month": "2026-12",
+      "feature_importance": {
+        "bars_since_touch": 0.4145161938743919,
+        "dist_atr": 0.3386938103165069,
+        "dist_step": 0.09236752487661586,
+        "atr14": 0.05347395459163301,
+        "touch_count_200": 0.01972484336035323,
+        "hour": 0.018372765538825057,
+        "h1_bias": 0.011561331301792474,
+        "session": 0.008855532251570772,
+        "touch_count_50": 0.007906784850217494,
+        "touch_rejected_before": 0.007363237883414696,
+        "angle_ratio": 0.007170478377683573,
+        "touch_broken_before": 0.006927132828790048,
+        "swing_high_dist": 0.0037845345483326436,
+        "vol_ratio": 0.0031643803763178515,
+        "swing_low_dist": 0.002541459454996833,
+        "ema9_21_state": 0.0020530778610311773,
+        "nearest_line_dist": 0.0012639388961666054,
+        "diagonal_nearby": 0.0002590188113598365,
+        "dir_to_zone": 0.0,
+        "bar_range_atr": 0.0,
+        "confluence_count": 0.0,
+        "in_range": 0.0
+      },
+      "permutation_importance_top": {
+        "touch_count_200": 0.7329728337839577,
+        "touch_count_50": 0.7320072099909875,
+        "swing_low_dist": 0.7308484614394232,
+        "h1_bias": 0.7307840865198918,
+        "ema9_21_state": 0.7303978370027038,
+        "dir_to_zone": 0.7300115874855156,
+        "bar_range_atr": 0.7300115874855156,
+        "confluence_count": 0.7300115874855156,
+        "diagonal_nearby": 0.7300115874855156,
+        "angle_ratio": 0.7300115874855156
+      }
+    }
+  ],
+  "summary": {
+    "task": "binary_reject_vs_none",
+    "class_weight": null,
+    "folds": 7,
+    "accuracy_mean": 0.7363192068273368,
+    "accuracy_min": 0.726476863091297,
+    "margin_pp_mean": 17.57119976127811,
+    "margin_pp_min": 15.103362024571476,
+    "gate_acc_baseline_10pp_all_folds": true,
+    "f1_reject_mean": 0.6805557878926175,
+    "f1_reject_max_dev_pp": 3.0055787892617536,
+    "f1_reject_stable_5pp": true,
+    "f1_stable": true,
+    "dist_atr_in_top5": true,
+    "dist_atr_top5": [
+      "bars_since_touch",
+      "dist_atr",
+      "dist_step",
+      "atr14",
+      "touch_count_200"
+    ],
+    "no_feature_above_40pct": true,
+    "max_feature_importance": 0.3984059223272845,
+    "mean_feature_importance": {
+      "bars_since_touch": 0.3984059223272845,
+      "dist_atr": 0.32254082296735787,
+      "dist_step": 0.08724344000562646,
+      "atr14": 0.06080839616483897,
+      "touch_count_200": 0.02522973305244588,
+      "hour": 0.024550601509622638,
+      "h1_bias": 0.011996181417098763,
+      "touch_rejected_before": 0.011710247701042857,
+      "touch_count_50": 0.011605724409122805,
+      "angle_ratio": 0.010102755495628377,
+      "touch_broken_before": 0.009791534824693159,
+      "session": 0.0074800990846501225,
+      "swing_low_dist": 0.004605460892865532,
+      "swing_high_dist": 0.004429323354293149,
+      "vol_ratio": 0.004081386146415142,
+      "ema9_21_state": 0.0030276869870453776,
+      "nearest_line_dist": 0.0014238488783927341,
+      "diagonal_nearby": 0.0008310937911228758,
+      "bar_range_atr": 0.00012684307189621133,
+      "confluence_count": 8.897918556594006e-06,
+      "dir_to_zone": 0.0,
+      "in_range": 0.0
+    },
+    "gate_pass": true
+  },
+  "created_at": "2026-12-17T12:20:26.180486+00:00"
+}

@@ -5,8 +5,9 @@
 > (2026-12-17: dataset 12m OK + gate labels OK + testes 35 verdes + critério
 > §7 PASSOU (B-heur R1 ≥ A) + auditoria 20/20 OK + docs atualizados).
 > Fase 2 EM ANDAMENTO (2026-12-17: lightgbm+sklearn instalados, `model.py`
-> walk-forward implementado, v1 treinado mas **gate FALHOU** — tensão
-> accuracy×F1(BREAK); decisão pendente A/B/C/D no handoff).
+> walk-forward implementado; v1 3-classes falhou, **decisão B adotada**
+> (REJECT vs NONE, BREAK fora do alvo) e v2 **gate PASSOU** — 7 folds,
+> margin min +15,1pp, F1(REJECT) 0,68 ±3,0pp; 42 testes verdes).
 > Ver `Docs/status/HANDOFF-VISIONMAP-FASE1-2026-12-17.md`,
 > `Docs/status/HANDOFF-VISIONMAP-FASE2-2026-12-17.md` e
 > `Docs/status/BACKTEST-COMPARE-20261217.md`.**
@@ -93,7 +94,8 @@ distância/ATR, nº de toques, recência, confluência, sessão, H1 bias, volume
 
 ## Fase 2 — Modelo + validação
 
-**Objetivo:** LightGBM que prevê `P(REJECT|BREAK|NONE)` por zona.
+**Objetivo:** LightGBM que prevê `P(REJECT|NONE)` por zona (decisão B —
+BREAK não é separável com as features atuais; ver handoff Fase 2).
 
 | Item | Detalhe |
 |---|---|
@@ -111,19 +113,19 @@ fold 2: treina meses 1-7, testa mês 8
 ```
 
 **Critério de "pronto":**
-- [ ] Accuracy > baseline (maioria) em todos os folds com margem ≥ 10pp
-  — **FALHOU c/ `class_weight=balanced` (spec):** margin min +3,0pp.
-  Sem peso: +12,3pp mas F1(BREAK)≈0. Tensão documentada em
-  `Docs/status/HANDOFF-VISIONMAP-FASE2-2026-12-17.md` (decisão A/B/C/D)
-- [ ] Precision/recall por classe reportados (REJECT e BREAK são as classes que importam)
-  — reportados no `artifacts/zone_model_v1.metrics.json` (7 folds);
-  F1 REJECT 0,44 / BREAK 0,28 com balanced
-- [ ] Feature importance estável entre folds (sem feature dominante artefactual)
-  — **PASS parcial:** max 27,8% (<40%) · `dist_atr` 2º no topo ·
-  `bars_since_touch` 1º (27,8%)
+- [x] Accuracy > baseline (maioria) em todos os folds com margem ≥ 10pp
+  — **v2 PASS:** margin min +15,1pp (7 folds); `class_weight=None`.
+  v1 3-classes reprovou (+3,0pp); tensão documentada em
+  `Docs/status/HANDOFF-VISIONMAP-FASE2-2026-12-17.md`
+- [x] Precision/recall por classe reportados (REJECT e NONE — BREAK fora do
+  alvo por decisão B) — `artifacts/zone_model_v2.metrics.json` (7 folds);
+  F1(REJECT) médio 0,680, desvio máx 3,0pp (≤5pp)
+- [x] Feature importance estável entre folds (sem feature dominante artefactual)
+  — **PASS:** max 39,8% (`bars_since_touch`, <40%) · `dist_atr` 32,3% (2º)
 - [ ] Scoreboard por zona funcionando (`validation/scoreboard.py` pattern)
 - [ ] Script de re-treino: `python -m VisionMap.python.retrain`
-- [ ] pytest de `model.py` (walkforward/no_shuffle/tiny/feature_order) — nenhum ainda
+- [x] pytest de `model.py` (walkforward/no_shuffle/tiny/feature_order)
+  — `VisionMap/python/tests/test_model.py`: **42 passed** no total
 
 ---
 

@@ -1,0 +1,68 @@
+{
+  "schema": "visionmap.model.v2",
+  "task": "binary_reject_vs_none",
+  "version": 2,
+  "algorithm": "lightgbm",
+  "classes": [
+    "NONE",
+    "REJECT"
+  ],
+  "classes_meaning": {
+    "NONE": "NONE",
+    "REJECT": "REJECT"
+  },
+  "positive_label": "REJECT",
+  "negative_label": "NONE",
+  "excluded_label": "BREAK",
+  "target_definition": "REJECT=1; NONE=0; BREAK excluído (decisão B)",
+  "feature_columns": [
+    "dist_atr",
+    "dist_step",
+    "dir_to_zone",
+    "touch_count_200",
+    "touch_count_50",
+    "bars_since_touch",
+    "touch_rejected_before",
+    "touch_broken_before",
+    "h1_bias",
+    "session",
+    "hour",
+    "atr14",
+    "vol_ratio",
+    "bar_range_atr",
+    "confluence_count",
+    "nearest_line_dist",
+    "diagonal_nearby",
+    "angle_ratio",
+    "ema9_21_state",
+    "swing_high_dist",
+    "swing_low_dist",
+    "in_range"
+  ],
+  "feature_order": "exact_as_dataset",
+  "train_period": {
+    "start": "2025-12-29 09:00:00",
+    "end": "2026-12-14 17:45:00"
+  },
+  "dataset": "VisionMap/python/datasets/zone_dataset_20261217.csv",
+  "metrics": {
+    "accuracy": 0.7363192068273368,
+    "baseline": 0.5606072092145556,
+    "f1": {
+      "NONE": 0.7749577181250306,
+      "REJECT": 0.6805557878926175
+    },
+    "walkforward_folds": 7,
+    "gate_pass": true
+  },
+  "hyperparams": {
+    "n_estimators": 500,
+    "learning_rate": 0.05,
+    "early_stopping_rounds": 50,
+    "class_weight": "none",
+    "random_state": 42,
+    "min_train_months": 6
+  },
+  "zonemap_schema_version": 1,
+  "created_at": "2026-12-17T12:20:26.190483+00:00"
+}

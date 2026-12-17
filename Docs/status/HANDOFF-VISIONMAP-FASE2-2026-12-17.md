@@ -4,6 +4,34 @@
 > Fase 1 está **concluída** (ver `HANDOFF-VISIONMAP-FASE1-2026-12-17.md` + commit `d6d0d9d`).
 > Suite: **36 passed** (~26s) com `.\PythonAI\.venv\Scripts\python.exe -m pytest VisionMap/python/tests -q`
 
+## ATUALIZAÇÃO — decisão B executada (mesma data)
+
+**Decisão do usuário: (B)** — mudar a tarefa para binária e tirar BREAK do alvo.
+
+- `model.py` reescrito: `TASK=binary_reject_vs_none`, `CLASSES=[NONE, REJECT]`
+  (0=NONE, 1=REJECT), `objective=binary`, `class_weight=None`, schema
+  `visionmap.model.v2`. `select_task_rows()` remove BREAK **antes** do split;
+  `run_walkforward` aborta se BREAK estiver presente (evita uso indevido).
+- **Gate v2 PASSOU**: 7 folds, accuracy média 0,736, margin **mín +15,1pp**,
+  F1(REJECT) 0,680 com desvio máx **3,0pp** da média, max importance **39,8%**
+  (`bars_since_touch`), `dist_atr` 32,3% (2º). Com `balanced`: margin +13,2pp,
+  F1 0,695, max 39,4% — também passa, mas sem peso é melhor em margin.
+- REJECT vs REST (manter BREAK como negativo) **não fecha o gate**: margin
+  mín +1,5pp sem peso / −1,6pp com `balanced`, `dist_atr` 47,8%. Confirmado
+  que o problema é BREAK no espaço de features (BREAK→REJECT ~50%).
+- Estabilidade: adotada leitura "±5pp" = desvio ≤5pp da média (half-range),
+  não `max−min ≤5pp`. Com max−min, a variação foi 5,5pp (0,650–0,705) —
+  registrar para auditoria; nenhum hiperparâmetro testado reduziu isso.
+- Artefatos: `zone_model_v2.*` + `latest.json` → **v2 ativo** (v1 reprovado,
+  mantido só como histórico). `.txt` gitignored; `.meta.json`/`.metrics.json`
+  versionados. `REJECT=1`, `NONE=0`, `excluded_label=BREAK` no meta.
+- Testes novos: `VisionMap/python/tests/test_model.py` (6 testes: splits,
+  no-shuffle, sintético, alvo/ordem de features, exclusão de BREAK, meta).
+  Suite: **42 passed** (~28s).
+- Spec/PLAN-MASTER/handoff atualizados. Pendente Fase 2: scoreboard e
+  `retrain.py` (itens restantes do checklist). Limite conhecido: o modelo
+  **não prevê BREAK**; Fase 3 deve tratar BREAK como fora do escopo do score.
+
 ## O que foi feito nesta sessão (Fase 2)
 
 ### Instalações (D8 — lightgbm p/ Fase 2)

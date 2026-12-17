@@ -43,6 +43,8 @@ DATASET_COLUMNS = (
 )
 
 DEFAULT_WARMUP = 850   # ~210 barras H1 p/ bias SMA21/210 + margem
+MAX_DIST_ATR = 6.0     # só emite zona a <= 6*ATR do preço (acionável).
+                       # Gate de distribuição: sem filtro NONE=88.9% (D14)
 
 
 def iter_rows(
@@ -53,6 +55,7 @@ def iter_rows(
     n_label: int = N_LABEL_BARS,
     warmup: int = DEFAULT_WARMUP,
     labeling: bool = True,
+    max_dist_atr: float = MAX_DIST_ATR,
 ) -> Iterator[dict]:
     """Gera as linhas zona×barra. Só emite labels com janela completa."""
     builder = FeatureBuilder(m15, h1, n_label=n_label)
@@ -60,6 +63,12 @@ def iter_rows(
     n = len(m15)
     i_last = n - 1 - n_label if labeling else n - 1
     times = m15.index
+    close = builder.close
+    arrays = (
+        m15["close"].to_numpy(dtype=float),
+        m15["high"].to_numpy(dtype=float),
+        m15["low"].to_numpy(dtype=float),
+    )
     for i in range(max(0, int(warmup)), i_last + 1):
         zones = source.zones_at(i)
         if not zones:
@@ -68,12 +77,21 @@ def iter_rows(
         step = source.step_at(i)
         atr_i = float(builder.atr14[i])
         ts = times[i].isoformat()
-        for z in zones:
-            pz = z.price_at(i)
-            feats = builder.build_row(i, z, lines, step, cache)
+        bar_feats = builder.bar_features(i)
+        confluence = builder.confluence_features(i, lines)
+        for z, (_lid, pz, _kind, _ratio) in zip(zones, lines):
+            # filtro de acionabilidade: linha do contexto (confluence) mantém
+            # todas as zonas; só a LINHA do dataset exige proximidade (D14)
+            if max_dist_atr > 0 and atr_i > 0 \
+                    and abs(close[i] - pz) > max_dist_atr * atr_i:
+                continue
+            feats = builder.build_row(
+                i, z, lines, step, cache,
+                bar_feats=bar_feats, confluence=confluence,
+            )
             if labeling:
                 label, ev = resolve_label(
-                    pz, i, m15, n_bars=n_label, atr14=atr_i
+                    pz, i, arrays, n_bars=n_label, atr14=atr_i
                 )
             else:
                 label, ev = "", -1
@@ -104,6 +122,7 @@ def write_dataset(
     *,
     n_label: int = N_LABEL_BARS,
     warmup: int = DEFAULT_WARMUP,
+    max_dist_atr: float = MAX_DIST_ATR,
     naming_date: str | None = None,
     extra_manifest: dict | None = None,
     progress_every: int = 2000,
@@ -125,7 +144,8 @@ def write_dataset(
         writer = csv.DictWriter(f, fieldnames=DATASET_COLUMNS)
         writer.writeheader()
         for row in iter_rows(
-            m15, h1, source, n_label=n_label, warmup=warmup, labeling=True
+            m15, h1, source, n_label=n_label, warmup=warmup, labeling=True,
+            max_dist_atr=max_dist_atr,
         ):
             writer.writerow(row)
             rows += 1
@@ -155,6 +175,7 @@ def write_dataset(
         ),
         "n_label_bars": n_label,
         "warmup_bars": warmup,
+        "max_dist_atr": max_dist_atr,
         "label_counts": label_counts,
         "source_counts": source_counts,
         "last_bar_index": int(last_bar),
@@ -182,7 +203,7 @@ def check_label_distribution(distribution: dict, lo: float = 0.05,
 
 
 def _load_ohlcv(path: str) -> pd.DataFrame:
-    from backtesting.data_loader import load_mt5_csv
+    from VisionMap.python.market_data import load_mt5_csv
 
     return load_mt5_csv(path)
 
@@ -227,7 +248,12 @@ def main(argv=None) -> int:
         Path(__file__).resolve().parent / "datasets"))
     ap.add_argument("--warmup", type=int, default=DEFAULT_WARMUP)
     ap.add_argument("--n-label", type=int, default=N_LABEL_BARS)
+    ap.add_argument("--max-dist-atr", type=float, default=MAX_DIST_ATR,
+                    help="filtra zonas a mais que N*ATR do preço (0 = sem filtro)")
     ap.add_argument("--symbol", default="XAUUSDm")
+    ap.add_argument("--since", default=None,
+                    help="recorta M15 a partir desta data (YYYY-MM-DD); "
+                         "H1 é mantido integral p/ warmup do bias SMA21/210")
     ap.add_argument("--refresh", action="store_true",
                     help="busca M15/H1 direto do MT5 em vez dos CSVs")
     args = ap.parse_args(argv)
@@ -241,6 +267,12 @@ def main(argv=None) -> int:
     else:
         m15 = _load_ohlcv(args.m15)
         h1 = _load_ohlcv(args.h1) if args.h1 else None
+
+    if args.since:
+        cut = pd.Timestamp(args.since)
+        m15 = m15[m15.index >= cut]
+        if len(m15) < 1000:
+            raise SystemExit(f"--since {args.since} deixa só {len(m15)} barras")
 
     from VisionMap.python.zone_sources import build_source
 
@@ -266,7 +298,8 @@ def main(argv=None) -> int:
           file=sys.stderr)
     csv_path, manifest_path, manifest = write_dataset(
         m15, h1, source, args.out,
-        n_label=args.n_label, warmup=args.warmup, extra_manifest=zm_meta,
+        n_label=args.n_label, warmup=args.warmup,
+        max_dist_atr=args.max_dist_atr, extra_manifest=zm_meta,
     )
     dist = manifest["label_distribution"]
     print(f"dataset: {csv_path} ({manifest['rows']} linhas)", file=sys.stderr)

@@ -17,9 +17,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from strategies.aurum.bias import compute_bias_series
-from strategies.aurum.indicators import atr, ema
-
+from VisionMap.python.market_data import atr, bias_direction, ema
 from VisionMap.python.labels import (
     LABEL_BREAK,
     LABEL_REJECT,
@@ -143,7 +141,7 @@ class FeatureBuilder:
         n = len(m15)
         if h1 is None or len(h1) < 30:
             return np.zeros(n, dtype=np.int64)
-        direction = compute_bias_series(h1, ma="sma", fast=21, slow=210)["direction"]
+        direction = bias_direction(h1, fast=21, slow=210)
         # H1 de open t fecha em t+1h; M15 de open t fecha em t+15min.
         # Usa o último H1 cujo fechamento <= fechamento da M15 (causal).
         closed = pd.Series(
@@ -225,13 +223,8 @@ class FeatureBuilder:
         pz = zone.prices_at(idx)
         touch = (self.low[lo: i + 1] <= pz + tol) & (self.high[lo: i + 1] >= pz - tol)
         count200 = int(touch.sum())
-        lo50 = max(0, i - 49)
-        idx50 = np.arange(lo50, i + 1, dtype=np.int64)
-        pz50 = zone.prices_at(idx50)
-        touch50 = (
-            (self.low[lo50: i + 1] <= pz50 + tol)
-            & (self.high[lo50: i + 1] >= pz50 - tol)
-        )
+        # janela de 50 = últimos 50 elementos do toque de 200 (mesmos preços)
+        count50 = int(touch[-min(50, touch.size):].sum())
         hit_pos = np.flatnonzero(touch)
         if hit_pos.size:
             last = int(idx[hit_pos[-1]])
@@ -240,7 +233,7 @@ class FeatureBuilder:
             bars_since = NEVER_TOUCHED
         return {
             "touch_count_200": count200,
-            "touch_count_50": int(touch50.sum()),
+            "touch_count_50": count50,
             "bars_since_touch": int(bars_since),
             "_touch_bars": idx[hit_pos],
         }
@@ -256,15 +249,17 @@ class FeatureBuilder:
         resolved = touch_bars[touch_bars + n_label < i]
         if resolved.size == 0:
             return 0.0, 0.0
+        arrays = (self.close, self.high, self.low)
+        p_ts = zone.prices_at(resolved)   # 1 chamada vetorial (não 1/t toque)
         n_rej = n_brk = 0
-        for t in resolved.tolist():
+        for t, p_t in zip(resolved.tolist(), p_ts.tolist()):
             t = int(t)
-            p_t = zone.price_at(t)
             key = (zone.id, t, round(p_t, 4), zone.source)
             lab = cache.get(key)
             if lab is None:
                 lab, _ev = resolve_label(
-                    p_t, t, self.m15, n_bars=n_label, atr14=float(self.atr14[t])
+                    p_t, t, arrays, n_bars=n_label,
+                    atr14=float(self.atr14[t]),
                 )
                 cache[key] = lab
             if lab == LABEL_REJECT:
@@ -274,7 +269,14 @@ class FeatureBuilder:
         total = len(resolved)
         return n_rej / total, n_brk / total
 
-    def build_row(self, i: int, zone, lines, step: float, cache: dict) -> dict:
+    def build_row(self, i: int, zone, lines, step: float, cache: dict,
+                  bar_feats: dict | None = None,
+                  confluence: dict | None = None) -> dict:
+        """Monta a linha zona×barra.
+
+        `bar_feats` e `confluence` são por BARRA (independem da zona) — o
+        walker pré-calcula 1× e reutiliza em todas as zonas da barra.
+        """
         atr_i = self.atr14[i]
         close = self.close[i]
         pz = zone.price_at(i)
@@ -300,6 +302,11 @@ class FeatureBuilder:
                 "bars_since_touch": NEVER_TOUCHED,
                 "touch_rejected_before": 0.0, "touch_broken_before": 0.0,
             })
-        row.update(self.bar_features(i))
-        row.update(self.confluence_features(i, lines))
+        row.update(
+            bar_feats if bar_feats is not None else self.bar_features(i)
+        )
+        row.update(
+            confluence if confluence is not None
+            else self.confluence_features(i, lines)
+        )
         return row

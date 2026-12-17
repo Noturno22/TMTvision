@@ -21,10 +21,27 @@ LABEL_REJECT = "REJECT"
 LABEL_BREAK = "BREAK"
 LABEL_NONE = "NONE"
 
-N_LABEL_BARS = 20          # default D7 (~5h de M15)
+N_LABEL_BARS = 40          # D7 ajustado na Fase 1 (gate de distribuição):
+                           # N=20 dava NONE=88.9%/BREAK=3.3%; N=40 + filtro
+                           # de distância (zone_walker.MAX_DIST_ATR) passa 5-80%
 TOL_ATR_MULT = 0.25        # tolerância de toque
 BREAK_ATR_MULT = 0.5       # permanência mínima do lado oposto p/ confirmar BREAK
 REJECT_ATR_MULT = 0.5      # movimento de afastamento p/ confirmar REJECT
+
+
+def _as_arrays(history):
+    """Aceita DataFrame OU tupla pré-extraída (closes, highs, lows).
+
+    A tupla evita 3 chamadas de `df[col]` por resolve_label (~50% do tempo
+    do walker — ver perfil Etapa 1). O fallback atr14=None exige DataFrame.
+    """
+    if isinstance(history, tuple):
+        return history
+    return (
+        history["close"].to_numpy(dtype=float),
+        history["high"].to_numpy(dtype=float),
+        history["low"].to_numpy(dtype=float),
+    )
 
 
 def _origin_side(close_i: float, close_prev: float, z: float) -> int:
@@ -46,7 +63,7 @@ def _origin_side(close_i: float, close_prev: float, z: float) -> int:
 def resolve_label(
     zone_price: float,
     i: int,
-    history: pd.DataFrame,
+    history: pd.DataFrame | tuple,
     *,
     n_bars: int = N_LABEL_BARS,
     atr14: float | None = None,
@@ -58,25 +75,25 @@ def resolve_label(
 
     `history` pode conter barras futuras — a função jamais indexa além de
     `min(i + n_bars, len(history) - 1)` (contrato no-look-ahead).
+    Aceita DataFrame ou tupla `(closes, highs, lows)` já extraída (performance).
 
     Retorna `(label, event_bar)`; `event_bar = -1` quando label é NONE.
     """
-    n = len(history)
+    closes, highs, lows = _as_arrays(history)
+    n = len(closes)
     z = float(zone_price)
     if not np.isfinite(z) or i < 0 or i >= n or n < 2:
         return LABEL_NONE, -1
     if atr14 is None:
-        from strategies.aurum.indicators import atr as _atr
+        if isinstance(history, tuple):
+            raise ValueError("atr14 é obrigatório quando history é tupla")
+        from VisionMap.python.market_data import atr as _atr
 
         a = _atr(history.iloc[: i + 1], 14)
         atr14 = float(a.iloc[-1]) if len(a) > 0 else 0.0
     atr14 = float(atr14)
     if not (atr14 > 0.0):
         return LABEL_NONE, -1
-
-    closes = history["close"].to_numpy(dtype=float)
-    highs = history["high"].to_numpy(dtype=float)
-    lows = history["low"].to_numpy(dtype=float)
 
     j_hi = min(i + n_bars, n - 1)
     if i + 1 > j_hi:

@@ -107,6 +107,12 @@ como hoje — degradação graciosa, não quebra.
 **Pergunta aberta (ver `PLAN-MASTER.md`):** na Fase 1, decidir se o walker
 treina com ZoneMap, grid automático, ou ambos como features distintas.
 
+**Resolução (2026-12-17):** **ambos entram**, com coluna `source`
+(`zonemap`/`grid_auto`) no dataset. Manifest grava `source_counts`
+(no período de 12m: grid_auto=7.875, zonemap=507 linhas). A coluna é
+feature categórica para a Fase 2 — permite ao modelo aprender se confia
+mais em zona extraída ou grid.
+
 ---
 
 ## D7 — Labels REJECT/BREAK/NONE, horizonte N barras
@@ -119,6 +125,12 @@ treina com ZoneMap, grid automático, ou ambos como features distintas.
 - `NONE`: nada disso em N barras
 
 **Default:** N=20 barras M15 (~5h), X=0.5, Y=0.5 (ajustar conforme distribuição de labels — critério da Fase 1: nenhum label <5% nem >80%).
+
+**Resolução (2026-12-17):** N=20 deu NONE=88,9% (falha do gate). Sondagens
+mostraram que a cauda longa (BREAK/REJECT distantes) não cabia em 20 barras.
+Ajuste: **`N_LABEL_BARS = 40`** (10h) + filtro de acionabilidade
+`MAX_DIST_ATR = 6.0` (D14) → **REJECT 36,7% · BREAK 16,2% · NONE 47,1%**
+(tudo entre 5–80%, gate passou). Thresholds X=Y=0,5 mantidos.
 
 ---
 
@@ -204,6 +216,62 @@ presentes só no Hough (artefato) sem depender da geometria do fan.
 **Alternativas rejeitadas:**
 - ❌ Só `support_px` → Hough devolve segmentos longos em zonas escuras
 - ❌ Gate de canto (D9) → incompatível com o lattice do mapa real
+
+---
+
+## D13 — Convenções de features congeladas na Fase 1
+
+**Data:** 2026-12-17 · **Status:** decidido
+
+**Decisão:** convenções fixas p/ todo o pipeline (walker → dataset → backtest):
+- **Signo de `dist_atr`:** `(price − zone) / atr14` → zona **acima** do preço
+  ⇒ `dist_atr < 0`. (A spec §9 tem uma linha invertida em relação à fórmula
+  §4.1 — implementação segue a §4. `test_features.py` congela o sinal.)
+- **`h1_bias`**: `sma21` vs `sma210` no H1, dead-zones idênticas às atuais
+  (|d|<0,10·ATR ou |close−sma21|<0,05·ATR ou ATR≤0 → `neutral`).
+- **`atr14`**: EWM alpha=1/14, min_periods=14 (mesma de `market_data.atr`).
+
+**Racional:** congelar semântica antes do modelo (Fase 2) para features
+não mudarem de sinal entre dataset e produção.
+
+---
+
+## D14 — Filtro de acionabilidade: só zonas ≤ 6·ATR do preço
+
+**Data:** 2026-12-17 · **Status:** decidido
+
+**Decisão:** `zone_walker.MAX_DIST_ATR = 6.0` — zona só vira linha do dataset
+se `|price − zone| ≤ 6·ATR14` naquele passo.
+
+**Racional:** o preço nunca alcança zona 20+·ATR em 40 barras; essas linhas
+viram `NONE` trivial e inflavam a classe (gate de labels falhava). Filtro é
+causal (usa só o estado atual, sem look-ahead).
+
+**Alternativas rejeitadas:**
+- ❌ Só aumentar N (labels) → NONE segue dominando, dataset inútil
+- ❌ Aumentar tolerância X/Y → muda o significado do label, não ataca a causa
+
+---
+
+## D15 — Autocontenção total do VisionMap (nenhum import de estratégia antiga)
+
+**Data:** 2026-12-17 · **Status:** decidido (user: "não quero nenhum
+envolvimento com estratégia antiga")
+
+**Decisão:** `VisionMap/python/` não importa `strategies.*`, `backtesting.*`
+nem `tests.test_gann_map`. Tudo vendiado:
+- `market_data.py`: `atr`, `ema`, `bias_direction` (réplica SMA21/210),
+  `load_mt5_csv`
+- `ref_levels.py`: os 26 REF_LEVELS (cópia do ground truth da Fase 0)
+- `backtest_compare._reaction()`: regra `reaction()` embutida (8 linhas)
+- `GannStrategyEngine` **não filtra por confluência** (só soma
+  `3 + min(2, Confluence)` na confiança) — o gate ≥2 é do BOOM
+  (`InpBoomMinConfluence`). Modo A fiel = toque + reaction, **sem gate**
+  (`--min-confluence` default 0).
+
+**Racional:** o VisionMap é um subsystema fechado; pode evoluir (modelo,
+features) sem arrastar código legado nem mudar de comportamento quando a
+estratégia antiga mudar.
 
 ---
 

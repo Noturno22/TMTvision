@@ -1,0 +1,127 @@
+# OPERATIONAL CHECKLIST — Robô Quan5 (MT5)
+
+Checklist do modo operacional, fiável ao código atual (branch `feature/boom-strategy`,
+build BOOM-only). Fonte: `MQL5/Quan5.mq5`, `BoomStrategyEngine.mqh`, `BoomManager.mqh`,
+`RiskEngine.mqh`, `RobotConfig.mqh`, `Types.mqh`.
+
+## 1. Modo de operação
+
+- Build é **STRATEGY_BOOM sempre** (`Quan5.mq5:68`). `InpStrategyMode` diferente de BOOM
+  só liga um aviso ("BOOM-only build").
+- População dos módulos (OnInit):
+  - BOOM → `CBoomStrategyEngine` + `CBoomManager` (série pós-boom).
+  - AURUM → `CAurumStrategyEngine` (não usado; código preservado).
+  - Legacy → `CEntryStrategyEngine` (EMA/trend; não usado).
+- Timeframes configurados: **análise H1** (`InpBoomAnalysisTF`, Wyckoff/bias/zonas/alvos),
+  **entrada M1** (`InpBoomEntryTF`, gatilho + relógio), **contexto M5** (`InpBoomContextTF`,
+  confirmação de rompimento).
+
+## 2. Checklist por tick (OnTick — ordem exata)
+
+- [ ] `g_market.Update()` — atualiza cotações (todo tick).
+- [ ] `g_risk.CheckCircuitBreakers()` — reset diário 00:05, emergency stop 20%,
+      bloqueio de DD diário, expiração de cooldown (todo tick).
+- [ ] `g_trade.ManageOpenPositions()` — BE/trailing/partial. **BOOM**: gerenciamento da
+      perna long DESLIGADO até a scalp bater TP.
+- [ ] Gate de cadência — BOOM: só a cada barra nova de `InpBoomEntryTF` (M1).
+      AURUM: M5. Legacy: `IsNewBar()`.
+- [ ] Se `g_risk.IsBlocked()` → para (não avalia entrada).
+- [ ] `g_boomMan.ManageOpenPositions()` (somente BOOM) — resolução da scalp, ciclo,
+      decisão continue/retreat/reverse.
+- [ ] Se scalp bateu TP → reativa gerenciamento da long com trailing largo
+      (`InpBoomTrailAfterScalpATR`).
+- [ ] `g_entry.Evaluate()` → sinal.
+- [ ] Sinal != NONE → `g_risk.Approve(signal)` → lote/legs adaptativos.
+- [ ] Split de entrada (BOOM): legs long/scalp/cycle (mesmo entry + SL).
+- [ ] `g_boomMan.OnEntry()` — captura a série; log `EVENT_ORDER_PLACED`.
+
+## 3. Gate de entrada BOOM (BoomStrategyEngine.Evaluate → EvaluateInternal)
+
+- [x] **L1 — CLOCK pós-boom**: barra M1 fechada com janela após mark.
+  - Path EMA/FVG: janela limitada `[InpBoomEntryWindowMin=5, InpBoomWindowMaxMin=15)`.
+  - Path confluence (default real): também limitada (corrigido) — `Quan5.mq5` agora passa
+    `InpBoomWindowMaxMin` para `SetConfluence` (antes `0` = full-cycle).
+  - **L1 ONCE-PER-MARK**: 1 sinal principal por mark de CLOCK.md (mirror `run_boom
+    traded_marks`). `EvaluateNow` (add-ons/reversais) não consome o gate.
+- [x] **L2 — bias H1 (confluence e clássico)**: o lado vem do **bias do AnalysisTF (H1)**
+      (SMA21/210 + dead-zones). Sinopse: análise no TOPO, entrada = timing no entry TF.
+- [x] **L2' — Wyckoff**: `InpStructureGate=true` → salta zonas ACC/DIST
+      (marcador `STRUCTURE_BLOCK` se bloqueado).
+- [x] **L3 — confluence (default)**: OR de 4 sinais ≥ `InpBoomMinConfluence=2`, TODOS no
+      **AnalysisTF (H1/análise)**:
+  - sweep (análise, lookback escalado pela TF), POC (análise), momentum vol (análise),
+    OrderBlock (análise).
+- [ ] **L3 alt — EMA-cross**: só se `InpBoomUseEmaCross=true` (hoje `false`, confluence vence).
+      L2 bias H1 (SMA21/210) + cross SMA9/21 no entry TF + FVG H1 + momentum = highProb.
+- [x] **Ordem**: ATR5 entrada; SL além do extremo da barra + buffer; stop mínimo
+      `InpBoomMinSlAtrMult × ATR(contexto)`; TP no swing/alvo; RR ≥ `InpBoomMinRR=1.5`.
+
+## 4. Split de entrada (Quan5.mq5)
+
+- 1 setup → até **3 pernas** (mesmo entry/SL), magics:
+  - `BOOM_LONG_MAGIC 123456` — alvo `InpBoomLongTargetR=2.75R`.
+  - `BOOM_SCALP_MAGIC 123457` — alvo `InpBoomScalpTargetR=1.0R` (proteção da long).
+  - `BOOM_CYCLE_MAGIC 123458` — mini alvo `InpBoomCycleTargetR=0.3R`, só se
+    `InpBoomCycleEnable && highProb && budget p/ 3ª perna`.
+- `rd.adaptiveLegs` (1–3) vem do RiskEngine (fatia do orçamento), nunca o lote cheio
+  repetido por perna.
+
+## 5. RiskEngine (circuit breakers e box de capital)
+
+- [x] **Emergency stop**: DD equity ≥ `InpStopEquityPct=20%` → shutdown até reset diário.
+- [x] **DD diário**: `InpMaxDailyDrawdownPct=0.0` → **desabilitado** (trava de 10%/dia removida
+      por decisão do usuário; `<= 0` skip no RiskEngine, validação aceita 0).
+- [x] **DD semanal**: `InpMaxWeeklyDrawdownPct=20.0`.
+- [x] **Consecutivos**: `InpMaxConsecLosses=3` → cooldown `InpCooldownMinutes=60`.
+- [x] **Box por perna**: risco 1 perna a volume mínimo > `saldo×InpMaxRiskPerLegPct(3%)`
+      → fallback 1 perna a min-lot (se < metade do stop-equity), senão HARD block.
+- [x] **Lote**: `InpRiskPerTradePct=1.5%` do saldo; legs adaptativos; margem ≥
+      `InpRiskMarginBuffer=3.0 × margem do lote`.
+- [x] **Max open**: BOOM = `InpBoomMaxOpenTrades(1) + InpBoomMaxAddOns(2) [+1 cycle]`.
+
+## 6. Pós-boom series (BoomManager — a cada barra de cadência M1)
+
+- [x] **Scalp**: quando a perna scalp fecha → long vira protegida (BE + trailing 2 ATR)
+      se a scalp ganhou; senão segue livre.
+- [x] **Milissegundo-cycle**: por barra M1, dentro da janela `[windowMin, windowMax)`,
+      micro-tendência SMA9/21 M1 do mesmo lado, mesmo SL; TP 0.3R.
+- [x] **Decisão só perto do mark** (próximo mark ≤ 5 min):
+  - `continue` → add-on (máx `InpBoomMaxAddOns=2`).
+  - `retreat/reverse` → fecha série (+ reverso opcional).
+
+## 7. Controles que NÃO filtram nada no BOOM
+
+- **Sessões** (London/NY/Asian), **spread/ATR** (`InpMaxSpreadPips`, `InpMinATR`,
+  `InpMaxATR`), **VWAP**, **NewsFilter**, **EMA 20/50/200** → todos pertencem ao
+  caminho Legacy/AURUM; o engine BOOM não os consulta.
+
+## 8. Causa raiz: por que o "post-boom cycle" libera entradas demais
+
+Evidência do teste 2021.01.01→02.20 (100% every-tick, depósito 100k):
+`4033 SIGNAL`, `1007 split entries`, `TP 1185 : SL 1732`, `final balance 3812` (−96%).
+
+1. **Side vindo do M1, não do H1.** `Sma921Side(entryRates)` no TF de entrada: SMA9/21 M1
+   inverte a cada poucas barras → o robô faz long e short no mesmo ciclo.
+2. **Confluência quase sempre satisfeita no M1.** 3 dos 4 sinais (sweep/POC/vol) são
+   calculados no **TF de entrada (M1)** e disparam praticamente em toda barra → o mínimo
+   `conflu=2` vira porta aberta em vez de filtro. (Ordem emitida minuto a minuto — ex. no
+   log: 23:35→23:39 long conflu=2.)
+3. **Janela L1 no confluence é full-cycle**, não limitada a 15 min. `SetConfluence(use, 0)`
+   → `m_confluenceWindowMax=0` → `IsPostBoomWindowUntilNextMark([5, próximo mark))`:
+   cada um dos 32 marks vira ~40 min de superfície de entrada (grid 45 min).
+4. **Sem trava de "1 entrada por mark" / cooldown no relógio.** Após o 1º sinal da janela,
+   o EA reavalia a CADA barra M1 e reenvia sinal novo. Só o "max open" limita séries
+   simultâneas, não a frequência de disparos.
+5. **Cada sinal abre até 3 pernas** → 1007 séries ≈ 3345 ordens observadas.
+
+**Correção aplicada (alinhada à diretriz — análise no TOPO/Wyckoff):**
+
+- Lado = **bias do AnalysisTF (H1)** (`BiasDirection`), não mais SMA9/21 do entry TF.
+- Sinais de confluência (sweep/POC/vol/OB) TODOS no **AnalysisTF (H1)**; lookback do sweep
+  escalado pela TF (`m_sweepMinutes × (análise/M5)`).
+- Janela L1 do confluence limitada: `Quan5.mq5` passa `InpBoomWindowMaxMin` ao
+  `SetConfluence`.
+- **Trava de 1 entrada por mark** (`m_lastEntryMarkTs`/`LastMarkTs`, mirror de
+  `traded_marks`/`_last_mark_ts` no `run_boom`).
+- DD diário de 10% removido (`InpMaxDailyDrawdownPct=0` = desabilitado).
+- Python mirror atualizado (146 testes verdes) para a mesma topologia.

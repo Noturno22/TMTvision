@@ -49,11 +49,9 @@ def _safe_stem(name: str) -> str:
 
 
 def load_ref_levels():
-    spec = importlib.util.spec_from_file_location(
-        "visionmap_ref_levels", ROOT / "PythonAI" / "tests" / "test_gann_map.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.REF_LEVELS
+    from VisionMap.python.ref_levels import REF_LEVELS
+
+    return REF_LEVELS
 
 
 def _angdiff(a, b):
@@ -147,20 +145,21 @@ def line_quality(gray: np.ndarray, p1, p2, samples: int = 60):
         if float(np.mean(bg)) <= 170:
             continue
         open_count += 1
-        vals = [gray[int(round(cy)), int(round(cx))]]
+        vals = []
         for off in (-1, 0, 1):
-            px = int(round(cx + d[0] * off))
-            py = int(round(cy + d[1] * off))
+            px = int(round(cx + n[0] * off))
+            py = int(round(cy + n[1] * off))
             if 0 <= px < w and 0 <= py < h:
                 vals.append(gray[py, px])
-        if min(vals) < 150:
+        if vals and min(vals) < 150:
             drawn_count += 1
     if open_count == 0:
         return 0.0, 0.0
     return drawn_count / open_count, open_count / samples
 
 
-def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig):
+def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig, *,
+                     h_step_px=None, v_step_px=None):
     w, h = roi.width, roi.height
     patch = gray[roi.y0:roi.y1 + 1, roi.x0:roi.x1 + 1]
     binary = ((patch < cfg.line_dark_threshold).astype(np.uint8)) * 255
@@ -206,6 +205,19 @@ def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig):
                 anchor="top" if slope > 0 else "bot",
             )
         )
+    scale = None
+    if h_step_px and v_step_px and out:
+        slopes = [d["pixel_slope"] for d in out]
+        prior = v_step_px / h_step_px
+        ep = endpoint_gann_scale(out)
+        if ep and _gann_snap_count(slopes, ep) >= _gann_snap_count(slopes, prior) + 2:
+            prior = ep
+        scale = consensus_gann_scale(slopes, prior)
+        if scale:
+            out = [d for d in out
+                   if not snap_gann_ratio(abs(d["pixel_slope"]) * scale)[1]]
+    for d in out:
+        d["gann_scale"] = scale
     out.sort(key=lambda d: (d["pixel_slope"], d["from"]["x"]))
     return out
 
@@ -266,6 +278,109 @@ def snap_gann_ratio(raw_ratio: float):
     if abs(best - raw_ratio) / best <= 0.20:
         return best, False
     return raw_ratio, True
+
+
+def _gann_snap_count(slopes, scale):
+    if not scale:
+        return -1
+    return sum(1 for m in slopes if not snap_gann_ratio(abs(float(m)) * scale)[1])
+
+
+def _cluster(vals, tol=8.0):
+    vals = sorted(float(v) for v in vals)
+    if not vals:
+        return []
+    groups = [[vals[0]]]
+    for v in vals[1:]:
+        if v - groups[-1][-1] <= tol:
+            groups[-1].append(v)
+        else:
+            groups.append([v])
+    return [sum(g) / len(g) for g in groups]
+
+
+def _node_step(nodes, tol=8.0):
+    """Passo do lattice formado pelos nós; None se irregular/fino demais."""
+    nodes = sorted(nodes)
+    if len(nodes) < 3:
+        return None
+    gaps = [b - a for a, b in zip(nodes, nodes[1:]) if b - a > tol]
+    if len(gaps) < 2:
+        return None
+    modal = None
+    for g in gaps:
+        grp = [x for x in gaps if abs(x - g) <= max(2.0, 0.08 * g)]
+        if modal is None or len(grp) > len(modal):
+            modal = grp
+    if len(modal) * 2 < len(gaps):
+        return None
+    cands = set(gaps)
+    cands.add(float(np.median(modal)))
+    for g in tuple(cands):
+        for k in (2, 3, 4):
+            cands.add(g / k)
+    min_step = 2.5 * tol
+    for s in sorted(cands, reverse=True):
+        if s < min_step:
+            continue
+        hits = max(
+            sum(1 for n in nodes
+                if min(abs((n - o) % s), s - abs((n - o) % s)) <= tol)
+            for o in nodes
+        )
+        if hits >= 0.8 * len(nodes):
+            return s
+    return None
+
+
+def endpoint_gann_scale(candidates, tol=8.0):
+    """Escala v/h medida nos nós onde as diagonais terminam.
+
+    As pontas das diagonais caem nos nós do grid; a razão entre o passo em x
+    e em y recupera a escala mesmo quando os eixos estão contaminados por
+    linhas de preço. None quando os nós não formam lattice regular.
+    """
+    xs, ys = [], []
+    for c in candidates:
+        xs += [c["from"]["x"], c["to"]["x"]]
+        ys += [c["from"]["y"], c["to"]["y"]]
+    sx = _node_step(_cluster(xs, tol), tol)
+    sy = _node_step(_cluster(ys, tol), tol)
+    if not sx or not sy:
+        return None
+    return sx / sy
+
+
+def consensus_gann_scale(slopes, prior=None):
+    """Escala v/h que faz o máximo de candidatos snapar nas razões Gann.
+
+    O prior (escala dos eixos ou dos nós das diagonais) é o padrão; só é
+    substituído quando outro valor explica claramente mais candidatos
+    (margem >= 2), para não trocar de escala por causa de um encaixe à toa.
+    """
+    mags = [abs(float(m)) for m in slopes if m]
+    if not mags:
+        return prior
+    need = max(2, (len(mags) + 1) // 2)
+
+    def count(s):
+        return sum(1 for m in mags if not snap_gann_ratio(m * s)[1])
+
+    def dist(s):
+        return 0.0 if not prior else abs(float(np.log(s / prior)))
+
+    cnt_prior = count(prior) if prior else -1
+    best_scale, best_cnt, best_d = prior, cnt_prior, 0.0
+    for m in mags:
+        for r in GANN_RATIOS:
+            s = r / m
+            cnt = count(s)
+            d = dist(s)
+            if cnt > best_cnt or (cnt == best_cnt and d < best_d):
+                best_scale, best_cnt, best_d = s, cnt, d
+    if best_scale is not prior and (best_cnt < need or best_cnt < cnt_prior + 2):
+        return prior
+    return best_scale
 
 
 def extract_zones(
@@ -339,12 +454,13 @@ def extract_zones(
         )
 
     diagonals = []
-    for idx, d in enumerate(detect_diagonals(gray, roi, cfg)):
+    for idx, d in enumerate(detect_diagonals(
+            gray, roi, cfg, h_step_px=h_step_px, v_step_px=v_step_px)):
         ratio = None
         estimated = True
-        if h_step_px and v_step_px:
-            raw = abs(d["pixel_slope"]) * v_step_px / h_step_px
-            ratio, estimated = snap_gann_ratio(raw)
+        scale = d.get("gann_scale")
+        if scale:
+            ratio, estimated = snap_gann_ratio(abs(d["pixel_slope"]) * scale)
         angle = None if ratio is None else round(
             float(np.degrees(np.arctan(ratio))) * (1 if d["pixel_slope"] > 0 else -1), 2)
         diagonals.append(

@@ -9,7 +9,7 @@ for _path in (ROOT, ROOT / "PythonAI"):
         sys.path.insert(0, str(_path))
 
 from VisionMap.python.axis_calibration import ExtractConfig
-from tests.test_gann_map import REF_LEVELS
+from VisionMap.python.ref_levels import REF_LEVELS
 
 
 @pytest.fixture

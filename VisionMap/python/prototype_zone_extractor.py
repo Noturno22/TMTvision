@@ -17,11 +17,9 @@ GANN_RATIOS = (0.25, 0.5, 1.0, 2.0, 4.0)
 
 
 def load_ref_levels():
-    spec = importlib.util.spec_from_file_location(
-        "visionmap_ref_levels", ROOT / "PythonAI" / "tests" / "test_gann_map.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.REF_LEVELS
+    from VisionMap.python.ref_levels import REF_LEVELS
+
+    return REF_LEVELS
 
 
 def imread_u(path):

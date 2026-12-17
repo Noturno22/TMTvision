@@ -11,8 +11,10 @@ from VisionMap.python.axis_calibration import (
     fit_price_scale,
 )
 from VisionMap.python.zone_extractor import (
+    consensus_gann_scale,
     detect_diagonals,
     detect_pink_zones,
+    endpoint_gann_scale,
     extract_zones,
     render_overlay,
 )
@@ -140,3 +142,42 @@ def test_render_overlay(cfg):
     assert _count_color(out, (0, 200, 0)) > 0
     assert _count_color(out, (255, 160, 0)) > 0
     assert _count_color(out, (0, 0, 255)) > 0
+
+
+def test_endpoint_gann_scale_from_diagonal_nodes():
+    cands = [
+        {"from": {"x": 150.0, "y": 53.0}, "to": {"x": 1023.0, "y": 567.0}},
+        {"from": {"x": 150.0, "y": 567.0}, "to": {"x": 1023.0, "y": 53.0}},
+        {"from": {"x": 150.0, "y": 310.0}, "to": {"x": 586.0, "y": 53.0}},
+    ]
+    scale = endpoint_gann_scale(cands)
+    assert scale == pytest.approx((1023.0 - 150.0) / (567.0 - 53.0), rel=0.05)
+
+
+def test_endpoint_gann_scale_rejects_scattered_nodes():
+    cands = [
+        {"from": {"x": float(a), "y": float(b)}, "to": {"x": float(c), "y": float(d)}}
+        for a, b, c, d in (
+            (10, 20, 300, 400), (57, 91, 611, 250), (143, 311, 890, 60),
+            (219, 77, 401, 512), (366, 488, 950, 130), (77, 402, 150, 590),
+        )
+    ]
+    assert endpoint_gann_scale(cands) is None
+
+
+def test_consensus_gann_scale_keeps_prior_without_margin():
+    slopes = [0.5, 1.0, 2.0] * 4 + [4.25]
+    assert consensus_gann_scale(slopes, 1.0) == pytest.approx(1.0)
+
+
+def test_consensus_gann_scale_keeps_good_prior():
+    slopes = [0.296, 0.5888, 1.1898] * 4
+    assert consensus_gann_scale(slopes, 1.6965) == pytest.approx(1.6965)
+
+
+def test_gann_gate_rejects_non_gann_diagonal(cfg):
+    img = _draw(_blank(), (((100, 50), (150, 450)),))
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    gated = detect_diagonals(gray, _roi(img), cfg, h_step_px=40.0, v_step_px=40.0)
+    assert gated == []
+    assert len(detect_diagonals(gray, _roi(img), cfg)) == 1

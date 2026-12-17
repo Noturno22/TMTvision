@@ -28,6 +28,18 @@ GRID_N_CELLS = 24         # 25 horizontais (GANN_N_CELLS)
 GRID_MIN_BARS = 60        # mínimo p/ âncoras válidas (map.py update)
 
 
+def _naive_ts(value) -> pd.Timestamp:
+    """Timestamp do JSON (com Z/offset) -> naive, casando com o índice das barras.
+
+    Convenção do repo: relógio de parede dos dados MT5 (naive) = dígitos do JSON
+    (anclas do tempo são horários de servidor transcritos à mão). Remover o tz
+    SEM converter preserva os dígitos e mantém consistência com `_x_to_ns`
+    (`.value` de aware UTC == `.value` de naive com os mesmos dígitos).
+    """
+    ts = pd.Timestamp(value)
+    return ts.tz_localize(None) if ts.tzinfo is not None else ts
+
+
 @dataclass(frozen=True)
 class Zone:
     """Zona de preço ativa na barra snapshot (preço congelado nela)."""
@@ -146,9 +158,11 @@ class ZoneMapSource:
         self.passed = bool(val.get("passed", False))
 
         tr = zonemap.get("time_range")
-        self.t0 = pd.Timestamp(tr["start"]) if tr and tr.get("start") else None
-        self.t1 = pd.Timestamp(tr["end"]) if tr and tr.get("end") else None
+        self.t0 = _naive_ts(tr["start"]) if tr and tr.get("start") else None
+        self.t1 = _naive_ts(tr["end"]) if tr and tr.get("end") else None
         self.bar_times = pd.DatetimeIndex(bar_times)
+        if self.bar_times.tz is not None:
+            self.bar_times = self.bar_times.tz_localize(None)
 
         ps = zonemap.get("price_scale")
         self.price_step = float(ps["step"]) if ps and ps.get("step") else float("nan")

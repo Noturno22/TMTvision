@@ -1,7 +1,10 @@
 # PLAN-MASTER — VisionMap
 
 > Roadmap completo, ordem de execução, marcos e critérios de "pronto" por fase.
-> Data de criação: 2026-12-16. Status: **Fase 0 concluída (2026-12-16); Fase 1 não iniciada.**
+> Data de criação: 2026-12-16. Status: **Fase 0 concluída; Fase 1 em andamento
+> (2026-12-17: dataset 12m OK + gate de labels OK + testes 35 verdes +
+> backtest comparativo rodado; falta: critério B≥A, auditoria 20 amostras,
+> docs. Ver `Docs/status/HANDOFF-VISIONMAP-FASE1-2026-12-17.md`).**
 
 ## Visão de longo prazo
 
@@ -68,10 +71,15 @@ distância/ATR, nº de toques, recência, confluência, sessão, H1 bias, volume
 **Labels:** `REJECT` / `BREAK` / `NONE` (definição em `fase1-walker-features.md`)
 
 **Critério de "pronto":**
-- [ ] Dataset gerado para ≥ 6 meses de M15
-- [ ] Distribuição de labels razoável (nenhum label < 5% nem > 80% — senão ajustar N)
+- [x] Dataset gerado para ≥ 6 meses de M15 — **12 meses, 207.616 linhas**
+  (`zone_dataset_20261217.csv`, 2025-12-15→2026-12-15)
+- [x] Distribuição de labels razoável (nenhum label < 5% nem > 80%) —
+  **REJECT 36,7% · BREAK 16,2% · NONE 47,1%** (N=40 + filtro 6·ATR, D7/D14)
 - [ ] Backtest comparativo: regras atuais (`reaction()` fixo) vs features → relatório
-- [ ] Testes pytest: no look-ahead, labels corretos em casos sintéticos conhecidos
+  — **rodado** (`Docs/status/BACKTEST-COMPARE-20261217.md`): B-teto +764R prova
+  teto, mas B-heurística (PF 0,99) ainda NÃO vence A; sweep 2 pendente
+- [x] Testes pytest: no look-ahead, labels corretos em casos sintéticos conhecidos
+  — **35 passed**
 - [ ] Sample auditado manualmente: 20 zonas×barra conferidas à mão
 
 ---

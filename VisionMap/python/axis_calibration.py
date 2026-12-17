@@ -43,9 +43,9 @@ class ExtractConfig:
     border_col_clear: float = 0.3
     axis_band_min_rows: int = 8
     axis_band_density: float = 0.5
-    hough_threshold: int = 90
-    hough_min_len: int = 110
-    hough_max_gap: int = 15
+    hough_threshold: int = 40
+    hough_min_len: int = 60
+    hough_max_gap: int = 20
     merge_ang_tol_deg: float = 2.5
     merge_perp_tol: float = 6.0
     merge_gap: float = 40.0

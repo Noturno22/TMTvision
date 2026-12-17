@@ -10,6 +10,12 @@ from VisionMap.python.axis_calibration import (
     detect_horizontal_lines,
     fit_price_scale,
 )
+from VisionMap.python.ref_levels import (
+    REF_LEVELS,
+    REF_LEVELS_BIG_VIEW,
+    TIME_ANCHORS_BIG_VIEW,
+    map_calibration,
+)
 from VisionMap.python.zone_extractor import (
     consensus_gann_scale,
     detect_diagonals,
@@ -181,3 +187,18 @@ def test_gann_gate_rejects_non_gann_diagonal(cfg):
     gated = detect_diagonals(gray, _roi(img), cfg, h_step_px=40.0, v_step_px=40.0)
     assert gated == []
     assert len(detect_diagonals(gray, _roi(img), cfg)) == 1
+
+
+def test_map_calibration_dispatch_por_imagem():
+    refs, anchors = map_calibration("magic/mapa big view.png")
+    assert refs is REF_LEVELS_BIG_VIEW
+    assert anchors is TIME_ANCHORS_BIG_VIEW
+    assert len(refs) == 19
+    assert refs == sorted(refs, reverse=True)
+    # case-insensitive e caminho com barras invertidas
+    assert map_calibration("MAGIC\\Mapa Big View.PNG")[0] is REF_LEVELS_BIG_VIEW
+    # default (principal e qualquer desconhecido) = ref set da Fase 0
+    for path in ("magic/mapa até 21 dez.png", "outra imagem qualquer.png"):
+        default_refs, default_anchors = map_calibration(path)
+        assert default_refs is REF_LEVELS
+        assert default_anchors is not TIME_ANCHORS_BIG_VIEW

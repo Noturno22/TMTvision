@@ -48,10 +48,11 @@ def _safe_stem(name: str) -> str:
     return safe or "overlay"
 
 
-def load_ref_levels():
-    from VisionMap.python.ref_levels import REF_LEVELS
+def load_map_calibration(path):
+    """(ref_levels, time_anchors) por mapa — dispatch D16 (default: principal)."""
+    from VisionMap.python.ref_levels import map_calibration
 
-    return REF_LEVELS
+    return map_calibration(path)
 
 
 def _angdiff(a, b):
@@ -617,13 +618,12 @@ def main(argv=None):
     parser.add_argument("--out", default=None)
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT / "PythonAI"))
-    REF_LEVELS = load_ref_levels()
+    ref_levels, time_anchors = load_map_calibration(args.image)
 
     zm = extract_zones(
         args.image,
-        ref_levels=REF_LEVELS,
-        time_anchors=[(1, "2026-11-25T00:00:00+00:00"),
-                      (1245, "2026-12-21T00:00:00+00:00")],
+        ref_levels=ref_levels,
+        time_anchors=time_anchors,
     )
     try:
         overlay_path = write_overlay(

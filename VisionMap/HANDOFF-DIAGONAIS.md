@@ -1,7 +1,9 @@
 # HANDOFF — Diagonais / ZoneMap (continuar em outro chat)
 
 > Salvo em 2026-12-17. Resolve `PENDENTE-DIAGONAIS.md` (marcado RESOLVIDO).
-> Estado: **obrigações de aceite verdes**. Pendência aberta: REF do `mapa big view.png`.
+> Estado: **obrigações de aceite verdes**. Pendência do `mapa big view.png`
+> **RESOLVIDA** (gate 19/19) — diagnóstico/medições em
+> [`HANDOFF-REF-BIGVIEW.md`](HANDOFF-REF-BIGVIEW.md).
 > **Confirmado**: `mapa_big_view.overlay.png` ficou **perfeito** (usuário, 17/12) —
 > leque X completo, D=14, razões {0.5, 1, 2}.
 
@@ -124,18 +126,27 @@ Linhas A e B (confirmadas no overlay):
 - **A**: `(47.6,349.7) → (1241.1,671.6)`, ratio 0.5, `drawn=0.81`
 - **B**: `(627.0,3.0) → (1243.7,675.2)`, ratio 2.0, `drawn=0.654`
 
-## Pendência aberta (próximo chat)
+## Pendência — RESOLVIDA (2026-12-17)
 
-**`mapa big view.png` → `REF 18/26 rate=0.6923 passed=False`** (limiar
-`ref_match_rate=0.7`; falta 1 nível). Pontos a atacar:
+**`mapa big view.png` → gate VERDE: `REF 19/19 rate=1.0 passed=True
+H=19 V=17 D=14 Z=0 discarded=1`** (limiar `ref_match_rate=0.7` inalterado).
+Diagnóstico completo, medições e decisões em
+[`HANDOFF-REF-BIGVIEW.md`](HANDOFF-REF-BIGVIEW.md).
 
-1. O fit de preço (`fit_price_scale`) daquele mapa é outro — o mapa é o ouro
-   em janela maior (set–dez/2026, eixo ~3.037–4.175), e as `REF_LEVELS`
-   (26 níveis de `PythonAI/tests/test_gann_map.py:13-19`) têm recorte parcial.
-2. `time_anchors` do CLI são **fixos** do mapa principal
-   (`(1,"2026-11-25"),(1245,"2026-12-21")` em `zone_extractor.py` `main()`) —
-   no big view (1174 px, 23/set–18/dez) estão errados.
-3. `discarded=5`, `H=15 V=17 Z=0` (Z=0 correto: não há faixas rosa naquele mapa).
+Resumo (detalhes no handoff dedicado):
+
+1. O fit antigo do big view estava **errado ~+100** (b=4401.8 vs real
+   b≈4306.5) e com o eixo honesto o máximo com as `REF_LEVELS` do principal
+   era **16/26 = 0.615 < 0.7** — o mapa não desenha 10 dos 26 níveis.
+   **Impossível passar com o ref set antigo** (não era bug de fit).
+2. Usuário decidiu **transcrever os rótulos do próprio big view** →
+   `REF_LEVELS_BIG_VIEW` (19 caixas; resíduo máx |3.2| ok) + dispatch por
+   mapa via `map_calibration(path)` (**D16**).
+3. `time_anchors` por mapa: `TIME_ANCHORS_BIG_VIEW` medido (3 caixas do eixo
+   de datas; ano **'26** confirmado nos 2 cantos — `Wed 23 Sep '26 17:30` →
+   `Wed 30 Dec '26 19:30`; s/px≈10496, resíduos ≤0.9px).
+4. Validação: pytest **36 passed** (+1 teste de dispatch); CLI principal
+   **byte a byte inalterado** (24/26); CLI big view verde.
 
 Fora isso, diagonais do big view estão **OK (D=14)**.
 

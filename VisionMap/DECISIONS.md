@@ -275,6 +275,32 @@ estratégia antiga mudar.
 
 ---
 
+## D16 — REF set por mapa: os rótulos do próprio mapa são o ground truth
+
+**Data:** 2026-12-17 · **Status:** decidido (user: escolha entre 3 opções —
+transcrição por mapa, gate por precisão, aceitar passed=False)
+
+**Decisão:** `ref_levels.py` passa a expor `map_calibration(path)` →
+`(ref_levels, time_anchors)` por mapa (dispatch por substring do stem):
+- principal: `REF_LEVELS` (26) + `TIME_ANCHORS` — inalterado;
+- `mapa big view`: `REF_LEVELS_BIG_VIEW` (19 rótulos transcritos do próprio
+  mapa) + `TIME_ANCHORS_BIG_VIEW` (3 caixas do eixo de datas, ano '26).
+
+**Racional:** o fit ref-driven (`fit_price_scale` maximiza matches de refs) só
+é verdadeiro quando os refs SÃO os rótulos do mapa. Com refs esparsos (big
+view desenha 10 dos 26 níveis do principal) o fit vira "guloso": o atual dava
+b=4401.8 vs real b≈4306.5 (**erro +113** no JSON de preço). Existem fits com
+score 19 que contradizem os rótulos do MT5 (em y=85 dariam valor não-múltiplo
+de 25, impossível na escala) — **nunca usá-los**: passariam o gate com preços
+falsos. Com eixo honesto o big view no máximo dava 16/26 = 0.615 < 0.7 com o
+ref set antigo (não era bug de fit: o mapa não desenha aqueles 10 níveis).
+
+**O que NÃO muda:** o gate D2/D10 continua `match_rate ≥ 0.7` com meia-step;
+o que muda é o ref set por mapa, não o limiar. Detalhes e medições em
+`HANDOFF-REF-BIGVIEW.md`.
+
+---
+
 ## Checklist de revisão antes de cada fase
 
 Antes de iniciar a fase N:

@@ -9,7 +9,12 @@ import pytest
 
 from VisionMap.python import model as m
 from VisionMap.python.feature_builder import FEATURE_COLUMNS
-from VisionMap.python.labels import LABEL_BREAK, LABEL_NONE, LABEL_REJECT
+from VisionMap.python.labels import (
+    LABEL_BREAK,
+    LABEL_NONE,
+    LABEL_REJECT,
+    N_LABEL_BARS,
+)
 
 
 def _synthetic(n_months: int = 7, rows: int = 120, seed: int = 7) -> pd.DataFrame:
@@ -55,6 +60,24 @@ def test_walkforward_splits_all_test_after_train():
         assert df["timestamp"].iloc[test_idx].min() > df["timestamp"].iloc[train_idx].max()
         assert set(train_idx).isdisjoint(test_idx)
         assert df["timestamp"].iloc[test_idx].dt.strftime("%Y-%m").eq(month).all()
+
+
+def test_walkforward_splits_apply_embargo():
+    stamps = list(pd.date_range("2026-01-31 00:00", periods=96, freq="15min"))
+    stamps += list(pd.date_range("2026-02-01 00:00", periods=96, freq="15min"))
+    df = pd.DataFrame({"timestamp": stamps})
+    no_embargo = m.walkforward_splits(df, min_train_months=1, embargo_bars=0)
+    embargoed = m.walkforward_splits(df, min_train_months=1)
+
+    assert m.EMBARGO_BARS == N_LABEL_BARS + 1
+    assert len(no_embargo) == len(embargoed) == 1
+    tr_raw, te, _ = no_embargo[0]
+    tr, _, _ = embargoed[0]
+    assert len(tr) < len(tr_raw)
+    cutoff = df["timestamp"].iloc[te].min() - pd.Timedelta(
+        minutes=15 * m.EMBARGO_BARS
+    )
+    assert df["timestamp"].iloc[tr].max() <= cutoff
 
 
 def test_no_shuffle_in_fit(monkeypatch):
@@ -108,5 +131,7 @@ def test_feature_order_contract_in_saved_meta(tmp_path, monkeypatch):
     assert meta["feature_order"] == "exact_as_dataset"
     assert meta["classes"] == [LABEL_NONE, LABEL_REJECT]
     assert meta["excluded_label"] == LABEL_BREAK
+    assert meta["split"]["label_horizon_bars"] == N_LABEL_BARS
+    assert meta["split"]["embargo_bars"] == m.EMBARGO_BARS
     latest = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
     assert latest["active"] == "zone_model_v9"

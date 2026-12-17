@@ -86,14 +86,19 @@ Detalhado em `architecture/data-contracts.md`. Resumo:
 **Response:**
 ```json
 {
+  "$schema": "visionmap.score_response.v2",
   "decisions": [
-    {"zone_id": "H12", "pred": "REJECT", "p_reject": 0.71, "p_break": 0.12, "p_none": 0.17,
+    {"zone_id": "H12", "pred": "REJECT", "p_reject": 0.71, "p_break": null, "p_none": 0.29,
      "score_setup": 0.71, "approve": true}
   ],
-  "model_version": "v3",
+  "global": {"approve": true, "best_score": 0.71},
+  "model_version": "2",
   "latency_ms": 12
 }
 ```
+
+Contrato v2: `BREAK` fora do alvo, `p_break=null`; a decisão final usa
+`InpAIScoreMin` no EA, não o `approve` da resposta.
 
 **Erros:** 503 se modelo não carregado; 422 se schema inválido.
 **Timeout EA:** 500ms — se estourar, EA usa fallback `approve=true` (stub behavior)
@@ -148,7 +153,7 @@ Cada score emitido vira linha no scoreboard (Fase 2 §8):
 
 | Mecanismo | Como |
 |---|---|
-| Kill switch | `InpAIEnabled=false` → `AIDecisionStub` (comportamento atual) |
+| Kill switch | `InpAIEnabled=false` → EA **nasce** com o gate off (semente do flag `aiEnabled`); o dashboard pode ligar depois via `resumeAI` |
 | Fallback timeout | resposta não chega em 500ms → stub + WARN |
 | Modelo ruim | `latest.json` aponta versão anterior (Fase 2 §7) |
 | Demo primeiro | 1+ semana em conta demo antes de real (M3) |
@@ -177,9 +182,16 @@ MQL5: compilar MetaEditor 0 erros (padrão do repo)
 
 ## 10. Critério de "pronto" (copiar de PLAN-MASTER)
 
-- [ ] `/ai/score` respondendo < 200ms
-- [ ] Stub substituído; todos os engines passam pelo gate
-- [ ] Log completo input→score→outcome
+- [x] `/ai/score` implementado em `PythonAI/api/routes/ai.py` (cache do modelo,
+  422/503); `latency_ms` gravada no scoreboard — medir < 200ms em MT5/demo
+- [x] Stub substituído por `CPythonBridgeAI` em Quan5/Quan6 com `InpAIFailMode`
+- [x] Todos os engines passam pelo gate: `g_ai.Approve` no loop
+  `Quan5.mq5:1225-1240`, antes de `risk.Approve`; rejeição grava `EVENT_AI_GATE`
+- [x] Log input→score implementado (`features_json`/hash, score, `latency_ms`,
+  modelo em `zone_decisions.csv`); `outcome`/`correct` preenchidos pelo walker
+- [x] Fail-mode (D20): `AI_FAIL_STUB` (default) ou `AI_FAIL_BLOCK`; em `BLOCK`,
+  HTTP≠200/resposta sem `approve` → `approve=false` (nenhuma entrada)
 - [ ] 1 semana demo sem erros, circuit breakers OK
-- [ ] Rollback testado (`InpAIEnabled=false`)
-- [ ] MetaEditor compila 0 erros (Quan5 e Quan6)
+- [x] Rollback implementado via `InpAIEnabled=false`; validação em demo pendente
+- [ ] MetaEditor compila 0 erros (Quan5 e Quan6) — não executado:
+  `metaeditor.exe` não existe neste ambiente

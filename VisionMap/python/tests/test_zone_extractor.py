@@ -17,6 +17,7 @@ from VisionMap.python.ref_levels import (
     map_calibration,
 )
 from VisionMap.python.zone_extractor import (
+    _chart_center,
     consensus_gann_scale,
     detect_diagonals,
     detect_pink_zones,
@@ -127,6 +128,10 @@ def test_validation_fails_on_empty_image(cfg):
     assert zm["verticals"] == []
     assert zm["diagonals"] == []
     assert zm["zones"] == []
+    # sem diagonais => fallback no meio do ROI
+    assert zm["chart_center"]["pixel_x"] == pytest.approx(
+        (zm["roi"]["x0"] + zm["roi"]["x1"]) / 2)
+    assert zm["chart_center"]["vertical"] is None
 
 
 def _count_color(arr, color, tol=30):
@@ -148,6 +153,66 @@ def test_render_overlay(cfg):
     assert _count_color(out, (0, 200, 0)) > 0
     assert _count_color(out, (255, 160, 0)) > 0
     assert _count_color(out, (0, 0, 255)) > 0
+    assert _count_color(out, (255, 0, 255)) > 0
+    assert _count_color(out, (0, 255, 255)) > 0
+    cc = zm["chart_center"]
+    assert cc["left"] == "passado"
+    assert cc["right"] == "futuro"
+    assert cc["pixel_x"] == pytest.approx((zm["roi"]["x0"] + zm["roi"]["x1"]) / 2)
+
+
+def _diag(x1, y1, x2, y2, idx=0):
+    return {"id": f"D{idx}", "from": {"x": float(x1), "y": float(y1)},
+            "to": {"x": float(x2), "y": float(y2)}}
+
+
+def test_chart_center_fallback_roi_mid():
+    roi = ROI(10, 20, 610, 420)
+    cc = _chart_center([], [], roi)
+    assert cc["pixel_x"] == pytest.approx(310.0)
+    assert cc["vertical"] is None
+    assert cc["left"] == "passado"
+    assert cc["right"] == "futuro"
+    # sem par utilizavel (so uma diagonal) tambem cai no meio do ROI
+    cc = _chart_center([_diag(0, 0, 100, 100)], [], roi)
+    assert cc["pixel_x"] == pytest.approx(310.0)
+    assert cc["vertical"] is None
+
+
+def test_chart_center_snaps_to_vertical():
+    roi = ROI(0, 0, 800, 600)
+    # X das duas diagonais cruzando em x=300; vertical V8 em 304 (4 px)
+    pos = _diag(0, 0, 600, 600, 0)
+    neg = _diag(0, 600, 600, 0, 1)
+    verticals = [{"id": "V7", "pixel_x": 200.0}, {"id": "V8", "pixel_x": 304.0}]
+    cc = _chart_center([neg, pos], verticals, roi)
+    assert cc["pixel_x"] == pytest.approx(304.0)
+    assert cc["vertical"] == "V8"
+
+
+def test_chart_center_keeps_crossing_beyond_snap_tolerance():
+    roi = ROI(0, 0, 800, 600)
+    # mesmo cruzamento em x=300, vertical mais proxima a 30 px (> 8 px)
+    pos = _diag(0, 0, 600, 600, 0)
+    neg = _diag(0, 600, 600, 0, 1)
+    verticals = [{"id": "V8", "pixel_x": 330.0}]
+    cc = _chart_center([pos, neg], verticals, roi)
+    assert cc["pixel_x"] == pytest.approx(300.0, abs=1e-6)
+    assert cc["vertical"] is None
+
+
+def test_render_overlay_uses_chart_center_pixel_x():
+    img = _blank(400, 300)
+    zm = {
+        "roi": {"x0": 0, "y0": 0, "x1": 399, "y1": 299},
+        "chart_center": {"pixel_x": 123.0, "left": "passado",
+                         "right": "futuro", "vertical": None},
+        "horizontals": [], "verticals": [], "diagonals": [], "zones": [],
+    }
+    out = render_overlay(zm, img)
+    col = out[:, 123]
+    assert _count_color(col, (0, 255, 255)) > 0
+    assert _count_color(out[:, 200], (0, 255, 255)) == 0
 
 
 def test_endpoint_gann_scale_from_diagonal_nodes():

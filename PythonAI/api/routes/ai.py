@@ -6,7 +6,7 @@ import hashlib
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -25,8 +25,112 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 
 ARTIFACTS = ROOT / "VisionMap" / "python" / "artifacts"
 DEFAULT_DECISIONS = scoreboard.DEFAULT_DECISIONS
+MODEL_MAX_AGE_DAYS = 14
+DRIFT_WINDOW = 100
+DRIFT_MIN_OUTCOMES = 20
 _MODEL_CACHE: dict[tuple[str, int], tuple[object, dict, str]] = {}
 _LATEST_CACHE: dict[str, tuple[str, int]] = {}
+
+
+def _active_model() -> str:
+    try:
+        latest = json.loads((ARTIFACTS / "latest.json").read_text(encoding="utf-8"))
+        return str(latest.get("active", ""))
+    except (OSError, KeyError, json.JSONDecodeError):
+        return ""
+
+
+def _created_at(meta: dict) -> datetime | None:
+    raw = meta.get("created_at")
+    if not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+
+
+def _bool_value(value) -> bool:
+    return str(value).strip().lower() in {"1", "true", "yes", "y"}
+
+
+def guard_status(
+    meta: dict,
+    stem: str,
+    request: ScoreRequest | None = None,
+    decisions_path=DEFAULT_DECISIONS,
+    now: datetime | None = None,
+) -> dict:
+    now = now or datetime.now(timezone.utc)
+    reasons: list[str] = []
+    created = _created_at(meta)
+    age_days = (now - created).total_seconds() / 86400.0 if created else None
+    if age_days is not None and age_days > MODEL_MAX_AGE_DAYS:
+        reasons.append("model_stale")
+
+    active = _active_model()
+    if active and stem != active:
+        reasons.append("version_pin_mismatch")
+    pin = (request.model_pin if request is not None else "") or ""
+    if pin and pin not in {stem, active, str(meta.get("version", ""))}:
+        reasons.append("version_pin_mismatch")
+
+    rows = []
+    try:
+        rows = scoreboard.load_rows(decisions_path)
+    except (OSError, ValueError):
+        rows = []
+    resolved = [row for row in rows if str(row.get("outcome", "")).strip()]
+    if not resolved and len(rows) >= DRIFT_MIN_OUTCOMES:
+        reasons.append("no_outcomes")
+
+    hit_rate = None
+    floor = None
+    if len(resolved) >= DRIFT_MIN_OUTCOMES:
+        window = resolved[-DRIFT_WINDOW:]
+        hits = sum(1 for row in window if _bool_value(row.get("correct")))
+        hit_rate = hits / len(window)
+        floor = float(meta.get("metrics", {}).get("accuracy", 0.0) or 0.0)
+        if floor > 0 and hit_rate < floor:
+            reasons.append("ai_drift")
+
+    unique = list(dict.fromkeys(reasons))
+    return {
+        "blocked": bool(unique),
+        "reasons": unique,
+        "detail": unique[0] if unique else "",
+        "model": stem,
+        "active_model": active,
+        "age_days": age_days,
+        "rows": len(rows),
+        "resolved": len(resolved),
+        "hit_rate": hit_rate,
+        "floor": floor,
+    }
+
+
+def _request_pause_and_retrain(status: dict) -> None:
+    payload = {
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "reason": status.get("detail", "ai_drift"),
+        "model": status.get("model", ""),
+        "hit_rate": status.get("hit_rate"),
+        "floor": status.get("floor"),
+        "resolved": status.get("resolved", 0),
+    }
+    try:
+        path = ARTIFACTS / "retrain_request.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    try:
+        from api.context import ctx
+        if ctx.bridge is not None:
+            ctx.bridge.write_control("pauseAI", {"aiPaused": True}, None)
+    except Exception:
+        pass
 
 
 def _feature_hash(features: dict) -> str:
@@ -156,14 +260,20 @@ def score(request: ScoreRequest) -> ScoreResponse:
             scoreboard.append_decision({
                 "timestamp": now,
                 "symbol": request.symbol,
+                "timeframe": request.timeframe,
                 "zone_id": zone.id,
                 "zone_kind": zone.kind,
                 "zone_price": zone.price_at_bar or zone.price,
                 "model_version": decision.model_version,
                 "features_hash": decision.features_hash,
+                "features_json": json.dumps(features, sort_keys=True, default=str),
                 "pred_reject": p_reject,
                 "pred_none": decision.p_none,
+                "p_break": "",
+                "score_setup": decision.score_setup,
+                "approve": decision.approve,
                 "action": decision.action,
+                "latency_ms": decision.latency_ms,
                 "outcome": "",
                 "correct": "",
             }, DEFAULT_DECISIONS)

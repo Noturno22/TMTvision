@@ -13,6 +13,12 @@
     "x1": 1245,
     "y1": 678
   },
+  "chart_center": {
+    "pixel_x": 640.5,
+    "left": "passado",
+    "right": "futuro",
+    "vertical": "V9"
+  },
   "price_scale": {
     "min": 3428.3444,
     "max": 3865.5375,

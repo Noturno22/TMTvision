@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from VisionMap.python.backtest_compare import (
+    MODE_B_HEUR,
+    MODE_C_MODEL,
+    _make_signal,
+    gen_mode_model,
+    render_report,
+    select_model_signals,
+    simulate,
+)
+from VisionMap.python.feature_builder import FEATURE_COLUMNS
+
+
+class _FakeBooster:
+    def __init__(self, scores_by_dist):
+        self.scores_by_dist = scores_by_dist
+
+    def predict(self, X):
+        # lote (modo C real) ou 1 linha — mesmo mapeamento dist -> score
+        return [self.scores_by_dist.get(round(float(d), 3), 0.0)
+                for d in X["dist_atr"]]
+
+
+class _FakeSource:
+    def __init__(self, zones):
+        self._zones = zones
+
+    def zones_at(self, i):
+        return self._zones
+
+    def step_at(self, i):
+        return 10.0
+
+
+class _Zone:
+    def __init__(self, zid, price, kind="horizontal", source="grid_auto"):
+        self.id = zid
+        self.kind = kind
+        self.source = source
+        self._price = float(price)
+        self.ratio = None
+
+    def price_at(self, i):
+        return self._price
+
+
+def _make_m15(n=120, start=2000.0):
+    idx = pd.date_range("2025-01-01", periods=n, freq="15min")
+    base = np.full(n, start)
+    df = pd.DataFrame(
+        {
+            "open": base,
+            "high": base + 2.0,
+            "low": base - 2.0,
+            "close": base,
+            "volume": np.ones(n) * 100,
+        },
+        index=idx,
+    )
+    return df
+
+
+def test_gen_mode_model_respects_score_threshold():
+    m15 = _make_m15(120, start=2000.0)
+    atr = np.ones(len(m15)) * 10.0
+    builder = type("B", (), {})()
+    builder.close = m15["close"].to_numpy(float)
+
+    def fake_build_row(i, z, lines, step, cache, bar_feats=None, confluence=None):
+        row = {c: 0 for c in FEATURE_COLUMNS}
+        row["dist_atr"] = (builder.close[i] - z.price_at(i)) / atr[i]
+        row["session"] = "london"
+        return row
+
+    builder.build_row = fake_build_row
+    builder.bar_features = lambda i: {}
+    builder.confluence_features = lambda i, lines: {}
+
+    # z1 near below with low score, z2 farther below with high score; z3 above provides TP line
+    zones = [_Zone("z1", 1999.0), _Zone("z2", 1995.0), _Zone("z3", 2035.0)]
+    src = _FakeSource(zones)
+    booster = _FakeBooster({0.1: 0.2, 0.5: 0.9})
+    meta = {"feature_columns": FEATURE_COLUMNS, "version": 2, "task": "binary_reject_vs_none"}
+
+    sigs = gen_mode_model(m15, None, src, atr, builder, min_score=0.5, model_bundle=(booster, meta), warmup=10)
+    assert sigs
+    assert all(s.zone_id == "z2" for s in sigs)
+    assert all(s.direction == 1 for s in sigs)
+
+
+def test_gen_mode_model_no_signal_when_below_threshold():
+    m15 = _make_m15(120, start=2000.0)
+    atr = np.ones(len(m15)) * 10.0
+    builder = type("B", (), {})()
+    builder.close = m15["close"].to_numpy(float)
+
+    def fake_build_row(i, z, lines, step, cache, bar_feats=None, confluence=None):
+        row = {c: 0 for c in FEATURE_COLUMNS}
+        row["dist_atr"] = (builder.close[i] - z.price_at(i)) / atr[i]
+        row["session"] = "london"
+        return row
+
+    builder.build_row = fake_build_row
+    builder.bar_features = lambda i: {}
+    builder.confluence_features = lambda i, lines: {}
+    src = _FakeSource([_Zone("z1", 1995.0), _Zone("z3", 2035.0)])
+    booster = _FakeBooster({0.5: 0.1})
+    meta = {"feature_columns": FEATURE_COLUMNS, "version": 2, "task": "binary_reject_vs_none"}
+    sigs = gen_mode_model(m15, None, src, atr, builder, min_score=0.5, model_bundle=(booster, meta), warmup=10)
+    assert sigs == []
+
+
+def test_make_signal_and_simulate_smoke():
+    m15 = _make_m15(120, start=2000.0)
+    atr_i = 10.0
+    lines = [1990.0, 2010.0, 2030.0]
+    sig = _make_signal(60, 1, 1990.0, float(m15["close"].iloc[60]), atr_i, lines, "z1")
+    assert sig is not None
+    res = simulate(MODE_C_MODEL, [sig], m15)
+    assert res.n_trades == 1
+
+
+def test_simulate_applies_spread_and_commission():
+    m15 = _make_m15(200, start=2000.0)
+    lines = [1990.0, 2010.0, 2030.0]
+    sig = _make_signal(60, 1, 1990.0, float(m15["close"].iloc[60]), 10.0,
+                       lines, "z1")
+    gross = simulate(MODE_C_MODEL, [sig], m15)
+    net = simulate(MODE_C_MODEL, [sig], m15, spread=1.5, commission_r=0.1)
+    risk = sig.entry - sig.sl
+    cost = 1.5 / risk + 0.1
+    assert gross.cost_total_r == 0.0
+    assert net.trades[0].cost_r == pytest.approx(cost)
+    assert net.trades[0].r_net == pytest.approx(net.trades[0].r - cost)
+    assert net.total_r_gross == pytest.approx(gross.total_r_gross)
+    assert net.cost_total_r == pytest.approx(cost)
+    assert net.total_r == pytest.approx(gross.total_r - cost)
+
+
+def test_select_model_signals_reselects_at_higher_threshold():
+    """Varredura: no limiar alto o melhor candidato NAO e so o mesmo
+    sinal filtrado - a re-selecao acha o proximo que passa."""
+    cand_by_bar = {
+        60: {
+            "close": 2000.0, "atr": 10.0,
+            "lines": [1990.0, 1995.0, 2035.0],
+            "cands": [
+                (0.5, 0.55, 1, 1995.0, "z_near", "grid_auto"),
+                (1.0, 0.85, 1, 1990.0, "z_far", "zonemap"),
+            ],
+        }
+    }
+    low = select_model_signals(cand_by_bar, min_score=0.5)
+    assert len(low) == 1
+    assert low[0].zone_id == "z_near"
+    assert low[0].score == pytest.approx(0.55)
+    assert low[0].source == "grid_auto"
+
+    high = select_model_signals(cand_by_bar, min_score=0.8)
+    assert len(high) == 1
+    assert high[0].zone_id == "z_far"
+    assert high[0].score == pytest.approx(0.85)
+    assert high[0].source == "zonemap"
+
+
+def test_select_model_signals_require_reaction():
+    """Diagnostico C+reacao: sem wick de toque na linha, nao entra."""
+    base = {
+        "close": 2000.0, "atr": 10.0,
+        "lines": [1990.0, 1995.0, 2035.0],
+        "open": 2000.0, "high": 2002.0, "low": 1998.0,
+        "cands": [(0.5, 0.9, 1, 1995.0, "z1", "grid_auto")],
+    }
+    cand_by_bar = {60: dict(base)}
+
+    # sem exigir reacao: entra (regra original do modo C)
+    assert len(select_model_signals(cand_by_bar, min_score=0.5)) == 1
+    # exige reacao e a vela nao tocou a linha: nada
+    assert select_model_signals(
+        cand_by_bar, min_score=0.5, require_reaction=True) == []
+    # wick alcanca a linha + fecho de volta: entra
+    cand_by_bar[60]["low"] = 1994.0
+    sigs = select_model_signals(cand_by_bar, min_score=0.5,
+                                require_reaction=True)
+    assert len(sigs) == 1
+    assert sigs[0].zone_id == "z1"
+
+
+def test_render_report_sweep_costs_and_source_sections():
+    from VisionMap.python.backtest_compare import ModeResult, Trade
+
+    def _result(mode, source, r):
+        tr = Trade(mode=mode, direction=1, entry_bar=0, entry=0.0, sl=0.0,
+                   tp=0.0, zone_id="H0", exit_bar=1, exit_price=0.0,
+                   r=r, reason="tp", source=source, cost_r=0.0, r_net=r)
+        res = ModeResult(mode=mode, n_trades=1, wins=1, win_rate=1.0,
+                         profit_factor=float("inf"), total_r=r,
+                         total_r_gross=r, trades=[tr])
+        return res
+
+    results = [_result(MODE_B_HEUR, "zonemap", 1.5)]
+    meta = {
+        "created_at": "2026-12-17T00:00:00Z", "period_start": "a",
+        "period_end": "b", "bars": 100, "warmup": 850,
+        "min_confluence": 0, "model_min_score": 0.5, "signals": {},
+        "source_counts": {}, "spread": 0.2, "commission_r": 0.0,
+    }
+    sweep = [(0.5, _result(MODE_C_MODEL, "grid_auto", 0.2))]
+    text = render_report(results, meta, sweep=sweep)
+    assert "metricas LIQUIDAS" in text
+    assert "Curva de threshold" in text
+    assert "Contribuicao por fonte de zonas" in text
+    assert "Total R bruto" in text
+    assert "| 0.50 | 1 |" in text

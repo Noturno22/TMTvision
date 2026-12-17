@@ -28,7 +28,11 @@ def test_score_request_validates(monkeypatch, tmp_path: Path):
     assert response.approve is True
     assert response.p_reject == pytest.approx(0.8, abs=1e-6)
     assert response.decisions[0].features_hash
-    assert (tmp_path / "zone_decisions.csv").is_file()
+    decision_log = (tmp_path / "zone_decisions.csv").read_text(encoding="utf-8")
+    assert "features_json" in decision_log
+    assert "bars_since_touch" in decision_log
+    assert "approve" in decision_log
+    assert "latency_ms" in decision_log
 
 
 def test_score_request_rejects_invalid_min_score():

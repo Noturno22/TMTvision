@@ -52,6 +52,10 @@ Fold 6: treino m1..m11  → teste m12
 
 **Expanding window** (não sliding): cada fold usa todo o passado disponível.
 
+**Embargo obrigatório:** como o rótulo olha `N_LABEL_BARS=40` barras à frente,
+o treino termina pelo menos `EMBARGO_BARS=41` barras M15 antes do início do teste.
+Sem isso, rótulos de treino podem usar barras do mês de teste.
+
 **Nunca:** `train_test_split(shuffle=True)` — isso é look-ahead temporal.
 
 ## 4. Métricas por fold (e agregadas)
@@ -175,6 +179,8 @@ VisionMap/python/
 - [x] Accuracy > baseline +10pp em todos os folds (v2: min +15,1pp)
 - [x] F1 REJECT reportado e estável (v2: 0,680, desvio máx 3,0pp)
 - [x] Feature importance estável, sanity check dist_atr no topo (2º)
-- [ ] Scoreboard por zona funcionando
-- [ ] `retrain.py` roda e respeita critério de não-regressão
-- [x] pytest verde (42 passed)
+- [x] Scoreboard por zona funcionando (`scoreboard.py`: `zone_decisions.csv`
+  append-only + `zone_scores.json/.csv`)
+- [x] `retrain.py` roda e respeita critério de não-regressão (gate + `latest.json`
+  + `--dry-run` + auditoria)
+- [x] pytest verde — suíte `VisionMap/python/tests/`: **60 passed**

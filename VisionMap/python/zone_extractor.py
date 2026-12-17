@@ -524,6 +524,7 @@ def extract_zones(
         "created_at": datetime.now(tz=timezone.utc).isoformat().replace("+00:00", "Z"),
         "image_size": {"w": w, "h": h},
         "roi": {"x0": roi.x0, "y0": roi.y0, "x1": roi.x1, "y1": roi.y1},
+        "chart_center": _chart_center(diagonals, verticals, roi),
         "price_scale": price_scale_out,
         "time_range": time_range,
         "time_scale": time_scale,
@@ -539,6 +540,118 @@ def extract_zones(
             "discarded_candidates": discarded,
         },
     }
+
+
+def _seg_intersect(p1, p2, q1, q2, eps=1e-6):
+    x1, y1 = p1
+    x2, y2 = p2
+    x3, y3 = q1
+    x4, y4 = q2
+    d1x, d1y = x2 - x1, y2 - y1
+    d2x, d2y = x4 - x3, y4 - y3
+    den = d1x * d2y - d1y * d2x
+    if abs(den) < eps:
+        return None
+    rx, ry = x3 - x1, y3 - y1
+    t = (rx * d2y - ry * d2x) / den
+    u = (rx * d1y - ry * d1x) / den
+    if -eps <= t <= 1.0 + eps and -eps <= u <= 1.0 + eps:
+        return (x1 + t * d1x, y1 + t * d1y)
+    return None
+
+
+def _chart_center(diagonals: list, verticals: list, roi) -> dict:
+    """Centro do gráfico (PASSADO|FUTURO) = cruzamento das diagonais
+    principais (o X do quadrado), não o meio do ROI.
+
+    O par é a mais longa de cada inclinação; se o cruzamento cair sobre
+    uma vertical do grid (<= 8 px), adota a linha dela e registra o id
+    (ex.: V8 no big view). Sem par utilizável, cai no meio do ROI.
+    """
+    pos = neg = None
+    for d in diagonals:
+        a, b = d["from"], d["to"]
+        dx = float(b["x"]) - float(a["x"])
+        dy = float(b["y"]) - float(a["y"])
+        if abs(dx) < 1e-9 or abs(dy) < 1e-9:
+            continue
+        length = float(np.hypot(dx, dy))
+        if dy * dx > 0:
+            if pos is None or length > pos[0]:
+                pos = (length, d)
+        elif neg is None or length > neg[0]:
+            neg = (length, d)
+    x = vertical = None
+    if pos and neg:
+        pt = _seg_intersect(
+            (float(pos[1]["from"]["x"]), float(pos[1]["from"]["y"])),
+            (float(pos[1]["to"]["x"]), float(pos[1]["to"]["y"])),
+            (float(neg[1]["from"]["x"]), float(neg[1]["from"]["y"])),
+            (float(neg[1]["to"]["x"]), float(neg[1]["to"]["y"])),
+        )
+        if pt is not None:
+            x = float(pt[0])
+            near = min(verticals, key=lambda v: abs(float(v["pixel_x"]) - x),
+                       default=None)
+            if near is not None and abs(float(near["pixel_x"]) - x) <= 8.0:
+                x = float(near["pixel_x"])
+                vertical = near["id"]
+    if x is None:
+        x, vertical = (roi.x0 + roi.x1) / 2.0, None
+    return {"pixel_x": round(x, 1), "left": "passado", "right": "futuro",
+            "vertical": vertical}
+
+
+def _crossings(zm: dict, roi: dict) -> list:
+    """Cruzamentos envolvendo ao menos 1 diagonal (DxD, DxH, DxV).
+
+    HxV (nós do grid) fica de fora por decisão: só importa onde a diagonal
+    cruza. Pontos duplicados (mesmo nó, pares diferentes) sao dedupados
+    com raio 4 px.
+    """
+    x0, y0 = float(roi.get("x0", 0)), float(roi.get("y0", 0))
+    x1 = float(roi.get("x1", zm.get("image_size", {}).get("w", 0) - 1))
+    y1 = float(roi.get("y1", zm.get("image_size", {}).get("h", 0) - 1))
+    segs = []
+    for hz in zm.get("horizontals", []):
+        y = float(hz["pixel_y"])
+        segs.append(("H", (x0, y), (x1, y)))
+    for vt in zm.get("verticals", []):
+        x = float(vt["pixel_x"])
+        segs.append(("V", (x, y0), (x, y1)))
+    for dg in zm.get("diagonals", []):
+        p1 = (float(dg["from"]["x"]), float(dg["from"]["y"]))
+        p2 = (float(dg["to"]["x"]), float(dg["to"]["y"]))
+        segs.append(("D", p1, p2))
+    pts = []
+    for i in range(len(segs)):
+        ki, p1, p2 = segs[i]
+        for j in range(i + 1, len(segs)):
+            kj, q1, q2 = segs[j]
+            if ki != "D" and kj != "D":
+                continue
+            pt = _seg_intersect(p1, p2, q1, q2)
+            if pt is None:
+                continue
+            if any((pt[0] - a) ** 2 + (pt[1] - b) ** 2 < 16.0 for a, b in pts):
+                continue
+            pts.append(pt)
+    return pts
+
+
+def _crossing_levels(zm: dict, pts, tol: float = 4.0):
+    """Niveis (y, x) novos das intersecoes: descarta os ja cobertos por
+    uma H/V existente (linha verde/azul la esta) e deduplica entre si
+    com tolerancia `tol` px."""
+    h_ys = [float(hz["pixel_y"]) for hz in zm.get("horizontals", [])]
+    v_xs = [float(vt["pixel_x"]) for vt in zm.get("verticals", [])]
+    ys, xs = [], []
+    for x, y in pts:
+        if not any(abs(y - a) <= tol for a in h_ys + ys):
+            ys.append(y)
+        if not any(abs(x - a) <= tol for a in v_xs + xs):
+            xs.append(x)
+    return ys, xs
 
 
 def render_overlay(zm: dict, img: np.ndarray) -> np.ndarray:
@@ -585,6 +698,26 @@ def render_overlay(zm: dict, img: np.ndarray) -> np.ndarray:
             out[zy1:zy2, zx1:zx2] = cv2.addWeighted(patch, 0.55, fill, 0.45, 0)
         cv2.rectangle(out, (zx1, zy1), (zx2, zy2), (0, 140, 255), 2, cv2.LINE_AA)
         _text(zx1 + 5, zy1 + 18, zn["id"], (0, 140, 255))
+
+    pts = _crossings(zm, roi)
+    ys, xs = _crossing_levels(zm, pts)
+    for ly in ys:
+        cv2.line(out, (x0, int(round(ly))), (x1, int(round(ly))),
+                 (255, 0, 255), 1, cv2.LINE_AA)
+    for lx in xs:
+        cv2.line(out, (int(round(lx)), y0), (int(round(lx)), y1),
+                 (255, 0, 255), 1, cv2.LINE_AA)
+    for cx, cy in pts:
+        cv2.circle(out, (int(round(cx)), int(round(cy))), 2,
+                   (255, 0, 255), -1, cv2.LINE_AA)
+
+    cc = zm.get("chart_center") or {}
+    mid = float(cc.get("pixel_x", (x0 + x1) / 2.0))
+    cv2.line(out, (int(round(mid)), y0), (int(round(mid)), y1),
+             (0, 255, 255), 2, cv2.LINE_AA)
+    (twl, _), _ = cv2.getTextSize("PASSADO", cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)
+    _text(mid - twl - 10, y0 + 34, "PASSADO", (0, 255, 255))
+    _text(mid + 10, y0 + 34, "FUTURO", (0, 255, 255))
 
     v = zm.get("validation", {})
     summary = (f"H={len(zm.get('horizontals', []))} "

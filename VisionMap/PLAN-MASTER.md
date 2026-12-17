@@ -1,13 +1,18 @@
 # PLAN-MASTER — VisionMap
 
 > Roadmap completo, ordem de execução, marcos e critérios de "pronto" por fase.
-> Data de criação: 2026-12-16. Status: **Fase 0 concluída; Fase 1 CONCLUÍDA
-> (2026-12-17: dataset 12m OK + gate labels OK + testes 35 verdes + critério
-> §7 PASSOU (B-heur R1 ≥ A) + auditoria 20/20 OK + docs atualizados).
-> Fase 2 EM ANDAMENTO (2026-12-17: lightgbm+sklearn instalados, `model.py`
-> walk-forward implementado; v1 3-classes falhou, **decisão B adotada**
-> (REJECT vs NONE, BREAK fora do alvo) e v2 **gate PASSOU** — 7 folds,
-> margin min +15,1pp, F1(REJECT) 0,68 ±3,0pp; 42 testes verdes).
+> Data de criação: 2026-12-16. Status: **Fases 0, 1 e 2 CONCLUÍDAS;
+> Fase 3 IMPLEMENTADA (falta validação em demo)**.
+> - Fase 1: dataset 12m OK + gate labels OK + critério §7 PASSOU
+>   (B-heur R1 ≥ A) + auditoria 20/20 OK.
+> - Fase 2: decisão B (REJECT vs NONE; BREAK fora do alvo), v2 **gate PASSOU**
+>   (7 folds, margin min +15,1pp, F1(REJECT) 0,68 ±3,0pp), scoreboard e
+>   re-treino implementados.
+> - Fase 3: `POST /ai/score` + `CPythonBridgeAI` em Quan5/Quan6, gate AI em
+>   todos os engines, log de score/latência, fail-mode `STUB|BLOCK` e rollback
+>   por `InpAIEnabled`. Pendem: medição de latência em MT5, 1 semana demo e
+>   compilação MetaEditor (não instalado neste ambiente).
+> - Suíte `VisionMap/python/tests/`: **60 passed** (2026-12-17).
 > Ver `Docs/status/HANDOFF-VISIONMAP-FASE1-2026-12-17.md`,
 > `Docs/status/HANDOFF-VISIONMAP-FASE2-2026-12-17.md` e
 > `Docs/status/BACKTEST-COMPARE-20261217.md`.**
@@ -122,10 +127,13 @@ fold 2: treina meses 1-7, testa mês 8
   F1(REJECT) médio 0,680, desvio máx 3,0pp (≤5pp)
 - [x] Feature importance estável entre folds (sem feature dominante artefactual)
   — **PASS:** max 39,8% (`bars_since_touch`, <40%) · `dist_atr` 32,3% (2º)
-- [ ] Scoreboard por zona funcionando (`validation/scoreboard.py` pattern)
-- [ ] Script de re-treino: `python -m VisionMap.python.retrain`
-- [x] pytest de `model.py` (walkforward/no_shuffle/tiny/feature_order)
-  — `VisionMap/python/tests/test_model.py`: **42 passed** no total
+- [x] Scoreboard por zona funcionando — `VisionMap/python/scoreboard.py`:
+  decisões append-only em `zone_decisions.csv` + agregado `zone_scores.json/.csv`
+  (`test_scoreboard.py`, `test_scoreboard_contract.py`)
+- [x] Script de re-treino: `python -m VisionMap.python.retrain`
+  (promoção protegida, `--dry-run`, auditoria; `test_retrain.py`)
+- [x] pytest de `model.py` (walkforward/embargo/no_shuffle/tiny/feature_order)
+  — suíte `VisionMap/python/tests/`: **60 passed**
 
 ---
 
@@ -147,11 +155,23 @@ OnTick → nova M15 → ZoneMap atual + features → POST /ai/score
 ```
 
 **Critério de "pronto":**
-- [ ] `/ai/score` respondendo com latência < 200ms
-- [ ] Stub substituído; `Approve`/`ScoreSetup` agora consultam o modelo
-- [ ] Log de toda decisão AI (input features + score + outcome) → re-treino
+- [x] `/ai/score` implementado (`api/routes/ai.py`, cache do modelo, 503/422);
+  `latency_ms` gravada no scoreboard (medição em demo pendente)
+- [x] Stub substituído em Quan5/Quan6 por `CPythonBridgeAI` com
+  `InpAIEnabled/InpAIEndpoint/InpAIScoreMin/InpAITimeoutMs/InpAIFailMode`
+- [x] Gate AI no loop de candidatos (`Quan5.mq5:1225-1240`) para **todos**
+  os engines, antes de `risk.Approve`; evento `EVENT_AI_GATE` no log
+- [x] Log de input→score (`features_json`/hash + score + `latency_ms` + modelo)
+  no scoreboard; `outcome`/`correct` preenchidos depois pelo walker
+- [x] Fail-mode configurável (D20): `InpAIFailMode=STUB|BLOCK`; `BLOCK` barra
+  entradas se API/modelo indisponível (usar em live)
 - [ ] 1 semana em **demo** sem erros, circuit breakers ativos
-- [ ] Rollback possível: input `InpAIEnabled=false` volta ao stub
+- [x] Rollback implementado: `InpAIEnabled=false` → EA nasce com o gate off;
+  virou flag de runtime (`aiEnabled`, semeado pelo input) — o toggle do
+  dashboard liga/desliga a qualquer momento via `pauseAI`/`resumeAI`
+  (validação em demo pendente)
+- [ ] MetaEditor compila 0 erros (Quan5 e Quan6) — **não executado**:
+  `metaeditor.exe` não existe neste ambiente
 
 ---
 

@@ -301,6 +301,28 @@ o que muda é o ref set por mapa, não o limiar. Detalhes e medições em
 
 ---
 
+## D23 — Gate AI em todos os engines e fail-mode configurável
+
+**Data:** 2026-12-17 · **Status:** decidido e implementado
+
+**Decisão:** o score da IA é consultado no loop de candidatos
+(`Quan5.mq5:1225-1240`, idem Quan6) imediatamente antes de `risk.Approve`,
+para **todos** os 7 engines — não só `EntryStrategyEngine`. Rejeição grava
+`EVENT_AI_GATE`; score e `latency_ms` vão para o scoreboard. Falha de
+API/modelo é configurável por `InpAIFailMode`: `STUB` (default, comportamento
+anterior) ou `BLOCK` (bloqueia entradas; usar em live). `InpAIEnabled=false`
+continua sendo o rollback.
+
+**Racional:** um gate que cobre só um engine deixa os outros 6 operando sem
+IA; e fallback fixo `approve=true` em live opera às cegas quando a API cai.
+Corresponde às decisões D18/D20 do `PLAN-EVOLUCAO.md`.
+
+**Alternativas rejeitadas:**
+- ❌ fallback `approve=true` fixo em live → risco sem aviso
+- ❌ portar features para MQL5 → divergência de cálculo (D5)
+
+---
+
 ## Checklist de revisão antes de cada fase
 
 Antes de iniciar a fase N:

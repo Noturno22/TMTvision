@@ -16,9 +16,9 @@ SCORE_FIELDS = (
     "reject_precision", "reject_coverage", "last_updated",
 )
 DECISION_FIELDS = (
-    "timestamp", "symbol", "zone_id", "zone_kind", "zone_price",
-    "model_version", "features_hash", "pred_reject", "pred_none",
-    "action", "outcome", "correct",
+    "timestamp", "symbol", "timeframe", "zone_id", "zone_kind", "zone_price",
+    "model_version", "features_hash", "features_json", "pred_reject", "pred_none",
+    "p_break", "score_setup", "approve", "action", "latency_ms", "outcome", "correct",
 )
 DEFAULT_DECISIONS = Path(__file__).resolve().parent / "artifacts" / "zone_decisions.csv"
 

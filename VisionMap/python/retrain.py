@@ -70,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     ))
     ap.add_argument("--class-weight", choices=("none", "balanced"), default="none")
     ap.add_argument("--min-train-months", type=int, default=m.MIN_TRAIN_MONTHS)
+    ap.add_argument("--embargo-bars", type=int, default=m.EMBARGO_BARS)
     ap.add_argument("--no-perm", action="store_true")
     ap.add_argument("--dry-run", action="store_true",
                     help="avalia e registra auditoria sem salvar nem promover")
@@ -82,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         df,
         compute_perm=not args.no_perm,
         min_train_months=args.min_train_months,
+        embargo_bars=args.embargo_bars,
         class_weight=None if args.class_weight == "none" else "balanced",
     )
     check = promotion_check(active, result)
@@ -89,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "dataset": args.dataset,
+        "embargo_bars": args.embargo_bars,
         "active": active["stem"],
         "candidate_version": version,
         "check": check,

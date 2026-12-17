@@ -24,8 +24,22 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from VisionMap.python.calibration import (
+    ECE_THRESHOLD,
+    apply_calibration,
+    expected_calibration_error,
+    fit_calibrator,
+    recommend_threshold,
+    reliability_bins,
+    sweep_thresholds,
+)
 from VisionMap.python.feature_builder import FEATURE_COLUMNS
-from VisionMap.python.labels import LABEL_BREAK, LABEL_NONE, LABEL_REJECT
+from VisionMap.python.labels import (
+    LABEL_BREAK,
+    LABEL_NONE,
+    LABEL_REJECT,
+    N_LABEL_BARS,
+)
 
 #-- hiperparâmetros congelados (fase2-model.md §2, decisão B) -----------------
 CLASSES = [LABEL_NONE, LABEL_REJECT]      # 0=NONE, 1=REJECT (positiva)
@@ -39,6 +53,8 @@ LEARNING_RATE = 0.05
 EARLY_STOPPING_ROUNDS = 50
 RANDOM_STATE = 42
 MIN_TRAIN_MONTHS = 6
+BAR_MINUTES = 15
+EMBARGO_BARS = N_LABEL_BARS + 1
 VAL_FRACTION = 0.10   # cauda do treino p/ early stopping (nunca o teste)
 CLASS_WEIGHT = None   # decisão B: REJECT 42,6% após excluir BREAK — sem peso maximiza margin
 ARTIFACTS_DIR = _ROOT / "VisionMap" / "python" / "artifacts"
@@ -84,18 +100,24 @@ def month_keys(df: pd.DataFrame) -> pd.Series:
 def walkforward_splits(
     df: pd.DataFrame,
     min_train_months: int = MIN_TRAIN_MONTHS,
+    embargo_bars: int = EMBARGO_BARS,
 ) -> list[tuple[np.ndarray, np.ndarray, str]]:
-    """Expanding window: treina meses m0..m(k-1), teste m_k.
+    """Expanding window com embargo: treina m0..m(k-1), testa m_k.
 
-    Retorna (train_idx, test_idx, test_month_str) — todos os índices de
-    teste são temporamente posteriores aos de treino (contrato §3).
+    Retorna (train_idx, test_idx, test_month_str). O fim do treino fica pelo
+    menos `embargo_bars` barras M15 antes do início do teste para que rótulos
+    de treino não usem barras do mês de teste.
     """
+    if embargo_bars < 0:
+        raise ValueError("embargo_bars não pode ser negativo")
     months = month_keys(df)
     uniq = sorted(months.unique())
     if len(uniq) <= min_train_months:
         raise SystemExit(
             f"dados com {len(uniq)} meses; walk-forward exige > {min_train_months}"
         )
+    stamps = pd.to_datetime(df["timestamp"])
+    embargo = pd.Timedelta(minutes=BAR_MINUTES * embargo_bars)
     splits: list[tuple[np.ndarray, np.ndarray, str]] = []
     for k in range(min_train_months, len(uniq)):
         test_m = uniq[k]
@@ -105,8 +127,11 @@ def walkforward_splits(
         te = np.flatnonzero(test_mask)
         if te.size == 0 or tr.size == 0:
             continue
-        # contrato: todo teste é posterior a todo treino
-        if df["timestamp"].iloc[te].min() <= df["timestamp"].iloc[tr].max():
+        cutoff = stamps.iloc[te].min() - embargo
+        tr = tr[stamps.iloc[tr] <= cutoff]
+        if tr.size == 0:
+            continue
+        if stamps.iloc[te].min() <= stamps.iloc[tr].max():
             raise SystemExit(f"look-ahead no split do mês {test_m}")
         splits.append((tr, te, str(test_m)))
     return splits
@@ -152,7 +177,13 @@ def train_fold(
     te: np.ndarray,
     *,
     class_weight: str | None = CLASS_WEIGHT,
-) -> tuple[object, dict]:
+) -> tuple[object, dict, dict]:
+    """Treina 1 fold. Retorna (model, metrics, calib).
+
+    `calib` = {"calibrator", "p_raw", "p_cal", "y_true"} — arrays do teste
+    para o sweep de limiar e o calibrator fitado SÓ na fatia `tr_val`
+    (validação do early stopping, parte do treino — nunca no teste).
+    """
     from sklearn.metrics import (
         accuracy_score,
         confusion_matrix,
@@ -180,6 +211,25 @@ def train_fold(
     y_proba = model.predict_proba(X.iloc[te])
     y_true = y[te]
     raw_true = df["label"].iloc[te].to_numpy()
+
+    #-- calibração (P1.3) ------------------------------------------------------
+    # Fit SÓ em tr_val (cauda do treino usada no early stopping); o teste
+    # só é avaliado. Gate (acc/F1) continua em y_pred bruto — Platt/isotônica
+    # são monotônicas e o gate não pode regredir por causa da calibração.
+    p_raw = np.asarray(y_proba, dtype=float)
+    p_raw = p_raw[:, 1] if p_raw.ndim == 2 else p_raw
+    p_val = None
+    if tr_val.size > 0:
+        proba_val = model.predict_proba(X.iloc[tr_val])
+        proba_val = np.asarray(proba_val, dtype=float)
+        p_val = proba_val[:, 1] if proba_val.ndim == 2 else proba_val
+    calibrator = fit_calibrator(y[tr_val], p_val) if p_val is not None else {
+        "method": "none", "reason": "no_val_slice", "ece_val_raw": 0.0,
+        "ece_val": 0.0, "n_val": 0,
+    }
+    p_cal = np.asarray(apply_calibration(p_raw, calibrator), dtype=float)
+    ece_raw = expected_calibration_error(y_true, p_raw)
+    ece_cal = expected_calibration_error(y_true, p_cal)
 
     # baseline: sempre a classe mais frequente do TREINO (fit)
     train_labels, train_counts = np.unique(y[tr_fit], return_counts=True)
@@ -215,8 +265,25 @@ def train_fold(
         "n_test": int(te.size),
         "best_iteration": int(getattr(model, "best_iteration_", 0) or 0),
         "baseline_class": CLASSES[baseline_class],
+        "calibration": {
+            "method": calibrator.get("method", "none"),
+            "reason": calibrator.get("reason", ""),
+            "ece_threshold": ECE_THRESHOLD,
+            "ece_val_raw": float(calibrator.get("ece_val_raw", 0.0)),
+            "ece_val": float(calibrator.get("ece_val", 0.0)),
+            "ece_raw": ece_raw,
+            "ece_calibrated": ece_cal,
+            "reliability_raw": reliability_bins(y_true, p_raw),
+            "reliability_calibrated": reliability_bins(y_true, p_cal),
+        },
     }
-    return model, metrics
+    calib = {
+        "calibrator": calibrator,
+        "p_raw": p_raw,
+        "p_cal": p_cal,
+        "y_true": y_true,
+    }
+    return model, metrics, calib
 
 
 def feature_importance(model, top_n: int = 30) -> dict[str, float]:
@@ -256,6 +323,7 @@ def run_walkforward(
     *,
     compute_perm: bool = True,
     min_train_months: int = MIN_TRAIN_MONTHS,
+    embargo_bars: int = EMBARGO_BARS,
     class_weight: str | None = CLASS_WEIGHT,
 ) -> dict:
     if (df["label"] == EXCLUDED_LABEL).any():
@@ -264,7 +332,11 @@ def run_walkforward(
             "(decisão B: BREAK fora do alvo)"
         )
     X, y = prepare_xy(df)
-    splits = walkforward_splits(df, min_train_months=min_train_months)
+    splits = walkforward_splits(
+        df,
+        min_train_months=min_train_months,
+        embargo_bars=embargo_bars,
+    )
     if not splits:
         raise SystemExit("nenhum fold walk-forward gerado")
 
@@ -273,10 +345,13 @@ def run_walkforward(
     last_te: np.ndarray | None = None
     importances: list[dict[str, float]] = []
     perm_importances: list[dict[str, float]] = []
+    oof_y: list[np.ndarray] = []
+    oof_p: list[np.ndarray] = []
+    last_calibrator: dict = {"method": "none"}
 
     for tr, te, month in splits:
-        model, metrics = train_fold(X, y, df, tr, te,
-                                    class_weight=class_weight)
+        model, metrics, calib = train_fold(X, y, df, tr, te,
+                                           class_weight=class_weight)
         imp = feature_importance(model)
         metrics["test_month"] = month
         metrics["feature_importance"] = imp
@@ -291,6 +366,10 @@ def run_walkforward(
         folds.append(metrics)
         importances.append(imp)
         last_model, last_te = model, te
+        last_calibrator = calib["calibrator"]
+        oof_y.append(calib["y_true"])
+        oof_p.append(calib["p_cal"])
+        cal = metrics["calibration"]
         print(
             f"fold {month}: acc={metrics['accuracy']:.3f} "
             f"base={metrics['baseline']:.3f} "
@@ -300,6 +379,8 @@ def run_walkforward(
             f"true_REJECT={metrics['true_reject_rate']:.1%} "
             f"pred_REJECT={metrics['pred_reject_rate']:.1%} "
             f"logloss={metrics['log_loss']:.3f} "
+            f"ece={cal['ece_raw']:.3f}→{cal['ece_calibrated']:.3f}"
+            f"({cal['method']}) "
             f"n_test={metrics['n_test']}",
             file=sys.stderr,
         )
@@ -325,10 +406,21 @@ def run_walkforward(
     max_imp = max(mean_impRanked.values()) if mean_impRanked else 1.0
     no_dominant = max_imp <= 0.40
 
+    #-- calibração agregada + varredura de limiar (P1.3) -----------------------
+    ece_raws = [f["calibration"]["ece_raw"] for f in folds]
+    ece_cals = [f["calibration"]["ece_calibrated"] for f in folds]
+    cal_methods = [f["calibration"]["method"] for f in folds]
+    y_oof = np.concatenate(oof_y) if oof_y else np.array([], dtype=int)
+    p_oof = np.concatenate(oof_p) if oof_p else np.array([], dtype=float)
+    threshold_sweep = sweep_thresholds(y_oof, p_oof) if y_oof.size else []
+    score_min_rec = recommend_threshold(threshold_sweep)
+
     summary = {
         "task": TASK,
         "class_weight": class_weight,
         "folds": len(folds),
+        "label_horizon_bars": N_LABEL_BARS,
+        "embargo_bars": embargo_bars,
         "accuracy_mean": float(np.mean(accs)),
         "accuracy_min": float(np.min(accs)),
         "margin_pp_mean": float(np.mean(margins)),
@@ -343,6 +435,14 @@ def run_walkforward(
         "no_feature_above_40pct": bool(no_dominant),
         "max_feature_importance": float(max_imp),
         "mean_feature_importance": mean_impRanked,
+        "ece_raw_mean": float(np.mean(ece_raws)),
+        "ece_raw_max": float(np.max(ece_raws)),
+        "ece_calibrated_mean": float(np.mean(ece_cals)),
+        "ece_calibrated_max": float(np.max(ece_cals)),
+        "ece_threshold": ECE_THRESHOLD,
+        "calibration_methods": cal_methods,
+        "threshold_sweep": threshold_sweep,
+        "score_min_recommended": score_min_rec,
         "gate_pass": bool(
             gate_all_folds and f1_stable and dist_atr_ok and no_dominant
         ),
@@ -356,7 +456,9 @@ def run_walkforward(
         "classes": list(CLASSES),
         "task": TASK,
         "class_weight": class_weight,
+        "embargo_bars": embargo_bars,
         "perm_importances": perm_importances,
+        "calibrator": last_calibrator,
     }
 
 
@@ -427,7 +529,15 @@ def save_artifacts(
             },
             "walkforward_folds": summary["folds"],
             "gate_pass": summary["gate_pass"],
+            "ece_raw_mean": summary.get("ece_raw_mean"),
+            "ece_calibrated_mean": summary.get("ece_calibrated_mean"),
+            "ece_calibrated_max": summary.get("ece_calibrated_max"),
         },
+        # calibrator do ÚLTIMO fold (= modelo salvo); fit só em tr_val.
+        "calibration": dict(result.get("calibrator") or {"method": "none"}),
+        # freeze do InpAIScoreMin (P1.3) — varredura OOF de todos os folds
+        "score_min_recommended": summary.get("score_min_recommended"),
+        "threshold_sweep": summary.get("threshold_sweep"),
         "hyperparams": {
             "n_estimators": N_ESTIMATORS,
             "learning_rate": LEARNING_RATE,
@@ -435,6 +545,11 @@ def save_artifacts(
             "class_weight": result.get("class_weight") or "none",
             "random_state": RANDOM_STATE,
             "min_train_months": MIN_TRAIN_MONTHS,
+        },
+        "split": {
+            "min_train_months": MIN_TRAIN_MONTHS,
+            "label_horizon_bars": N_LABEL_BARS,
+            "embargo_bars": result.get("embargo_bars", EMBARGO_BARS),
         },
         "zonemap_schema_version": 1,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -478,6 +593,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", type=int, default=2)
     ap.add_argument("--min-train-months", type=int,
                     default=MIN_TRAIN_MONTHS)
+    ap.add_argument("--embargo-bars", type=int, default=EMBARGO_BARS)
     ap.add_argument("--class-weight", choices=("none", "balanced"),
                     default="none" if CLASS_WEIGHT is None else "balanced",
                     help="decisão B: default sem peso (maximiza margin)")
@@ -492,13 +608,15 @@ def main(argv: list[str] | None = None) -> int:
     df = select_task_rows(raw)
     print(f"dataset: {len(df)} linhas "
           f"({n_excluded} BREAK excluídos) · "
-          f"{df['timestamp'].min()} → {df['timestamp'].max()}",
+          f"{df['timestamp'].min()} → {df['timestamp'].max()} · "
+          f"embargo={args.embargo_bars} barras",
           file=sys.stderr)
 
     result = run_walkforward(
         df,
         compute_perm=not args.no_perm,
         min_train_months=args.min_train_months,
+        embargo_bars=args.embargo_bars,
         class_weight=class_weight,
     )
     s = result["summary"]
@@ -517,6 +635,23 @@ def main(argv: list[str] | None = None) -> int:
         f"(max={s['max_feature_importance']:.1%})\n"
         f"GATE GERAL: {'PASS' if s['gate_pass'] else 'FAIL'}"
     )
+    print(
+        f"\n=== calibração (P1.3) ===\n"
+        f"ECE bruto: média={s['ece_raw_mean']:.4f} máx={s['ece_raw_max']:.4f}\n"
+        f"ECE calibrado: média={s['ece_calibrated_mean']:.4f} "
+        f"máx={s['ece_calibrated_max']:.4f} (limiar={s['ece_threshold']})\n"
+        f"métodos por fold: {s['calibration_methods']}\n"
+        f"score_min recomendado (InpAIScoreMin): "
+        f"{s['score_min_recommended']}"
+    )
+    if s["threshold_sweep"]:
+        print("sweep: thr  precision  recall  f1  n_pred")
+        for row in s["threshold_sweep"]:
+            print(
+                f"  {row['threshold']:.2f}  {row['precision']:.3f}  "
+                f"{row['recall']:.3f}  {row['f1_reject']:.3f}  "
+                f"{row['n_predicted']}"
+            )
     print("\nimportância média (gain):")
     for k, v in list(s["mean_feature_importance"].items())[:10]:
         print(f"  {k:24s} {v:6.1%}")

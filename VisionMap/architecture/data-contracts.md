@@ -15,6 +15,8 @@
   "created_at": "2026-12-16T12:00:00Z",
   "image_size": {"w": 1322, "h": 699},
   "roi": {"x0": 1, "y0": 1, "x1": 1245, "y1": 678},
+  "chart_center": {"pixel_x": 520.0, "left": "passado",
+                   "right": "futuro", "vertical": "V8"},
   "price_scale": {"min": 3428.34, "max": 3865.54, "step": 17.208,
                   "y_top": 1, "y_bottom": 678,
                   "a": -0.64578, "b": 3866.1833},
@@ -71,6 +73,12 @@
 - `time_scale` = ajuste linear `x → timestamp`; `step_px` = gap mediano entre
   verticais; `step_bars` = barras M15 por esse step (`step_px/(x_right-x_left) ×
   span / bar_seconds`)
+- `chart_center.pixel_x` = eixo PASSADO|FUTURO: cruzamento das diagonais
+  principais (a mais longa de cada inclinação). Se o cruzamento cair a ≤ 8 px
+  de uma `verticals[].pixel_x`, adota a linha dela e registra o id em
+  `chart_center.vertical` (ex.: `V8`); sem par de diagonais utilizável, fallback
+  no meio do ROI (`(x0+x1)/2`, `vertical: null`). Consumidor: a linha amarela
+  do overlay (`render_overlay` lê `chart_center.pixel_x`, não `(x0+x1)/2`)
 
 ---
 
@@ -131,26 +139,42 @@ CSV `zone_dataset_*.colunas` — ordem **importa** (contrato do modelo):
 ### `artifacts/zone_model_v{n}.meta.json`
 ```json
 {
-  "schema": "visionmap.model.v1",
-  "version": 3,
+  "schema": "visionmap.model.v2",
+  "version": 2,
   "algorithm": "lightgbm",
-  "classes": ["BREAK", "NONE", "REJECT"],
+  "task": "binary_reject_vs_none",
+  "classes": ["NONE", "REJECT"],
+  "excluded_label": "BREAK",
   "feature_columns": ["dist_atr", "..."],
   "feature_order": "exact_as_dataset",
   "train_period": {"start": "...", "end": "..."},
+  "split": {"min_train_months": 6, "label_horizon_bars": 40, "embargo_bars": 41},
   "metrics": {
-    "accuracy": 0.71, "baseline": 0.60,
-    "f1": {"REJECT": 0.68, "BREAK": 0.61, "NONE": 0.79},
-    "walkforward_folds": 6
+    "accuracy": 0.736, "baseline": 0.561,
+    "f1": {"REJECT": 0.681, "NONE": 0.775},
+    "walkforward_folds": 7,
+    "gate_pass": true,
+    "ece_raw_mean": 0.030, "ece_calibrated_mean": 0.033
   },
+  "calibration": {"method": "none", "reason": "within_threshold"},
+  "score_min_recommended": 0.38,
+  "threshold_sweep": [{"threshold": 0.30, "precision": 0.598,
+                        "recall": 0.831, "f1_reject": 0.696,
+                        "n_predicted": 61672, "approve_rate": 0.41}],
   "zonemap_schema_version": 1,
   "created_at": "..."
 }
 ```
 
+**Calibração (P1.3):** `calibration.method ∈ none|platt|isotonic` — fit SÓ na
+fatia `tr_val` do treino (nunca no teste); `score_one` aplica
+`meta["calibration"]` ao `p_reject` bruto (`none`/ausente = identidade).
+`score_min_recommended` é a varredura OOF do `InpAIScoreMin` (freeze;
+input do MQL5 só muda por decisão humana).
+
 ### `artifacts/latest.json`
 ```json
-{"active": "zone_model_v3", "promoted_at": "...", "previous": "zone_model_v2"}
+{"active": "zone_model_v2", "promoted_at": "...", "previous": "zone_model_v1"}
 ```
 
 **Regra:** Fase 3 carrega APENAS via `latest.json`. Trocar `latest` = rollback/promoção.
@@ -183,14 +207,14 @@ o servidor monta as 22 features na ordem do `feature_columns`.
 ### Response `200`
 ```json
 {
-  "$schema": "visionmap.score_response.v1",
-  "model_version": "v3",
+  "$schema": "visionmap.score_response.v2",
+  "model_version": "2",
   "latency_ms": 12,
   "decisions": [
     {
       "zone_id": "H12",
       "pred": "REJECT",
-      "p_reject": 0.71, "p_break": 0.12, "p_none": 0.17,
+      "p_reject": 0.71, "p_break": null, "p_none": 0.29,
       "score_setup": 0.71,
       "approve": true
     }
@@ -200,9 +224,10 @@ o servidor monta as 22 features na ordem do `feature_columns`.
 ```
 
 **Semântica:**
-- `score_setup` = `p_reject` se zona está na direção de entrada candidata, senão `p_none`+`p_break` invertido (definir em `fase3` e congelar aqui)
-- `approve` = `score_setup >= InpAIScoreMin` (default 0.5) — limiar no EA
-- `global.approve` = any(zona apoia) OU média — **decidir na Fase 3 e congelar**
+- `visionmap.score_response.v2` é o contrato binário: `BREAK` está fora do alvo; `p_break` é sempre `null` e `p_reject + p_none = 1`
+- `score_setup` = `p_reject` quando a zona apoia a direção candidata; caso contrário a decisão não aprova, mesmo que `p_none` seja alto
+- `approve` na resposta é recomendação com limiar padrão 0.5; a autoridade final é `score_setup >= InpAIScoreMin` no EA
+- `global.approve` = `any(decision.approve)`; `global.best_score` = `max(decision.score_setup)`; sem decisões, `approve=false`
 
 ### Erros
 | HTTP | corpo | EA faz |
@@ -259,20 +284,24 @@ Extraídos dos eventos já usados pelo FileLogger/DBLogger:
 
 - Todo schema tem `$schema` com `.v{n}`
 - Breaking change → incrementa `v`, atualiza este doc + testes de contrato
+- `visionmap.score_response.v2` substitui a v1 por ser binária (`BREAK` fora do alvo)
 - Consumidor rejeita versão maior desconhecida (fail safe)
 - Testes de contrato: `VisionMap/python/tests/test_contracts.py` valida exemplos
-  deste arquivo contra `pydantic` models
+  deste arquivo contra `VisionMap/python/schemas.py`
 
 ---
 
 ## 8. Modelos Pydantic (fonte de verdade do código)
 
-Criar em `VisionMap/python/schemas.py`:
+Implementado em `VisionMap/python/schemas.py`:
 ```python
 class Zone(BaseModel): ...
 class ZoneMap(BaseModel): ...
 class ScoreRequest(BaseModel): ...
+class Decision(BaseModel): ...
+class GlobalDecision(BaseModel): ...
 class ScoreResponse(BaseModel): ...
+class ScoreEvent(BaseModel): ...
 ```
 FastAPI usa estes modelos automaticamente (validação 422 grátis).
 MQL5 serializa JSON manualmente seguindo EXATAMENTE este doc

@@ -4,6 +4,26 @@
 > Fase 1 está **concluída** (ver `HANDOFF-VISIONMAP-FASE1-2026-12-17.md` + commit `d6d0d9d`).
 > Suite: **36 passed** (~26s) com `.\PythonAI\.venv\Scripts\python.exe -m pytest VisionMap/python/tests -q`
 
+## ATUALIZAÇÃO — fechamento Fase 2/3 (2026-12-17)
+
+- Commit `37cb7b9` entregou scoreboard, re-treino e integração AI; os ajustes
+  seguintes (embargo de 41 barras, contrato v2, cache do modelo, log de
+  features) estão **não commitados** no working tree.
+- Suíte `VisionMap/python/tests/`: **60 passed** (`.\PythonAI\.venv\Scripts\python.exe -m pytest VisionMap/python/tests -q`).
+- **Fase 2 fechada:** gate v2 PASS (7 folds, margin min +15,1pp, F1(REJECT)
+  0,680 ±3,0pp, max importance 39,8%), `scoreboard.py` (decisões append-only +
+  scores por zona) e `retrain.py` (promoção protegida, `--dry-run`, auditoria).
+- **Fase 3 implementada:** `POST /ai/score` (`PythonAI/api/routes/ai.py`),
+  `CPythonBridgeAI.mqh` + `InpAIEnabled/InpAIEndpoint/InpAIScoreMin/
+  InpAITimeoutMs` em Quan5 e Quan6, cache do modelo ativo e log de score.
+- **Concluído depois:** gate AI em todos os engines (`Quan5.mq5:1225-1240` e
+  gêmeo Quan6, antes de `risk.Approve`), `EVENT_AI_GATE` no log, fail-mode
+  `InpAIFailMode=STUB|BLOCK` (D20), `latency_ms` no scoreboard.
+- **Pendências reais:** latência <200ms medida em MT5, 1 semana em demo,
+  compilação MetaEditor 0 erros (`metaeditor.exe` ausente neste ambiente).
+- `PLAN-MASTER.md`, `README.md`, `fase2-model.md` e `fase3-live-mt5.md`
+  atualizados com o estado acima. Nada foi commitado nesta sessão.
+
 ## ATUALIZAÇÃO — decisão B executada (mesma data)
 
 **Decisão do usuário: (B)** — mudar a tarefa para binária e tirar BREAK do alvo.

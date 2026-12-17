@@ -37,7 +37,7 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
         sys.path.insert(0, str(_p))
 
 from VisionMap.python.market_data import atr as atr_series
-from VisionMap.python.feature_builder import FeatureBuilder
+from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder
 from VisionMap.python.labels import (
     LABEL_REJECT,
     N_LABEL_BARS,
@@ -45,7 +45,9 @@ from VisionMap.python.labels import (
     resolve_label,
 )
 from VisionMap.python.zone_sources import build_source
-from VisionMap.python.zone_walker import DEFAULT_WARMUP, _fetch_mt5, _load_ohlcv
+from VisionMap.python.zone_walker import DEFAULT_WARMUP, MAX_DIST_ATR, _fetch_mt5, _load_ohlcv
+
+from VisionMap.python.score_one import load_active_model, score_features_batch
 
 SL_ATR_MULT = 0.5          # SL alem da zona (espelho do regra atual)
 MIN_RR = 1.5               # RR minimo da regra atual
@@ -55,6 +57,7 @@ HEUR_MAX_BARS_SINCE = 12   # toque nas ultimas 12 barras (heuristica R1)
 MODE_A = "A_fixo"
 MODE_B_ORACLE = "B_teto_oracle"
 MODE_B_HEUR = "B_heuristica"
+MODE_C_MODEL = "C_modelo"
 
 
 def _reaction(o: float, h: float, l: float, c: float, level: float,
@@ -80,6 +83,8 @@ class Signal:
     sl: float = 0.0
     tp: float = 0.0
     rr: float = 0.0
+    score: float = 0.0      # P(REJECT) no modo C; 0 nos demais
+    source: str = ""        # zonemap | grid_auto
 
 
 @dataclass
@@ -93,8 +98,12 @@ class Trade:
     zone_id: str
     exit_bar: int
     exit_price: float
-    r: float                # resultado em múltiplos de risco
+    r: float                # resultado bruto em múltiplos de risco
     reason: str             # tp / sl / time
+    source: str = ""
+    score: float = 0.0
+    cost_r: float = 0.0     # spread + comissão, em R
+    r_net: float = 0.0      # r - cost_r (métricas usam este)
 
 
 @dataclass
@@ -108,6 +117,8 @@ class ModeResult:
     max_drawdown_r: float = 0.0
     expectancy_r: float = 0.0
     total_r: float = 0.0
+    total_r_gross: float = 0.0   # sem custos (liq = bruto - cost_total)
+    cost_total_r: float = 0.0
     trades: list[Trade] = field(default_factory=list)
 
 
@@ -176,38 +187,40 @@ def gen_mode_a(m15: pd.DataFrame, source, atr: np.ndarray, *,
 
         #-- LONG: linha abaixo tocada com reacao de alta (prioridade, como EA)
         best_lv = None
-        best_id = None
+        best_z = None
         for z, lv in zip(zones, lines):
             if lv >= close:
                 continue
             if not (lows[i] <= lv + tol and lows[i] >= lv - tol):
                 continue
             if best_lv is None or lv > best_lv:
-                best_lv, best_id = lv, z.id
+                best_lv, best_z = lv, z
         if best_lv is not None and _reaction(
             float(opens[i]), float(highs[i]), float(lows[i]), close,
             best_lv, +1, tol,
         ):
-            sig = _make_signal(i, +1, best_lv, close, atr_i, lines, best_id)
+            sig = _make_signal(i, +1, best_lv, close, atr_i, lines, best_z.id)
             if sig is not None:
+                sig.source = best_z.source
                 sigs.append(sig)
                 continue
 
         #-- SHORT: linha acima tocada com reacao de baixa
-        best_lv = best_id = None
+        best_lv = best_z = None
         for z, lv in zip(zones, lines):
             if lv <= close:
                 continue
             if not (highs[i] >= lv - tol and highs[i] <= lv + tol):
                 continue
             if best_lv is None or lv < best_lv:
-                best_lv, best_id = lv, z.id
+                best_lv, best_z = lv, z
         if best_lv is not None and _reaction(
             float(opens[i]), float(highs[i]), float(lows[i]), close,
             best_lv, -1, tol,
         ):
-            sig = _make_signal(i, -1, best_lv, close, atr_i, lines, best_id)
+            sig = _make_signal(i, -1, best_lv, close, atr_i, lines, best_z.id)
             if sig is not None:
+                sig.source = best_z.source
                 sigs.append(sig)
     return sigs
 
@@ -241,6 +254,8 @@ def gen_mode_oracle(m15: pd.DataFrame, source, atr: np.ndarray, *,
             )
             if label == LABEL_REJECT:
                 sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
+                if sig is not None:
+                    sig.source = z.source
         if sig is None and above:
             lv, z = min(above, key=lambda t: t[0])      # zona acima mais próxima
             label, _ = resolve_label(
@@ -248,6 +263,8 @@ def gen_mode_oracle(m15: pd.DataFrame, source, atr: np.ndarray, *,
             )
             if label == LABEL_REJECT:
                 sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
+                if sig is not None:
+                    sig.source = z.source
         if sig is not None:
             sigs.append(sig)
     return sigs
@@ -293,20 +310,144 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
             d, lv, z = max(below, key=lambda t: t[0])  # maior d = mais distante
             if _reaction(o, h, l, c, lv, +1, tol):
                 sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
+                if sig is not None:
+                    sig.source = z.source
         if sig is None:
             above = [t for t in cands if t[0] < 0]
             if above:
                 d, lv, z = min(above, key=lambda t: t[0])  # d mais negativo
                 if _reaction(o, h, l, c, lv, -1, tol):
                     sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
+                    if sig is not None:
+                        sig.source = z.source
         if sig is not None:
             sigs.append(sig)
     return sigs
 
 
+
+
+def _model_candidates(m15: pd.DataFrame, source, atr: np.ndarray,
+                      builder: FeatureBuilder, *, artifacts=None,
+                      model_bundle: tuple | None = None,
+                      warmup: int = DEFAULT_WARMUP) -> dict:
+    """Fase única do modo C: features + UM predict em lote.
+
+    `{i: {"close", "atr", "lines", "cands": [(dist, p, dir, lv, zid, src)]}}`
+    — permite varrer thresholds depois sem re-pontuar.
+    """
+    n = len(m15)
+    closes = builder.close
+    opens = m15["open"].to_numpy(float)
+    highs = m15["high"].to_numpy(float)
+    lows = m15["low"].to_numpy(float)
+    if model_bundle is None:
+        booster, meta, _latest = (load_active_model(artifacts)
+                                  if artifacts is not None else load_active_model())
+    else:
+        booster, meta = model_bundle
+    cols = list(meta.get("feature_columns") or FEATURE_COLUMNS)
+    out: dict = {}
+    rows: list[tuple] = []            # features na ordem de `cols`
+    where: list[tuple[int, int]] = []  # (barra, índice do candidato)
+    cache: dict = {}
+    for i in range(warmup, n):
+        atr_i = float(atr[i])
+        if not (atr_i > 0):
+            continue
+        zones = source.zones_at(i)
+        if not zones:
+            continue
+        # formato canônico p/ confluence_features/build_row (id, price, kind, ratio)
+        lines = [(z.id, z.price_at(i), z.kind, z.ratio) for z in zones]
+        prices = [p for _lid, p, _kind, _ratio in lines]
+        close = float(closes[i])
+        bar_feats = builder.bar_features(i)
+        confluence = builder.confluence_features(i, lines)
+        step = source.step_at(i)
+        cands = []
+        for z, lv in zip(zones, prices):
+            d = (close - lv) / atr_i
+            # mesmo corte do treino (D14): so zona acionavel vira candidato
+            if d == 0.0 or abs(d) > MAX_DIST_ATR:
+                continue
+            direction = 1 if d > 0 else -1
+            feats = builder.build_row(
+                i, z, lines, step, cache,
+                bar_feats=bar_feats, confluence=confluence,
+            )
+            rows.append(tuple(feats.get(c) for c in cols))
+            where.append((i, len(cands)))
+            cands.append((abs(d), 0.0, direction, lv, z.id, z.source))
+        if cands:
+            out[i] = {"close": close, "atr": atr_i, "lines": prices,
+                      "open": float(opens[i]), "high": float(highs[i]),
+                      "low": float(lows[i]), "cands": cands}
+    # UM predict para todas as linhas (o predict por amostra era ~90% do custo)
+    scores = score_features_batch(rows, cols, booster=booster, meta=meta)
+    for (i, k), p in zip(where, scores):
+        d, _p0, direction, lv, zid, src = out[i]["cands"][k]
+        out[i]["cands"][k] = (d, float(p), direction, lv, zid, src)
+    return out
+
+
+def select_model_signals(cand_by_bar: dict, *,
+                         min_score: float,
+                         require_reaction: bool = False) -> list[Signal]:
+    """Seleciona 1 sinal/barra entre os candidatos com p >= min_score
+    (mais próximo; empate no p) e monta o Signal — regra idêntica à
+    do passe original do modo C.
+
+    `require_reaction=True` exige a mesma confirmação de vela da
+    heurística (`_reaction` piercing + fecho de volta) — teste de
+    diagnóstico: o modo C puro entra sem confirmação.
+    """
+    sigs: list[Signal] = []
+    for i in sorted(cand_by_bar):
+        rec = cand_by_bar[i]
+        pass_ = [c for c in rec["cands"] if c[1] >= min_score]
+        pass_.sort(key=lambda c: (c[0], -c[1]))
+        chosen = None
+        for cand in pass_:
+            _d, p, direction, lv, zid, src = cand
+            if require_reaction:
+                tol = TOL_ATR_MULT * rec["atr"]
+                if not _reaction(rec["open"], rec["high"], rec["low"],
+                                 rec["close"], lv, direction, tol):
+                    continue
+            chosen = cand
+            break
+        if chosen is None:
+            continue
+        _dist, p, direction, lv, zid, src = chosen
+        sig = _make_signal(i, direction, lv, rec["close"], rec["atr"],
+                           rec["lines"], zid)
+        if sig is not None:
+            sig.score = p
+            sig.source = src
+            sigs.append(sig)
+    return sigs
+
+
+def gen_mode_model(m15: pd.DataFrame, h1, source, atr: np.ndarray,
+                   builder: FeatureBuilder, *, artifacts=None,
+                   min_score: float = 0.5,
+                   model_bundle: tuple | None = None,
+                   warmup: int = DEFAULT_WARMUP) -> list[Signal]:
+    cand_by_bar = _model_candidates(
+        m15, source, atr, builder, artifacts=artifacts,
+        model_bundle=model_bundle, warmup=warmup,
+    )
+    return select_model_signals(cand_by_bar, min_score=min_score)
+
 #-- simulador (idêntico p/ todos os modos) -----------------------------------
-def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame) -> ModeResult:
-    """Posição única por vez; saídas: SL/TP (SL vence empate) ou time-stop."""
+def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
+             spread: float = 0.0, commission_r: float = 0.0) -> ModeResult:
+    """Posição única por vez; saídas: SL/TP (SL vence empate) ou time-stop.
+
+    Custos por trade (em R): `spread / risk` (pagos na entrada, em preço)
+    + `commission_r`. As métricas são LÍQUIDAS; `r` bruto fica no Trade.
+    """
     n = len(m15)
     highs = m15["high"].to_numpy(float)
     lows = m15["low"].to_numpy(float)
@@ -322,10 +463,13 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame) -> ModeResult:
     def _close(pos: Signal, j: int, price: float, reason: str) -> None:
         risk = pos.entry - pos.sl if pos.direction > 0 else pos.sl - pos.entry
         r = pos.direction * (price - pos.entry) / risk
+        cost = (spread / risk if risk > 0 else 0.0) + commission_r
         result.trades.append(Trade(
             mode=mode, direction=pos.direction, entry_bar=pos.entry_bar,
             entry=pos.entry, sl=pos.sl, tp=pos.tp, zone_id=pos.zone_id,
             exit_bar=j, exit_price=float(price), r=float(r), reason=reason,
+            source=pos.source, score=pos.score, cost_r=float(cost),
+            r_net=float(r - cost),
         ))
 
     for i in range(n):
@@ -355,8 +499,10 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame) -> ModeResult:
     if open_sig is not None:
         _close(open_sig, n - 1, float(closes[-1]), "eod")
 
-    #-- métricas
-    rs = [t.r for t in result.trades]
+    #-- métricas (líquidas de custos)
+    rs = [t.r_net for t in result.trades]
+    result.total_r_gross = float(sum(t.r for t in result.trades))
+    result.cost_total_r = float(sum(t.cost_r for t in result.trades))
     result.n_trades = len(rs)
     if rs:
         wins = [r for r in rs if r > 0]
@@ -383,60 +529,128 @@ def _fmt(x: float) -> str:
     return f"{x:.2f}"
 
 
-def render_report(results: list[ModeResult], meta: dict) -> str:
+def render_report(results: list[ModeResult], meta: dict,
+                  sweep: list[tuple[float, ModeResult]] | None = None) -> str:
+    order = [m for m in (MODE_A, MODE_B_ORACLE, MODE_B_HEUR, MODE_C_MODEL) if m in {r.mode for r in results}]
+    headers = {
+        MODE_A: "A - regras fixas",
+        MODE_B_ORACLE: "B-teto (oracle)",
+        MODE_B_HEUR: "B-heuristica",
+        MODE_C_MODEL: "C-modelo",
+    }
+    spread = float(meta.get("spread", 0.0) or 0.0)
+    comm = float(meta.get("commission_r", 0.0) or 0.0)
+    cost_on = spread > 0 or comm > 0
     lines = [
-        "# BACKTEST COMPARATIVO — VisionMap Fase 1",
+        "# BACKTEST COMPARATIVO - VisionMap Fase 1",
         "",
-        f"> Gerado: {meta['created_at']} · período {meta['period_start']} → "
-        f"{meta['period_end']} · {meta['bars']} barras M15 · "
-        f"warmup={meta['warmup']} · ZoneMap+grid (D6)",
-        f"> Saida identica nos 3 modos: SL={SL_ATR_MULT}*ATR alem da zona, "
+        f"> Gerado: {meta['created_at']} periodo {meta['period_start']} -> "
+        f"{meta['period_end']} | {meta['bars']} barras M15 | "
+        f"warmup={meta['warmup']} | ZoneMap+grid (D6)",
+        f"> Saida identica nos modos: SL={SL_ATR_MULT}*ATR alem da zona, "
         f"TP=1a linha alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} barras, "
         f"1 posicao por vez, SL vence empate na mesma barra.",
+        (f"> Custos por trade: spread={spread} (preco) + comissao={comm} R "
+         f"-> metricas LIQUIDAS" if cost_on else
+         "> Custos: NENHUM (metricas brutas) - usar com spread real antes "
+         "de concluir que lucra."),
         "",
-        "⚠️ **Modo B-teto usa label futuro (look-ahead) por construção** — "
-        "mede APENAS o teto do sinal das features. Nunca é o sistema final "
+        "Aviso: Modo B-teto usa label futuro (look-ahead) por construcao - "
+        "mede APENAS o teto do sinal das features. Nunca e o sistema final "
         "(Fase 2 = modelo sem futuro).",
         "",
-        "| Métrica | A — regras fixas | B-teto (oracle) | B-heurística |",
-        "|---|---|---|---|",
+        "| Metrica | " + " | ".join(headers.get(m, m) for m in order) + " |",
+        "|---|" + "|".join(["---"] * len(order)) + "|",
     ]
-    order = [MODE_A, MODE_B_ORACLE, MODE_B_HEUR]
     by = {r.mode: r for r in results}
 
     def row(label: str, fn, suffix: str = "") -> str:
         cells = [_fmt(fn(by[m])) + suffix if m in by else "-" for m in order]
-        return f"| {label} | {cells[0]} | {cells[1]} | {cells[2]} |"
+        return "| " + label + " | " + " | ".join(cells) + " |"
 
     lines += [
-        row("Nº trades", lambda r: r.n_trades),
+        row("N trades", lambda r: r.n_trades),
         row("Win rate", lambda r: r.win_rate * 100, "%"),
         row("Avg ganho (R)", lambda r: r.avg_rr_win),
         row("Profit factor (R)", lambda r: r.profit_factor),
         row("Total R", lambda r: r.total_r),
         row("Expectativa (R/trade)", lambda r: r.expectancy_r),
         row("Max drawdown (R)", lambda r: r.max_drawdown_r),
+    ]
+    if cost_on:
+        lines += [
+            row("Total R bruto", lambda r: r.total_r_gross),
+            row("Custos pagos (R)", lambda r: r.cost_total_r),
+        ]
+    lines += [
         "",
-        "## Critério da Fase 1 (§7)",
+        "## Criterio da Fase 1 (sec 7)",
         "",
-        "- **B-heurística ≥ A** → as features têm sinal sem look-ahead",
-        "- B-teto ≫ A → há teto de melhoria para o modelo da Fase 2",
+        "- **B-heuristica > A** -> as features tem sinal sem look-ahead",
+        "- B-teto > A -> ha teto de melhoria para o modelo da Fase 2",
+        "- **C-modelo >= B-heuristica** -> modelo agrega valor causal",
         "",
         "## Notas",
         "",
-        f"- Sinais por modo: A={meta['signals'][MODE_A]}, "
-        f"oracle={meta['signals'][MODE_B_ORACLE]}, "
-        f"heuristica={meta['signals'][MODE_B_HEUR]}",
+        "- Sinais por modo: " + ", ".join(f"{m}={meta['signals'].get(m, 0)}" for m in order),
         f"- Fonte de zonas: {meta['source_counts']}",
-        f"- Confluência mínima (A): {meta['min_confluence']}",
+        f"- Confluencia minima (A): {meta['min_confluence']}",
+        f"- Score minimo (C): {meta.get('model_min_score')}",
+        f"- Reacao de vela exigida (C): {meta.get('model_reaction', False)}",
     ]
+
+    if sweep:
+        lines += [
+            "",
+            "## Curva de threshold - C-modelo",
+            "",
+            "> Passe unico do modelo; cada limiar so re-seleciona os "
+            "candidatos (mesma regra: zona mais proxima com p >= limiar).",
+            "",
+            "| limiar | N trades | Win rate | PF (R) | Expectativa | Total R |",
+            "|---|---|---|---|---|---|",
+        ]
+        for t, r in sweep:
+            lines.append(
+                f"| {t:.2f} | {r.n_trades} | {r.win_rate * 100:.1f}% | "
+                f"{_fmt(r.profit_factor)} | {r.expectancy_r:.3f} | "
+                f"{_fmt(r.total_r)} |"
+            )
+
+    #-- contribuicao por fonte de zonas (mapa humano x grid automatico)
+    src_rows: dict[tuple[str, str], list[Trade]] = {}
+    for r in results:
+        for t in r.trades:
+            src_rows.setdefault((r.mode, t.source or "?"), []).append(t)
+    if src_rows:
+        lines += [
+            "",
+            "## Contribuicao por fonte de zonas",
+            "",
+            "> zonemap = mapa desenhado (Fase 0); grid_auto = grid gerado. "
+            "Periodo do mapa cobre so o fim da amostra (D6: fallback).",
+            "",
+            "| Modo | Fonte | N trades | Win rate | PF (R) | Total R |",
+            "|---|---|---|---|---|---|",
+        ]
+        for (mode, src), ts in sorted(src_rows.items()):
+            rs = [t.r_net for t in ts]
+            wins = [x for x in rs if x > 0]
+            losses = [x for x in rs if x <= 0]
+            gw, gl = sum(wins), abs(sum(losses))
+            pf = gw / gl if gl > 0 else float("inf")
+            lines.append(
+                f"| {headers.get(mode, mode)} | {src} | {len(ts)} | "
+                f"{(len(wins) / len(rs) * 100) if rs else 0:.1f}% | "
+                f"{_fmt(pf)} | {_fmt(sum(rs))} |"
+            )
     return "\n".join(lines) + "\n"
 
 
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    ap = argparse.ArgumentParser(description="Fase 1 §7 — backtest A vs B")
+    ap = argparse.ArgumentParser(description="Fase 1 sec 7 - backtest A vs B vs C")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
     ap.add_argument("--h1", default=str(_ROOT / "dataset" / "XAUUSD_H1.csv"))
     ap.add_argument("--zonemap", default=str(
@@ -444,13 +658,23 @@ def main(argv=None) -> int:
     ap.add_argument("--since", default=None)
     ap.add_argument("--n-label", type=int, default=N_LABEL_BARS)
     ap.add_argument("--min-confluence", type=int, default=0,
-                    help="0 = sem gate (fiel ao Gann atual); >0 experimenta "
-                         "gate de confluência (regra do BOOM)")
+                    help="0 = sem gate (fiel ao Gann atual); >0 experimenta gate de confluencia")
     ap.add_argument("--symbol", default="XAUUSDm")
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--no-model", action="store_true",
+                    help="nao executa o modo C (modelo ativo)")
+    ap.add_argument("--model-min-score", type=float, default=0.5)
+    ap.add_argument("--model-artifacts", default=None)
+    ap.add_argument("--spread", type=float, default=0.0,
+                    help="spread em preco (ex.: 0.20 no XAUUSD) cobrado na entrada")
+    ap.add_argument("--commission-r", type=float, default=0.0,
+                    help="comissao por trade em R (ex.: 0.05)")
+    ap.add_argument("--sweep", default="0.40,0.50,0.60,0.70,0.80",
+                    help="limiares do curva threshold do modo C; vazio desliga")
+    ap.add_argument("--model-reaction", action="store_true",
+                    help="modo C exige confirmacao de vela (diagnostico)")
     ap.add_argument("--report", default=None,
-                    help="caminho do .md do relatorio "
-                         "(default: Docs/status/BACKTEST-COMPARE-<data>.md)")
+                    help="caminho do .md do relatorio (default: Docs/status/BACKTEST-COMPARE-<data>.md)")
     args = ap.parse_args(argv)
 
     if args.refresh:
@@ -471,14 +695,37 @@ def main(argv=None) -> int:
 
     print(f"M15: {len(m15)} barras {m15.index[0]} -> {m15.index[-1]}",
           file=sys.stderr)
+    cost = dict(spread=args.spread, commission_r=args.commission_r)
     signals = {
         MODE_A: gen_mode_a(m15, source, atr,
                           min_confluence=args.min_confluence),
         MODE_B_ORACLE: gen_mode_oracle(m15, source, atr, n_label=args.n_label),
         MODE_B_HEUR: gen_mode_heuristic(m15, source, atr, builder),
     }
-    results = [simulate(m, signals[m], m15) for m in
-               (MODE_A, MODE_B_ORACLE, MODE_B_HEUR)]
+    cand_by_bar = None
+    if not args.no_model:
+        artifacts = Path(args.model_artifacts) if args.model_artifacts else None
+        # passe unico do modelo; thresholds do sweep re-selecionam daqui
+        cand_by_bar = _model_candidates(m15, source, atr, builder,
+                                        artifacts=artifacts)
+        signals[MODE_C_MODEL] = select_model_signals(
+            cand_by_bar, min_score=args.model_min_score,
+            require_reaction=args.model_reaction)
+    mode_order = [MODE_A, MODE_B_ORACLE, MODE_B_HEUR] + ([MODE_C_MODEL] if MODE_C_MODEL in signals else [])
+    results = [simulate(m, signals[m], m15, **cost) for m in mode_order]
+
+    sweep: list[tuple[float, ModeResult]] = []
+    if cand_by_bar is not None and args.sweep.strip():
+        for raw in args.sweep.split(","):
+            if not raw.strip():
+                continue
+            t = float(raw)
+            sweep.append((t, simulate(
+                MODE_C_MODEL,
+                select_model_signals(cand_by_bar, min_score=t,
+                                     require_reaction=args.model_reaction),
+                m15, **cost,
+            )))
 
     src_counts: dict[str, int] = {}
     # contagem simples de fontes ativas por barra (para o relatorio)
@@ -494,12 +741,18 @@ def main(argv=None) -> int:
         "bars": len(m15),
         "warmup": DEFAULT_WARMUP,
         "min_confluence": args.min_confluence,
+        "model_min_score": args.model_min_score,
+        "model_reaction": args.model_reaction,
+        "model_enabled": not args.no_model,
+        "spread": args.spread,
+        "commission_r": args.commission_r,
+        "sweep_thresholds": [t for t, _ in sweep],
         "signals": {m: len(s) for m, s in signals.items()},
         "source_counts": src_counts,
         "n_label_bars": args.n_label,
     }
 
-    report = render_report(results, meta)
+    report = render_report(results, meta, sweep=sweep)
     if args.report:
         out = Path(args.report)
     else:
@@ -530,8 +783,11 @@ def main(argv=None) -> int:
 
     a = next(r for r in results if r.mode == MODE_A)
     bh = next(r for r in results if r.mode == MODE_B_HEUR)
-    if a.n_trades == 0 and bh.n_trades == 0:
-        print("AVISO: nenhum trade em A nem B-heuristica", file=sys.stderr)
+    cm = next((r for r in results if r.mode == MODE_C_MODEL), None)
+    if cm is not None and cm.total_r < bh.total_r:
+        print("AVISO: C-modelo pior que B-heuristica em Total R", file=sys.stderr)
+    if a.n_trades == 0 and bh.n_trades == 0 and (cm is None or cm.n_trades == 0):
+        print("AVISO: nenhum trade em A, B-heuristica e C-modelo", file=sys.stderr)
         return 1
     return 0
 

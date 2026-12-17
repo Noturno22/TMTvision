@@ -67,11 +67,12 @@ mapa desenhado (PNG / screenshot TradingView / MT5)
 ## Estado atual
 
 - [x] Ideia definida e decisões tomadas (ver `DECISIONS.md`)
-- [ ] Fase 0 — extrator de zonas
-- [ ] Fase 1 — walker + features
-- [ ] Fase 2 — modelo
-- [ ] Fase 3 — ao vivo MT5
+- [x] Fase 0 — extrator de zonas
+- [x] Fase 1 — walker + features
+- [x] Fase 2 — modelo (gate v2 PASS + scoreboard + re-treino)
+- [ ] Fase 3 — ao vivo MT5 (código pronto; faltam validação em demo e
+  compilação MetaEditor)
 - [ ] Fase 4 — leitura web
 
-**Nenhum código implementado ainda.** Esta pasta contém apenas planos detalhados
-para iniciarmos quando quiser.
+**Fases 0-2 concluídas e Fase 3 implementada.** Os critérios ainda pendentes
+estão marcados em `PLAN-MASTER.md`; suíte `VisionMap/python/tests/`: 60 passed.

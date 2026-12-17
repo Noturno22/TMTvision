@@ -1,0 +1,59 @@
+import csv
+import json
+from datetime import datetime
+from pathlib import Path
+
+from VisionMap.python import scoreboard
+from VisionMap.python.feature_builder import FEATURE_COLUMNS
+from VisionMap.python.scoreboard import DECISION_FIELDS, score_rows
+
+
+def _row(**overrides):
+    row = {field: "" for field in DECISION_FIELDS}
+    row.update({
+        "timestamp": "2026-12-17T00:00:00+00:00",
+        "symbol": "XAUUSD",
+        "timeframe": "M15",
+        "zone_id": "H12",
+        "zone_kind": "horizontal",
+        "zone_price": "3696.3",
+        "model_version": "2",
+        "features_hash": "abc123",
+        "features_json": json.dumps({column: 0 for column in FEATURE_COLUMNS}),
+        "pred_reject": "0.71",
+        "pred_none": "0.29",
+        "score_setup": "0.71",
+        "approve": "True",
+        "action": "REJECT",
+    })
+    row.update(overrides)
+    return row
+
+
+def test_decision_fields_cover_zone_scores_contract():
+    required = {
+        "zone_id", "zone_price", "timestamp", "model_version", "features_hash",
+        "pred_reject", "pred_none", "action", "outcome", "correct",
+    }
+    assert required.issubset(DECISION_FIELDS)
+    assert "features_json" in DECISION_FIELDS
+
+
+def test_append_decision_preserves_full_input_and_score(tmp_path: Path):
+    path = tmp_path / "zone_decisions.csv"
+    scoreboard.append_decision(_row(), path)
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert len(rows) == 1
+    assert json.loads(rows[0]["features_json"])["bars_since_touch"] == 0
+    assert rows[0]["pred_reject"] == "0.71"
+    assert rows[0]["action"] == "REJECT"
+
+
+def test_update_scoreboard_reads_extended_decisions(tmp_path: Path):
+    decisions = tmp_path / "zone_decisions.csv"
+    scoreboard.append_decision(_row(outcome="REJECT", correct="True"), decisions)
+    scores = scoreboard.update_scoreboard(decisions, tmp_path / "out")
+    assert scores[0]["zone_id"] == "H12"
+    assert (tmp_path / "out" / "zone_scores.csv").is_file()
+    assert score_rows([_row()], last_updated="2026-12-17T00:00:00")[0]["n_total"] == 1

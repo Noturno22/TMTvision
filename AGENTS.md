@@ -6,11 +6,11 @@
 
 ## 1. Divisão de streams (dono exclusivo — ninguém toca na stream dos outros)
 
-| Dev | Stream | Diretórios/arquivos (dono) | Status |
-|---|---|---|---|
-| **A** (sessão dos gates) | **VISIONMAP + API** | `VisionMap/**`, `dataset/**`, `PythonAI/**`, `Docs/status/HEUR-GATES*`, `Docs/status/SWEEP-GATES*`, `Docs/status/HANDOFF-HEUR-GATES*`, `Docs/status/ANALISE-*` | ativa |
-| **B** (sessão MQL5) | **MQL5** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` | ativa |
-| **C** (3º dev) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` | **vaga** |
+| Dev | Nome | Stream | Diretórios/arquivos (dono) | Status |
+|---|---|---|---|---|
+| **A** | **CEO** (sessão dos gates) | **VISIONMAP + API** | `VisionMap/**`, `dataset/**`, `PythonAI/**`, `Docs/status/HEUR-GATES*`, `Docs/status/SWEEP-GATES*`, `Docs/status/HANDOFF-HEUR-GATES*`, `Docs/status/ANALISE-*` | ativa |
+| **B** | **Fortuna** (sessão MQL5) | **MQL5** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` | ativa |
+| **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` | a iniciar |
 
 Regras de posse:
 - Só o **dono** edita e commita os arquivos da sua stream.
@@ -98,7 +98,7 @@ Regras de posse:
   código). Placar e vereditos: `Docs/status/HEUR-GATES-20261217.md`.
 - **MQL5 (stream B):** plano `i.md` R1→R5 (L1 condicional, confluência
   = score, mean reversion + wiring, structure gate, risk XAU).
-- **Dashboard (stream C):** vaga — 3º dev quando entrar (hoje: React/Vite
-  em `Dashboard/src`, API em `PythonAI/api` é da stream A).
+- **Dashboard (stream C, Dilla):** a iniciar — React/Vite em
+  `Dashboard/src`; API em `PythonAI/api` é da stream A.
 - **Git:** branch `feature/boom-strategy` → `origin` (TMTvision); último
   commit `b0bf124`.

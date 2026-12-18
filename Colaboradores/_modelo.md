@@ -1,12 +1,13 @@
-# Modelo — copie para `dev-<letra>.md` e preencha
+# Modelo — copie para `Colaboradores/<SeuNome>/README.md` e preencha
 
 ```markdown
-# Dev <letra> — <nome/sessão>
+# <Nome> — Dev <letra> (<stream>)
 
+- **Papel:** Dev <letra> (<stream>)
 - **Sessão:** <id do opencode / nome do chat>
 - **Stream:** <VISIONMAP+API | MQL5 | DASHBOARD>
 - **Desde:** <data>
-- **Status:** ativo | pausado | vaga
+- **Status:** ativo | pausado | a iniciar
 
 ## Última atividade
 - <data>: <o que fez (commit, veredito, feature)>

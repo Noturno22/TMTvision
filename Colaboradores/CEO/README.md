@@ -1,5 +1,6 @@
-# Dev A — sessão dos gates (VisionMap + API)
+# CEO — Dev A (sessão dos gates · VisionMap + API)
 
+- **Papel:** Dev A (stream VISIONMAP + API)
 - **Sessão:** opencode (esta) — `ses_f4ad1eb8effer7aqwdJ6S1RLSj` (CLOCK.md)
 - **Stream:** VISIONMAP + API (`VisionMap/`, `dataset/`, `PythonAI/`,
   relatórios HEUR-GATES/SWEEP-GATES/ANALISE em `Docs/status/`)

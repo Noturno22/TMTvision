@@ -1,10 +1,11 @@
-# Dev C — sessão Dashboard
+# Dilla — Dev C (sessão Dashboard)
 
-- **Sessão:** <vaga — 3º dev quando entrar>
+- **Papel:** Dev C (stream DASHBOARD)
+- **Sessão:** <a preencher — id do opencode / nome do chat>
 - **Stream:** DASHBOARD (`Dashboard/`, `Config/`, `start_dashboard.*`,
   `README.md`)
-- **Desde:** —
-- **Status:** **vaga**
+- **Desde:** 2026-12-18
+- **Status:** a iniciar (pasta criada 2026-12-18)
 
 ## Última atividade
 - <nenhuma>
@@ -13,7 +14,7 @@
 - <nenhuma>
 
 ## Pendências / bloqueios
-- Vaga desde 2026-12-18 (divisão em `AGENTS.md` §1).
+- Nenhuma registrada.
 
 ## Para a próxima sessão
 - Ler `AGENTS.md` (regras + git) e `Colaboradores/README.md`; preencher

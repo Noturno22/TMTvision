@@ -1,5 +1,6 @@
-# Dev B — sessão MQL5
+# Fortuna — Dev B (sessão MQL5)
 
+- **Papel:** Dev B (stream MQL5 — código do robô)
 - **Sessão:** <a preencher pelo dono — id do opencode / nome do chat>
 - **Stream:** MQL5 (`MQL5/`, `i.md`, `i.txt`, `build*.ps1`, `magic/`)
 - **Desde:** <data>

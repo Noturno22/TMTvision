@@ -283,13 +283,24 @@ def test_frame_cache_serves_historical_bars(env):
     assert counting.m15_calls == 1
 
 
-def test_frame_cache_refetches_when_bar_time_reaches_last_bar(env):
-    """bar_time >= última barra do frame (ao vivo) => sempre fetch novo."""
+def test_frame_cache_refetches_when_new_bar_closes(env):
+    """Barra nova fecha => bar_time > última do cache => fetch novo."""
+    svc, counting = _service_with_counter(env)
+    m15 = env["m15"]
+    last = m15.index[-1]
+    assert svc.score_rows(symbol="X", bar_time=last) is not None
+    nxt = last + pd.Timedelta(minutes=15)
+    svc.score_rows(symbol="X", bar_time=nxt)  # fora do mapa -> [], mas refaz
+    assert counting.m15_calls == 2
+
+
+def test_frame_cache_hits_on_repeated_calls_of_same_closed_bar(env):
+    """Padrão tester/ao vivo: mesma barra fechada repetida => 1 fetch só."""
     svc, counting = _service_with_counter(env)
     last = env["m15"].index[-1]
-    assert svc.score_rows(symbol="X", bar_time=last) is not None
-    assert svc.score_rows(symbol="X", bar_time=last) is not None
-    assert counting.m15_calls == 2
+    for _ in range(3):
+        assert svc.score_rows(symbol="X", bar_time=last) is not None
+    assert counting.m15_calls == 1
 
 
 def test_frame_cache_expires_by_ttl(env, monkeypatch):

@@ -234,22 +234,26 @@ class LiveFeatureService:
                                                   pd.DataFrame | None]:
         """M15/H1 do provider com cache por TTL + regra de frescor.
 
-        Serve do cache SOMENTE quando toda a barra pedida é histórica
-        (`bar_time` estritamente anterior à última barra do frame): dados
-        passados são estáveis, então refazer copy_rates não muda nada — e no
-        Strategy Tester essa chamada contends com a simulação (~300ms/barra,
-        o gargalo da validação R1). Barra perto de "agora" (ao vivo, o caso
-        normal) => sempre fetch novo, comportamento idêntico ao anterior.
-        `allow_cache=False` (prewarm) força fetch. Frames em cache são
-        copiados no hit para preservar a semântica de "frame exclusivo" do
-        provider (o FeatureBuilder pode mutar).
+        Serve do cache quando `bar_time` <= última barra fechada do frame:
+        barras fechadas são imutáveis, então o cache já contém (e só pode
+        conter) todos os dados da barra pedida — refazer copy_rates não muda
+        nada, e no Strategy Tester essa chamada contends com a simulação
+        (~300ms/chamada, o gargalo da validação R1). `bar_time` maior que a
+        última do cache (barra nova fechou) => fetch novo. `bar_time is None`
+        (r1_signal sem data) => sempre fetch. O provider descarta a barra em
+        formação, então no vivo o padrão é bar_time == última do cache: hit
+        dentro da mesma barra, fetch quando a próxima fecha (zero regressão —
+        os dados servidos são os mesmos que o fetch traria). `allow_cache=False`
+        (prewarm) força fetch. Frames em cache são copiados no hit para
+        preservar a semântica de "frame exclusivo" do provider (o
+        FeatureBuilder pode mutar).
         """
         now = time.monotonic()
         hit = self._frames.get(symbol)
         if allow_cache and hit is not None and now - hit[0] < FRAMES_TTL_SEC:
             cached_m15, cached_h1 = hit[1], hit[2]
             if bar_time is not None and len(cached_m15) > 0 \
-                    and _naive(bar_time) < _naive(cached_m15.index[-1]):
+                    and _naive(bar_time) <= _naive(cached_m15.index[-1]):
                 return (
                     cached_m15.copy(),
                     cached_h1.copy() if cached_h1 is not None else None,

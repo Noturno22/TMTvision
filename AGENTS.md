@@ -9,8 +9,8 @@
 | Dev | Nome | Stream | Diretórios/arquivos (dono) | Status |
 |---|---|---|---|---|
 | **A** | **CEO** (sessão dos gates) | **VISIONMAP + API** | `VisionMap/**`, `dataset/**`, `PythonAI/**`, `Docs/status/HEUR-GATES*`, `Docs/status/SWEEP-GATES*`, `Docs/status/HANDOFF-HEUR-GATES*`, `Docs/status/ANALISE-*` | ativa |
-| **B** | **Fortuna** (sessão MQL5) | **MQL5** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` | ativa |
-| **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` | a iniciar |
+| **B** | **Fortuna** (sessão MQL5) | **MQL5** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` + **treino VisionMap XAUUSD/EURUSD (§1.1)** | ativa |
+| **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` + **estratégia HFT (§1.1)** | a iniciar |
 
 Regras de posse:
 - Só o **dono** edita e commita os arquivos da sua stream.
@@ -18,6 +18,23 @@ Regras de posse:
   em `dica.txt` e espere o dono responder — nunca edite por conta própria.
 - Arquivo **novo** → dono = criador; cai na stream do diretório onde nasceu.
 - Arquivo em `Docs/` sem dono explícito → aviso em `dica.txt` antes de editar.
+
+### 1.1 Responsabilidades extras (decididas pelo usuário em 2026-12-18)
+
+- **Dilla (C) → estratégia HFT:** responsável para que a estratégia HFT
+  seja **totalmente profissional e lucrativa** (engine, parâmetros,
+  gestão, risco, testes e resultado). Dono do escopo HFT:
+  `MQL5/Engines/HftScalpStrategyEngine.mqh` e `Docs/status/HANDOFF-HFT-*`.
+  Ponto de partida: ler `Docs/status/HANDOFF-HFT-FORTUNA-2026-12-15.md`
+  (criado pela B — só leia). Blocos HFT dentro de arquivos da stream B
+  (`Quan5.mq5`, `Config/RobotConfig.mqh`): `PEDIDO:` à B antes de editar
+  (§1); commit que misture streams só com pedido do usuário (§3.7).
+- **Fortuna (B) → treino do VisionMap:** treinar e ensinar o VisionMap
+  com **muitas imagens de reações dentro do mapa** em **XAUUSD e
+  EURUSD**, aperfeiçoando o bot (continuo, não pontual). Entrega —
+  imagens, datasets e achados — via tarefas `TREINO:` (§7.1) coordenadas
+  pelo CEO, para `dataset/**` e `VisionMap/study/**`; código do VisionMap
+  continua da stream A — mudança de código só via `PEDIDO:`.
 
 ## 2. Arquivos compartilhados (vários escrevem — protocolo)
 
@@ -87,9 +104,12 @@ Regras de posse:
 2. **`git pull origin feature/boom-strategy`** (obrigatório, §3.1 —
    antes de qualquer trabalho).
 3. `git status` — saber o que está sujo (dos outros) antes de mexer.
-4. Ler o handoff da sua stream.
+4. Ler o handoff da sua stream **e** o seu
+   `Colaboradores/<Nome>/README.md` (estado «minha vez» — §7).
 5. Anunciar em `dica.txt` (1 linha, **anexar**):
    `STREAM <A|B|C> assumida por <nome/sessão> em <data hora>`.
+   Quem chega dizendo **«minha vez»** anuncia igual e **retoma de onde
+   parou** (§7) — sem reexplicar contexto.
 
 ## 6. Estado conhecido (2026-12-18)
 
@@ -102,3 +122,43 @@ Regras de posse:
   `Dashboard/src`; API em `PythonAI/api` é da stream A.
 - **Git:** branch `feature/boom-strategy` → `origin` (TMTvision); último
   commit `b0bf124`.
+
+## 7. Treino/testes do bot + protocolo «minha vez»
+
+### 7.1 Treino, ensino e testes contínuos (fluxo do CEO)
+
+- **Todos os colaboradores** podem treinar e ensinar o bot e rodar
+  testes contínuos — não só o dono da stream de dados. A stream dona
+  continua dona dos arquivos (§1); quem só roda/experimenta não edita
+  código alheio sem `PEDIDO:`.
+- **Tarefas de treino/teste vêm da coordenação do CEO** (stream A) para
+  acelerar o fluxo: cada tarefa é registrada em `dica.txt` com prefixo
+  `TREINO:` (o que treinar/ensinar, dataset, critério de sucesso,
+  prazo) e pode ser assumida por qualquer um.
+- A tarefa `TREINO:` registrada pelo CEO vale como **autorização** para
+  escrever nos diretórios que ela indicar (inclusive de outra stream);
+  fora dela, `PEDIDO:` (§1) continua valendo.
+- **Testes pesados** (sweeps, walk-forwards, backtests longos): o CEO
+  agenda/ordena para não rodarem em paralelo pesado na mesma máquina —
+  antes de disparar um >10 min, avise em `dica.txt` (`TREINO: iniciando
+  <teste> — não rodar outro pesado`).
+- Resultado de todo teste/treino vai para `dica.txt` (resumo) + handoff
+  da stream afetada. Nada de veredito novo em `DECISIONS.md` sem passar
+  pelo processo do gate (§2).
+
+### 7.2 Protocolo «minha vez» (continuar sempre de onde parou)
+
+- Dizer **«minha vez»** é suficiente para **iniciar ou retomar** o
+  trabalho do colaborador: a sessão segue o checklist §5 e **continua
+  exatamente onde parou**, sem pedir reexplicação.
+- «Onde parou» fica gravado em 2 lugares (ambos obrigatórios ao fim de
+  toda sessão que interrompeu trabalho):
+  1. `Colaboradores/<Nome>/README.md` — última atividade, o que está
+     fazendo, próximo passo concreto, bloqueios;
+  2. handoff da stream (`Docs/status/HANDOFF-*`) quando o trabalho for
+     não-trivial.
+- Ao «minha vez»: leia os 2, escolha o **próximo passo** do README e
+  execute. Se o próximo passo não estiver claro nos 2 arquivos, pergunte
+  em `dica.txt` antes de inventar direção nova.
+- Trabalho **de outra stream** só com `PEDIDO:` (§1) — «minha vez» não
+  sobrepõe posse de arquivo.

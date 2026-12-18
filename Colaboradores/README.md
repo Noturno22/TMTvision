@@ -8,8 +8,8 @@
 | Dev | Nome | Pasta | Stream | Status |
 |---|---|---|---|---|
 | **A** | **CEO** | `Colaboradores/CEO/` | VISIONMAP + API (`VisionMap/`, `dataset/`, `PythonAI/`) | ativo |
-| **B** | **Fortuna** | `Colaboradores/Fortuna/` | MQL5 (`MQL5/`, `i.md`, `magic/`) | ativo |
-| **C** | **Dilla** | `Colaboradores/Dilla/` | DASHBOARD (`Dashboard/`, `Config/`) | a iniciar |
+| **B** | **Fortuna** | `Colaboradores/Fortuna/` | MQL5 (`MQL5/`, `i.md`, `magic/`) + **treino VisionMap XAUUSD/EURUSD** (AGENTS.md §1.1) | ativo |
+| **C** | **Dilla** | `Colaboradores/Dilla/` | DASHBOARD (`Dashboard/`, `Config/`) + **estratégia HFT profissional/lucrativa** (AGENTS.md §1.1) | a iniciar |
 
 Como usar:
 

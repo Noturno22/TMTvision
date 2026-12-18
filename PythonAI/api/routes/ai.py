@@ -20,7 +20,7 @@ if str(ROOT / "PythonAI") not in sys.path:
 from VisionMap.python import score_one, scoreboard
 from VisionMap.python.feature_builder import FEATURE_COLUMNS, session_of
 from VisionMap.python.live_features import LiveFeatureService, default_service
-from VisionMap.python.schemas import ScoreRequest, ScoreResponse, ZoneDecision
+from VisionMap.python.schemas import ScoreRequest, ScoreResponse, TradeSignal, ZoneDecision
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -235,6 +235,29 @@ def warmup() -> None:
         _live.prewarm()
 
 
+def _live_signal(request: ScoreRequest) -> TradeSignal | None:
+    """Entrada gerada pelo VisionMap (regra R1) nesta barra; None = sem setup.
+
+    Qualquer falha do serviço vivo vira `None` (o campo é opcional no
+    contrato): o gate `approve` continua funcionando sozinho.
+    """
+    if _live is None:
+        return None
+    fn = getattr(_live, "r1_signal", None)
+    if fn is None:
+        return None
+    try:
+        payload = fn(symbol=request.symbol, bar_time=request.bar_time)
+    except Exception:
+        return None
+    if not payload:
+        return None
+    try:
+        return TradeSignal(**payload)
+    except Exception:
+        return None
+
+
 def _empty_response(request: ScoreRequest, meta: dict, stem: str,
                     started: float) -> ScoreResponse:
     return ScoreResponse(
@@ -251,6 +274,7 @@ def _empty_response(request: ScoreRequest, meta: dict, stem: str,
         p_none=None,
         score_setup=None,
         approve=False,
+        signal=_live_signal(request),
     )
 
 
@@ -354,6 +378,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
             p_none=top.p_none,
             score_setup=top.score_setup,
             approve=top.approve,
+            signal=_live_signal(request),
         )
 
     #-- fallback legado (servidor sem dados): snapshot do request --------------
@@ -394,4 +419,5 @@ def score(request: ScoreRequest) -> ScoreResponse:
         p_none=top.p_none,
         score_setup=top.score_setup,
         approve=top.approve,
+        signal=_live_signal(request),
     )

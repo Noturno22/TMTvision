@@ -19,11 +19,12 @@ enum StrategyMode
    STRATEGY_MA_CROSS = 3,             // MA Cross (isolated SMA cross/touch)
    STRATEGY_MEAN_REVERSION = 4,       // Mean Reversion (stretch ATR + RSI)
    STRATEGY_HFT      = 5,             // HFT scalp (tick-based, throttled)
-   STRATEGY_GANN     = 6              // Gann map (price/time grid + diagonals)
+   STRATEGY_GANN     = 6,             // Gann map (price/time grid + diagonais)
+   STRATEGY_VISIONMAP = 7             // VisionMap (sinal R1 do zonemap)
 };
 
 input group "=== Strategy Mode ==="
-input StrategyMode InpStrategyMode    = STRATEGY_BOOM;  // Strategy
+input StrategyMode InpStrategyMode    = STRATEGY_VISIONMAP;  // Strategy
 
 //+------------------------------------------------------------------+
 //| AURUM PARAMETERS                                                 |
@@ -275,6 +276,11 @@ input bool   InpAIPaperMode          = false;
 input string InpAIModelVersion       = "";
 input int    InpMaxOrdersPerMinute   = 30;
 input int    InpMaxOrdersPerBar      = 6;
+
+input group "=== VisionMap Strategy (sinal R1) ==="
+input ENUM_TIMEFRAMES InpVisionMapTF = PERIOD_M15;      // TF de avaliacao (paridade c/ modelo)
+input double InpVisionMapMinRR       = 1.5;             // RR minimo (mesmo MIN_RR do backtest)
+input int    InpVisionMapMaxOpenTrades = 1;             // posicoes simultaneas (backtest: 1)
 
 //+------------------------------------------------------------------+
 //| Config validation — call from OnInit                              |

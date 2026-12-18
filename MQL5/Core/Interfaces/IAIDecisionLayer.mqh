@@ -34,4 +34,8 @@ public:
    
    // Predict volatility regime
    virtual double PredictVolatilityRegime(MarketSnapshot &snap) = 0;
+
+   // Entrada GERADA pelo VisionMap (R1) nesta barra.
+   // false = sem setup (padrao: implementacao sem gerador, ex. o stub).
+   virtual bool GetSignal(AISignal &out) const { return false; }
 };

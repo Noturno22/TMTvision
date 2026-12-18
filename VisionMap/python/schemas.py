@@ -96,6 +96,37 @@ class GlobalDecision(BaseModel):
     best_score: float = Field(ge=0.0, le=1.0)
 
 
+class TradeSignal(BaseModel):
+    """Entrada gerada pelo VisionMap (regra R1) — Fase 3.
+
+    Nulo quando não há setup na barra. `approve`/`p_reject` continuam sendo
+    o gate de qualidade; este campo é o GERADOR (entrada, lado, SL, TP).
+    """
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+    side: Literal["buy", "sell"]
+    direction: Literal[-1, 1]
+    entry: float
+    sl: float
+    tp: float
+    rr: float = Field(gt=0.0)
+    level: float
+    zone_id: str
+    source: str = ""
+    entry_bar: int = -1
+
+    @model_validator(mode="after")
+    def _side_matches_direction(self) -> "TradeSignal":
+        if (self.side == "buy") != (self.direction > 0):
+            raise ValueError("side e direction divergem")
+        if self.direction > 0 and not (self.tp > self.entry > self.sl):
+            raise ValueError("long exige tp > entry > sl")
+        if self.direction < 0 and not (self.tp < self.entry < self.sl):
+            raise ValueError("short exige tp < entry < sl")
+        return self
+
+
 class ScoreResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
@@ -116,6 +147,7 @@ class ScoreResponse(BaseModel):
     p_none: float | None = Field(default=None, ge=0.0, le=1.0)
     score_setup: float | None = Field(default=None, ge=0.0, le=1.0)
     approve: bool = False
+    signal: TradeSignal | None = None
 
 
 class ScoreEvent(BaseModel):

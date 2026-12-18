@@ -96,3 +96,50 @@ Sigo no gate 7 (ltf) — último do ciclo?
 5. Veredito → D29 + HEUR-GATES-20261217.md §7 + checklist + handoff + SWEEP-GATES-ltf-20261218.md.
 
 STREAM: regras da equipe em AGENTS.md (raiz) + registro em Colaboradores/ — toda sessão lê ao iniciar; git = cada um só commita os próprios arquivos (nunca git add -A), push só quando o usuário pedir. Streams: A=VisionMap+API (ativa), B=MQL5 (ativa), C=Dashboard (vaga).STREAM A assumida por opencode em 2026-12-18 — Fase 3 PLANO-TREINO-DIAGONAIS-AULA (zone_walker → datasets/aula_xuusd)
+
+--- 2026-12-18 ~13:40 | STREAM A/B | PAUSA - retomar depois ---
+PAUSADO no meio do P2 (VisionMap como estrategia). Estado exato:
+
+JA FEITO E VERDE (alem do commit 6dbe87f da Fase 2b):
+- WebRequest liberado em config/common.ini (WebRequest=1, URL http://127.0.0.1:8000;
+  backup common.ini.bak-webrequest). PRECISA reiniciar o MT5 para valer.
+- RobotConfig.mqh: InpAIFailMode = AI_FAIL_BLOCK (antes STUB).
+- Quan5.ex5 recompilado com build-ea.ps1 (0 errors) - apenas com o fail-mode.
+- P1 COMPLETO e verde: VisionMap/python/tests 194 passed, PythonAI/tests 189 passed.
+  arquivos: VisionMap/python/signal_r1.py (novo), schemas.py (+TradeSignal, +signal),
+  live_features.py (+LiveFeatureService.r1_signal), PythonAI/api/routes/ai.py
+  (+_live_signal, campo signal em 3 ScoreResponse),
+  tests/test_signal_r1.py (novo, 8 testes com paridade vs gen_mode_heuristic),
+  tests/test_ai_route.py (+4).
+
+P2 INCOMPLETO - fontes MQL5 alteradas, NAO compiladas ainda:
+- Core/Types/Types.mqh: struct AISignal + VISIONMAP_MAGIC=123466 (feito, completo).
+- Core/Interfaces/IAIDecisionLayer.mqh: virtual GetSignal(AISignal&) default false (feito).
+- Config/RobotConfig.mqh: STRATEGY_VISIONMAP=7 no enum; InpStrategyMode default =
+  STRATEGY_VISIONMAP; inputs InpVisionMapTF/InpVisionMapMinRR/InpVisionMapMaxOpenTrades (feito).
+- AI/PythonBridgeAI.mqh: SignalObject/ClearSignal/ParseSignal + ClearSignal() no
+  inicio de RequestScore (PARCIAL - faltam 3 coisas, ver abaixo).
+
+FALTA NO PythonBridgeAI.mqh (proximo passo exato):
+1. chamar ParseSignal(payload) no fim do caminho de sucesso de RequestScore
+   (antes de m_hasScore = true; return true;).
+2. override bool GetSignal(AISignal &out) const { out = m_signal; return m_signal.valid; }
+3. ClearSignal() no construtor.
+
+DEPOIS (ordem do P2/P3):
+4. novo MQL5/Engines/VisionMapStrategyEngine.mqh (padrao CMACrossStrategyEngine:
+   IEntryStrategy, SetEnabled, Evaluate monta TradeSignal a partir de g_ai.GetSignal).
+5. Quan5.mq5: #include + g_visionMap; seed runVisionMap/confVisionMap em g_rtFlags;
+   SetEnabled em ApplyRuntimeConfig; MOVER o bloco aiReady para ANTES da avaliacao
+   dos engines e adicionar g_ai.ScoreSetup(aiSnap, aiTrend) para aquecer o cache
+   (hoje o sinal so existe apos Approve no loop - sem isso Evaluate() nao ve sinal);
+   cands[7] -> cands[8] com VISIONMAP/VISIONMAP_MAGIC; StrategyName case;
+   active strategies + status JSON (flags e array strategies).
+6. Control/ControlChannel.mqh: runVisionMap/confVisionMap em RuntimeFlags,
+   MergeFlag, flagKeys.
+7. Dashboard: lib/types.ts Flags, screens/StrategyScreen.tsx META+ORDER,
+   PythonAI/api/routes/control.py + schemas.py (lista de flags).
+8. Recompilar (build-ea.ps1), rodar suites, validar no tester.
+
+DICA: nao usar git add -A (working tree tem streams de outros devs sujos).
+Commit do P1 sozinho: git add VisionMap/python PythonAI/api

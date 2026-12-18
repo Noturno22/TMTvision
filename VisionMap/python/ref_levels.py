@@ -30,6 +30,37 @@ REF_LEVELS_BIG_VIEW = [
     3507.173, 3487.836, 3472.469, 3445.004,
 ]
 
+# Aula "1. XUUSD h1 ..." (diagonais 2026-12-18): 13 refs do eixo direito.
+# Montagem + fit de extrapolação (a=-1.158917, b=4131.5025) arbitrou leituras
+# deslocadas 1 caixa; fit full 12 pts (sem a tracejada y=373) resíduo máx 4.96.
+# Não reusar REF_LEVELS_BIG_VIEW (divergem em 3745/3667/3588).
+REF_LEVELS_XUUSD_AULA = [
+    3962.441, 3909.175, 3827.640, 3745.732, 3727.363, 3698.830,
+    3693.521, 3667.365, 3646.684, 3626.645, 3608.050, 3588.338, 3562.042,
+]
+
+# Âncoras de tempo da aula (pixels medidos; caixas B1/B3/B4 centradas ±0.2 px).
+TIME_ANCHORS_XUUSD_AULA = [
+    (53.0, "2026-11-09T00:00:00+00:00"),
+    (141.7, "2026-11-10T00:00:00+00:00"),
+    (505.5, "2026-11-16T01:00:00+00:00"),
+    (592.5, "2026-11-17T00:00:00+00:00"),
+    (681.5, "2026-11-18T00:00:00+00:00"),
+    (772.0, "2026-11-19T00:00:00+00:00"),
+    (846.5, "2026-11-19T19:00:00+00:00"),
+    (948.0, "2026-11-22T23:00:00+00:00"),
+    (1042.0, "2026-11-24T00:00:00+00:00"),
+    (1132.0, "2026-11-25T00:00:00+00:00"),
+]
+
+# Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
+# a linha vertical do professor (x=844, col_den=0.934) engana a borda direita;
+# gráfico real termina em x=1137 (gap 0.01 em 1138). Só (x0,y0,x1,y1) — y1=552
+# é estável (detectado igual com x1=843/1137/1190).
+ROI_OVERRIDES = {
+    "xuusd h1": (0, 0, 1137, 552),
+}
+
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
 TIME_ANCHORS = [
     (1, "2026-11-25T00:00:00+00:00"),
@@ -47,6 +78,7 @@ TIME_ANCHORS_BIG_VIEW = [
 # Dispatch por substring do stem (lowercase) — D16.
 _MAP_DISPATCH = {
     "mapa big view": (REF_LEVELS_BIG_VIEW, TIME_ANCHORS_BIG_VIEW),
+    "xuusd h1": (REF_LEVELS_XUUSD_AULA, TIME_ANCHORS_XUUSD_AULA),
 }
 
 
@@ -57,3 +89,12 @@ def map_calibration(path):
         if needle in key:
             return calibration
     return REF_LEVELS, TIME_ANCHORS
+
+
+def map_roi(path):
+    """`(x0, y0, x1, y1)` de override do mapa, ou None (usar detect_chart_roi)."""
+    key = Path(str(path)).stem.lower()
+    for needle, roi in ROI_OVERRIDES.items():
+        if needle in key:
+            return roi
+    return None

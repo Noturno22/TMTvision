@@ -164,3 +164,86 @@ def test_score_falls_back_when_live_unavailable(monkeypatch, tmp_path: Path):
     assert response.decisions
     assert response.decisions[0].zone_id == "z1"
     assert response.approve is True
+
+
+_R1_PAYLOAD = {
+    "side": "buy", "direction": 1, "entry": 2041.0, "sl": 2038.5,
+    "tp": 2046.0, "rr": 2.0, "level": 2040.0, "zone_id": "H0",
+    "source": "zonemap", "entry_bar": 42,
+}
+
+
+class _SignalLive(_StubLive):
+    """Servico vivo que tambem expoe o gerador R1 (Fase 3)."""
+
+    def __init__(self, rows, payload):
+        super().__init__(rows)
+        self._payload = payload
+        self.signal_calls = []
+
+    def r1_signal(self, **kwargs):
+        self.signal_calls.append(kwargs)
+        return self._payload
+
+
+def test_score_includes_signal_from_live_service(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), {"version": "2"}, "zone_model_v2"))
+    stub = _SignalLive([_live_row()], dict(_R1_PAYLOAD))
+    monkeypatch.setattr(ai, "_live", stub)
+
+    response = ai.score(ScoreRequest(symbol="XAUUSDm", price=2041.0,
+                                     atr14=5.0,
+                                     bar_time="2026.12.17 20:40:00"))
+
+    assert stub.signal_calls, "gerador R1 não foi chamado"
+    assert stub.signal_calls[0]["symbol"] == "XAUUSDm"
+    assert response.signal is not None
+    assert response.signal.side == "buy"
+    assert response.signal.zone_id == "H0"
+    assert response.signal.tp > response.signal.entry > response.signal.sl
+    # gate continua independente do gerador
+    assert response.approve is True
+
+
+def test_score_signal_none_when_no_setup(monkeypatch, tmp_path: Path):
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), {"version": "2"}, "zone_model_v2"))
+    monkeypatch.setattr(ai, "_live", _SignalLive([_live_row()], None))
+
+    response = ai.score(ScoreRequest(price=2041.0, atr14=5.0))
+    assert response.signal is None
+    assert response.approve is True
+
+
+def test_score_signal_none_when_live_has_no_r1_method(monkeypatch,
+                                                      tmp_path: Path):
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), {"version": "2"}, "zone_model_v2"))
+    monkeypatch.setattr(ai, "_live", _StubLive([_live_row()]))
+
+    response = ai.score(ScoreRequest(price=2041.0, atr14=5.0))
+    assert response.signal is None
+
+
+def test_score_signal_survives_live_failure(monkeypatch, tmp_path: Path):
+    """Exceção no serviço vivo vira signal=None (gate segue funcionando)."""
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), {"version": "2"}, "zone_model_v2"))
+
+    class _BoomLive(_StubLive):
+        def r1_signal(self, **kw):
+            raise RuntimeError("mapa corrompido")
+
+    monkeypatch.setattr(ai, "_live", _BoomLive([_live_row()]))
+    response = ai.score(ScoreRequest(price=2041.0, atr14=5.0))
+    assert response.signal is None
+    assert response.approve is True

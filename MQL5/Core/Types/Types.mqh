@@ -128,6 +128,23 @@ struct TradeSignal
    string     reason;
 };
 
+// Entrada GERADA pelo VisionMap (campo `signal` do POST /ai/score, Fase 3).
+// O servidor calcula a R1 (zona + reacao) e manda entry/sl/tp prontos; o EA
+// so monta o TradeSignal. `valid=false` = sem setup nesta barra.
+struct AISignal
+{
+   bool   valid;
+   int    direction;   // +1 long / -1 short
+   double entry;
+   double sl;
+   double tp;
+   double rr;
+   double level;       // preco da zona tocada
+   string zoneId;
+   string source;
+   long   entryBar;    // indice da barra M15 fechada no servidor
+};
+
 // Risk decision output from RiskEngine
 struct RiskDecision
 {
@@ -164,13 +181,14 @@ struct RiskDecision
 #define AURUM_MAGIC         123462
 #define PULLBACK_MAGIC      123463
 #define GANN_MAGIC          123464
+#define VISIONMAP_MAGIC     123466
 
 inline bool IsRobotMagic(const long m)
 {
    return (m == BOOM_LONG_MAGIC || m == BOOM_SCALP_MAGIC || m == BOOM_CYCLE_MAGIC ||
            m == HFT_MAGIC || m == HFT_SWING_MAGIC || m == MA_CROSS_MAGIC ||
            m == MEAN_REVERSION_MAGIC || m == AURUM_MAGIC || m == PULLBACK_MAGIC ||
-           m == GANN_MAGIC);
+           m == GANN_MAGIC || m == VISIONMAP_MAGIC);
 }
 
 inline bool IsHftMagic(const long m)

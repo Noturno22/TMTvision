@@ -13,6 +13,7 @@ import pandas as pd
 
 try:
     from .axis_calibration import (
+        ROI,
         ExtractConfig,
         PriceFit,
         detect_chart_roi,
@@ -25,6 +26,7 @@ try:
     )
 except ImportError:
     from axis_calibration import (
+        ROI,
         ExtractConfig,
         PriceFit,
         detect_chart_roi,
@@ -50,10 +52,17 @@ def _safe_stem(name: str) -> str:
 
 
 def load_map_calibration(path):
-    """(ref_levels, time_anchors) por mapa — dispatch D16 (default: principal)."""
+    """`(ref_levels, time_anchors)` por mapa — dispatch D16 (default: principal)."""
     from VisionMap.python.ref_levels import map_calibration
 
     return map_calibration(path)
+
+
+def load_map_roi(path):
+    """`(x0, y0, x1, y1)` de override por mapa (D17), ou None."""
+    from VisionMap.python.ref_levels import map_roi
+
+    return map_roi(path)
 
 
 def _angdiff(a, b):
@@ -404,6 +413,10 @@ def extract_zones(
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     h, w = img.shape[:2]
     roi = detect_chart_roi(gray, cfg)
+    if isinstance(source, (str, Path)):
+        override = load_map_roi(source)
+        if override is not None:
+            roi = ROI(*override)
 
     h_lines = detect_horizontal_lines(gray, roi, cfg)
     v_lines = detect_vertical_lines(gray, roi, cfg)

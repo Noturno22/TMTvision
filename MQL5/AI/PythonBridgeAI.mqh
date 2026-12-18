@@ -126,6 +126,96 @@ private:
    bool              m_failBlock;
    string            m_modelPin;
    bool              m_guardBlock;
+   AISignal          m_signal;      // entrada gerada pelo servidor (R1)
+
+   //+------------------------------------------------------------------+
+   //| Extrai o objeto `signal` do payload; "" se ausente ou null       |
+   //+------------------------------------------------------------------+
+   string SignalObject(const string payload)
+   {
+      const int pos = StringFind(payload, "\"signal\":");
+      if(pos < 0)
+         return "";
+      int i = pos + 9;
+      const int n = StringLen(payload);
+      while(i < n)
+      {
+         ushort ch = StringGetCharacter(payload, i);
+         if(ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n')
+            break;
+         i++;
+      }
+      if(i >= n || StringGetCharacter(payload, i) != '{')
+         return "";                       // "signal":null ou malformado
+      int depth = 0;
+      const int start = i;
+      for(int j = i; j < n; j++)
+      {
+         const ushort ch = StringGetCharacter(payload, j);
+         if(ch == '{') depth++;
+         else if(ch == '}')
+         {
+            depth--;
+            if(depth == 0)
+               return StringSubstr(payload, start, j - start + 1);
+         }
+      }
+      return "";
+   }
+
+   //+------------------------------------------------------------------+
+   //| Zera o sinal (sem setup / servico desligado / falha)             |
+   //+------------------------------------------------------------------+
+   void ClearSignal()
+   {
+      m_signal.valid     = false;
+      m_signal.direction = 0;
+      m_signal.entry     = 0.0;
+      m_signal.sl        = 0.0;
+      m_signal.tp        = 0.0;
+      m_signal.rr        = 0.0;
+      m_signal.level     = 0.0;
+      m_signal.zoneId    = "";
+      m_signal.source    = "";
+      m_signal.entryBar  = -1;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Le `signal` do payload; so aceita geometria consistente           |
+   //+------------------------------------------------------------------+
+   void ParseSignal(const string payload)
+   {
+      ClearSignal();
+      const string obj = SignalObject(payload);
+      if(obj == "")
+         return;
+      const string side = JsonString(obj, "side", "");
+      int dir = (int)JsonNumber(obj, "direction", 0);
+      if(side == "buy")       dir = 1;
+      else if(side == "sell") dir = -1;
+      if(dir == 0)
+         return;
+      const double entry = JsonNumber(obj, "entry", 0.0);
+      const double sl    = JsonNumber(obj, "sl", 0.0);
+      const double tp    = JsonNumber(obj, "tp", 0.0);
+      const double rr    = JsonNumber(obj, "rr", 0.0);
+      if(!(entry > 0.0 && sl > 0.0 && tp > 0.0 && rr > 0.0))
+         return;
+      if(dir > 0 && !(tp > entry && entry > sl)) return;
+      if(dir < 0 && !(tp < entry && entry < sl)) return;
+
+      m_signal.valid     = true;
+      m_signal.direction = dir;
+      m_signal.entry     = entry;
+      m_signal.sl        = sl;
+      m_signal.tp        = tp;
+      m_signal.rr        = rr;
+      m_signal.level     = JsonNumber(obj, "level", 0.0);
+      m_signal.zoneId    = JsonString(obj, "zone_id", "");
+      m_signal.source    = JsonString(obj, "source", "");
+      m_signal.entryBar  = (long)JsonNumber(obj, "entry_bar", -1.0);
+   }
+
 
    bool IsGuardDetail(const string detail)
    {
@@ -166,6 +256,7 @@ private:
       m_lastError = "";
       m_lastStatus = 0;
       m_guardBlock = false;
+      ClearSignal();          // sem sinal novo = sem entrada (nao reaproveita o anterior)
       if(!m_enabled)
       {
          m_cachedApprove = true;
@@ -239,6 +330,7 @@ private:
          ApplyGuardBlock("version_pin_mismatch");
          return false;
       }
+      ParseSignal(payload);
       m_hasScore = true;
       return true;
    }
@@ -271,11 +363,18 @@ public:
       m_cachedPred = "NONE";
       m_cachedModel = "unknown";
       m_cachedLatency = 0.0;
-      m_lastError = "";
-      m_lastStatus = 0;
-   }
+       m_lastError = "";
+       m_lastStatus = 0;
+       ClearSignal();
+    }
 
-   void SetEnabled(const bool enabled) override
+    bool GetSignal(AISignal &out) const override
+    {
+       out = m_signal;
+       return m_signal.valid;
+    }
+
+    void SetEnabled(const bool enabled) override
    {
       m_enabled = enabled;
    }

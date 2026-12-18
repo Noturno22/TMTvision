@@ -1,6 +1,6 @@
 # PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
 
-> **Status: SALVO 2026-12-18 — Fase 1 EM ANDAMENTO, medições feitas, pausada p/ continuação.**
+> **Status: 2026-12-18 — Fases 1 e 2 CONCLUÍDAS (zonemap da aula gerado e válido). Próxima: Fase 3 (dataset).**
 > Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
 > Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
 > nas diagonais: cada reação, números de toque e manipulações.
@@ -69,12 +69,25 @@ Parcial (confirmar medição completa):
 
 ---
 
-## Estado da sessão 2026-12-18 — Fase 1 (medições PRONTAS, código ainda NÃO alterado)
+## Estado da sessão 2026-12-18 — Fases 1 e 2 CONCLUÍDAS
 
-> `ref_levels.py` **inalterado**. Próximo passo = montar `REF_LEVELS_XUUSD_AULA`
-> + `TIME_ANCHORS_XUUSD_AULA` + dispatch e rodar os gates.
-> **Transcrição de preços RESOLVIDA** (montagem lida + fit de extrapolação arbitrou
-> leituras deslocadas de 1 caixa). Só falta decidir o BUG DE ROI (abaixo).
+> **Fase 1 feita:** `REF_LEVELS_XUUSD_AULA` (13) + `TIME_ANCHORS_XUUSD_AULA` (10)
+> + dispatch `"xuusd h1"` + **`ROI_OVERRIDES`/`map_roi`** (decisão (c) do bug de ROI:
+> override `(0,0,1137,552)` só na aula — `detect_chart_roi` intocado).
+> **Fase 2 feita:** `zonemap_xuusd_aula.json` gerado — `REF 13/13 rate=1.0 passed=True
+> H=12 V=6 D=11 Z=0`, `time_range 2026-11-08T00:21Z → 2026-11-25T01:21Z`,
+> `ZoneMapSource.active()` = **1110/1196 barras (92.8%)** da janela 09–25 nov
+> (86 inativas = 25 nov 01:30+ → **fora do gráfico**, correto).
+> `pytest` = **183 passed**. Limitação conhecida (mesma do D16): fit de tempo linear
+> em relógio de parede vs eixo x em tempo de pregão → resíduos até ±22h no meio da
+> janela; pontas 09→25 corretas.
+
+### Bugs resolvidos nesta sessão
+
+- **ROI (decisão (c) do usuário):** override por mapa em `ref_levels.ROI_OVERRIDES`
+  aplicado em `zone_extractor.extract_zones` via `load_map_roi`. x1: 843 → 1137;
+  `time_range` deixou de truncar em 20 nov; D subiu 9 → 11. Opção (a) (corrigir
+  `detect_chart_roi` global) ficou de fora — se voltar, exigir validação dos 3 mapas.
 
 ### Eixo de tempo — MEDIDO (modelo fechado)
 
@@ -101,16 +114,17 @@ Parcial (confirmar medição completa):
 - Rodapé completo lido: `Mon 09 Nov '26 00:00 | 10 | Tue 10 Nov 18:00 | Wed 11 Nov 18:00 |
   Thu 12 Nov 18:00 | Mon 16 Nov 01:00 | 17 | 18 | 19 | Thu 19 Nov 19:00 | 22 | 24 | 25`.
 
-### ⚠️ BUG DE ROI DESCoberto (decisão necessária antes da Fase 2)
+### ✅ BUG DE ROI — RESOLVIDO (opção (c), usuário 2026-12-18)
 
 - `detect_chart_roi` devolve **x1=843** porque a **linha vertical do professor em x=844**
-  (`col_den=0.934`) engana a borda direita. Gráfico real vai até **x≈1137** (última barra ≈1140).
-- Impacto: `time_range` terminaria ~**19 nov 19:00** (barras 20–25 nov fora do `active()`);
-  h_lines truncadas em 843 (ângulos das diagonais errados).
-- Aceite da Fase 2 ("time_range cobre 09→25 nov") **só passa corrigindo o ROI**.
-- Opções: (a) corrigir `detect_chart_roi` (global — risco p/ principal/big view; verificar se
-  imagens deles têm linhas verticais de altura total); (b) aceitar janela truncada;
-  (c) override de ROI por mapa. **Perguntar ao usuário.**
+  (`col_den=0.934`) engana a borda direita. Gráfico real vai até **x=1137** (gap 0.01
+  em 1138; eixo de preço 1139+). `y1=552` estável (detectado igual com x1=843/1137/1190).
+- **Solução: (c)** — `ROI_OVERRIDES = {"xuusd h1": (0,0,1137,552)}` em `ref_levels.py`
+  + `map_roi(path)` + aplicação em `extract_zones` (via `load_map_roi`). Detector intocado.
+- Descartadas: (b) reprova aceite da Fase 2; (a) global — testada empiricamente (regra
+  atual acha borda nos outros 2 mapas porque as bordas deles **são** densas; a da aula
+  não é), fica registrada como tarefa futura se aparecer mapa com borda não-densa.
+- Resultado: `time_range` 08 nov → **25 nov 01:21** ✓; D 9 → **11**.
 
 ### Eixo de preços — RESOLVIDO (montagem + fit arbitraram)
 
@@ -139,8 +153,8 @@ montagem + extrapolação do fit top (a=-1.158917, b=4131.5025, resíduos <0.6) 
   por contagem de pixels (y377-379: 293 dark; y373: só ~2 dark <100, linha clara/tracejada).
 - Fit full 12 pts (sem G): **max resíduo 4.96** (<10 ✓). Com G em373.5: resíduo ≈0.
 - Caixas pretas do rodapé de tempo: centradas ✓ (validação anterior).
-- Detector `detect_horizontal_lines` acha13 linhas (não acha a tracejada y373) →
-  match_rate refs: 12/13 ≈ 0.92 ≥ 0.7 ✓ (ref y373 fica sem match, ok).
+- Detector `detect_horizontal_lines` acha 13 candidatas (não acha a tracejada y373) →
+  extração final: **match_rate 13/13 = 1.0** (fit casou todas as refs; H=12, discarded=1).
 
 ---
 
@@ -151,6 +165,7 @@ montagem + extrapolação do fit top (a=-1.158917, b=4131.5025, resíduos <0.6) 
 **Arquivos:**
 - `VisionMap/python/ref_levels.py` — **só adicionar** entrada no `_MAP_DISPATCH` (não alterar big view)
 - Alternativa isolamento total: `VisionMap/python/ref_levels_aula.py` + teste
+- **Feito além do previsto (decisão (c)):** `ROI_OVERRIDES` + `map_roi()` no mesmo arquivo
 
 **Conteúdo:**
 1. `REF_LEVELS_XUUSD_AULA` — transcrição manual dos rótulos do eixo direito (medir no PNG)
@@ -158,8 +173,9 @@ montagem + extrapolação do fit top (a=-1.158917, b=4131.5025, resíduos <0.6) 
 3. Dispatch chave tipo `"xuusd h1"` / `"1. xuusd"` → **não colide** com `"mapa big view"`
 
 **Aceite:**
-- [ ] `map_calibration("magic/diagonais/1. XUUSD h1 ....png")` devolve refs/anchors próprios
-- [ ] Teste: big view e mapa principal **inalterados** (`pytest` verde)
+- [x] `map_calibration("magic/diagonais/1. XUUSD h1 ....png")` devolve refs/anchors próprios
+- [x] Teste: big view e mapa principal **inalterados** (`pytest` verde — 183 passed;
+      testes novos `test_map_calibration_dispatch_aula_xuusd` e `test_map_roi_override_somente_aula`)
 
 ### Fase 2 — ZoneMap da aula (válido)
 
@@ -168,10 +184,11 @@ montagem + extrapolação do fit top (a=-1.158917, b=4131.5025, resíduos <0.6) 
 ```
 
 **Aceite:**
-- [ ] `validation.passed = true` (match_rate ≥ 0.7)
-- [ ] `time_range` cobre **2026-11-09 → 2026-11-25**
-- [ ] `price_scale` estável; **D ≥ 9** diagonais
-- [ ] `ZoneMapSource.active(i)` verdadeiro nas barras M15 da janela
+- [x] `validation.passed = true` (match_rate = **1.0**, 13/13)
+- [x] `time_range` cobre **2026-11-09 → 2026-11-25** (`08 nov 00:21Z → 25 nov 01:21Z`)
+- [x] `price_scale` estável (a=-1.158512, b=4131.7604); **D = 11** ≥ 9 diagonais
+- [x] `ZoneMapSource.active(i)` verdadeiro nas barras M15 da janela
+      (**1110/1196 = 92.8%**; 86 inativas = 25 nov 01:30+ = fim do gráfico)
 
 ### Fase 3 — Dataset da janela (opção A)
 
@@ -242,7 +259,7 @@ Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before
 ### Fase 6 — Persistência (contínuo)
 
 - [x] Este plano salvo em `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md`
-- [ ] Atualizar checkboxes por fase durante a execução
+- [x] Atualizar checkboxes por fase durante a execução (Fases 1–2 marcadas 2026-12-18)
 - [ ] Artefatos identificados: calibração, `zonemap_xuusd_aula.json`, `datasets/aula_xuusd/*`, `output/aula/*`, métricas
 
 ---

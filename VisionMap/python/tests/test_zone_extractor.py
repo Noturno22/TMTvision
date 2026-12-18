@@ -13,8 +13,11 @@ from VisionMap.python.axis_calibration import (
 from VisionMap.python.ref_levels import (
     REF_LEVELS,
     REF_LEVELS_BIG_VIEW,
+    REF_LEVELS_XUUSD_AULA,
     TIME_ANCHORS_BIG_VIEW,
+    TIME_ANCHORS_XUUSD_AULA,
     map_calibration,
+    map_roi,
 )
 from VisionMap.python.zone_extractor import (
     _chart_center,
@@ -268,6 +271,33 @@ def test_map_calibration_dispatch_por_imagem():
         default_refs, default_anchors = map_calibration(path)
         assert default_refs is REF_LEVELS
         assert default_anchors is not TIME_ANCHORS_BIG_VIEW
+
+
+def test_map_calibration_dispatch_aula_xuusd():
+    aula = ("magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se "
+            "treinar e mostar o quanto lucrativa is .png")
+    refs, anchors = map_calibration(aula)
+    assert refs is REF_LEVELS_XUUSD_AULA
+    assert anchors is TIME_ANCHORS_XUUSD_AULA
+    assert len(refs) == 13
+    assert refs == sorted(refs, reverse=True)
+    assert len(anchors) == 10
+    # case-insensitive
+    assert map_calibration(aula.upper())[0] is REF_LEVELS_XUUSD_AULA
+    # principal e big view inalterados
+    assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
+    assert map_calibration("magic/mapa big view.png")[0] is REF_LEVELS_BIG_VIEW
+
+
+def test_map_roi_override_somente_aula():
+    aula = ("magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se "
+            "treinar e mostar o quanto lucrativa is .png")
+    assert map_roi(aula) == (0, 0, 1137, 552)
+    assert map_roi("MAGIC\\DIAGONAIS\\1. XUUSD H1 ....PNG") == (0, 0, 1137, 552)
+    # sem override nos mapas existentes
+    assert map_roi("magic/mapa até 21 dez.png") is None
+    assert map_roi("magic/mapa big view.png") is None
+    assert map_roi("outra imagem qualquer.png") is None
 
 
 def _grid_with_diagonal(size=401):

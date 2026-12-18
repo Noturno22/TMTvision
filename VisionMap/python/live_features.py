@@ -327,6 +327,42 @@ class LiveFeatureService:
             })
         return rows
 
+    #-- sinal R1 (gerador, Fase 3) -------------------------------------------
+    def r1_signal(self, *, symbol: str, bar_time) -> dict | None:
+        """Sinal R1 da última barra FECHADA <= `bar_time`.
+
+        Retorna o payload de `signal_r1.signal_payload` quando há setup,
+        ou `None` quando não há (serviço indisponível, `bar_time` fora do
+        range do mapa, barra ainda em formação, `source.active()` falso ou
+        simplesmente sem setup nesta barra). Mesma regra do backtest
+        (`gen_mode_heuristic`), garantida por teste de paridade.
+        """
+        from VisionMap.python.signal_r1 import (
+            heuristic_signal_at,
+            signal_payload,
+        )
+
+        try:
+            if not self._refresh(symbol):
+                return None
+        except Exception:
+            return None
+
+        assert self._m15 is not None and self._source is not None
+        assert self._builder is not None
+        source = self._source
+        ts = _naive(bar_time) if bar_time is not None else None
+        if ts is not None and (
+                (source.t0 is not None and ts < source.t0) or
+                (source.t1 is not None and ts > source.t1)):
+            return None
+        i = resolve_closed_index(self._m15.index, bar_time)
+        if i is None or not source.active(i):
+            return None
+        sig = heuristic_signal_at(self._builder, source,
+                                  self._builder.atr14, i)
+        return signal_payload(sig)
+
 
 def default_service(root: str | Path | None = None) -> LiveFeatureService | None:
     """Service padrão apontando para o zonemap ativo; None se ausente."""

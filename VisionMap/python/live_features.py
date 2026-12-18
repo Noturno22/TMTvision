@@ -1,0 +1,336 @@
+"""Features ao vivo no servidor — Opção A (data-contracts.md §4).
+
+O `/ai/score` monta as 22 features com o MESMO `FeatureBuilder` do walker:
+histórico M15/H1 + `ZoneMapSource` (zonemap desenhado). O EA manda só o
+snapshot (símbolo, bar_time, price, atr14); o servidor calcula tudo.
+
+Contrato de disponibilidade do `score_rows`:
+- `None` → serviço indisponível (sem dados/MT5/mapa) → rota cai no
+  caminho legado degradado (features do request)
+- `[]`  → mapa carregado mas sem zonas acionáveis nesta barra
+  (fora de `time_range` / `validation.passed` / filtro de distância)
+- `[...]` → uma entrada por zona×barra, features na ordem de
+  `FEATURE_COLUMNS` (paridade com `zone_walker.iter_rows`)
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Protocol
+
+import pandas as pd
+
+from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder
+from VisionMap.python.labels import N_LABEL_BARS
+from VisionMap.python.zone_sources import ZoneMapSource
+from VisionMap.python.zone_walker import MAX_DIST_ATR
+
+M15_MIN_BARS = 30
+DEFAULT_M15_COUNT = 1500
+DEFAULT_H1_COUNT = 600
+
+
+class BarsProvider(Protocol):
+    def m15(self, symbol: str, count: int) -> pd.DataFrame: ...
+    def h1(self, symbol: str, count: int) -> pd.DataFrame: ...
+
+
+def _naive(ts) -> pd.Timestamp:
+    t = pd.Timestamp(ts)
+    return t.tz_localize(None) if t.tzinfo is not None else t
+
+
+def drop_forming_bar(df: pd.DataFrame, *, minutes: int = 15,
+                     now: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Remove a barra em formação (ainda não fechada)."""
+    if df.empty:
+        return df
+    now = now or pd.Timestamp.now()
+    last = _naive(df.index[-1])
+    if last + pd.Timedelta(minutes=minutes) > _naive(now):
+        return df.iloc[:-1]
+    return df
+
+
+def resolve_closed_index(times: pd.DatetimeIndex, bar_time) -> int | None:
+    """Índice da última barra FECHADA com open <= bar_time.
+
+    `bar_time` do EA = open da barra em formação (`iTime(...,0)`); nesse caso
+    a anterior (fechada) é a correta — paridade com o walker (só fechadas).
+    """
+    if bar_time is None or len(times) == 0:
+        return None
+    ts = _naive(bar_time)
+    idx = int(times.searchsorted(ts, side="right")) - 1
+    if idx < 0:
+        return None
+    return idx
+
+
+class StaticBarsProvider:
+    """Provider em memória (testes / CSV já carregado)."""
+
+    def __init__(self, m15: pd.DataFrame, h1: pd.DataFrame | None = None,
+                 *, drop_forming: bool = False):
+        self._m15 = m15
+        self._h1 = h1
+        self._drop = drop_forming
+
+    def m15(self, symbol: str, count: int) -> pd.DataFrame:
+        df = self._m15
+        if self._drop:
+            df = drop_forming_bar(df)
+        return df.tail(count).copy()
+
+    def h1(self, symbol: str, count: int) -> pd.DataFrame:
+        if self._h1 is None:
+            return pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+                index=pd.DatetimeIndex([]),
+            )
+        return self._h1.tail(count).copy()
+
+
+class Mt5BarsProvider:
+    """Barras do MT5 terminal local; fallback opcional para CSVs do dataset."""
+
+    def __init__(self, terminal_path: str | None = None,
+                 csv_m15: str | Path | None = None,
+                 csv_h1: str | Path | None = None):
+        self._terminal_path = terminal_path
+        self._csv_m15 = Path(csv_m15) if csv_m15 else None
+        self._csv_h1 = Path(csv_h1) if csv_h1 else None
+        self._mt5 = None
+
+    def _api(self):
+        if self._mt5 is not None:
+            return self._mt5
+        import MetaTrader5 as mt5
+
+        ok = mt5.initialize() if not self._terminal_path else \
+            mt5.initialize(path=self._terminal_path)
+        if not ok and self._terminal_path is None:
+            try:
+                from api.mt5_client import TERMINAL_PATH
+
+                ok = mt5.initialize(path=TERMINAL_PATH)
+            except Exception:
+                ok = False
+        if not ok:
+            raise ConnectionError(f"MT5 init falhou: {mt5.last_error()}")
+        self._mt5 = mt5
+        return mt5
+
+    def _fetch(self, symbol: str, timeframe: int, count: int) -> pd.DataFrame:
+        from datetime import datetime as _dt
+
+        mt5 = self._api()
+        mt5.symbol_info(symbol)
+        rates = mt5.copy_rates_from_pos(symbol, timeframe, 0, count)
+        if rates is None or len(rates) == 0:
+            raise ConnectionError(f"copy_rates falhou: {mt5.last_error()}")
+        idx = pd.DatetimeIndex(
+            [_dt.fromtimestamp(int(t)) for t in rates["time"]]
+        )
+        df = pd.DataFrame(
+            {
+                "open": rates["open"].astype(float),
+                "high": rates["high"].astype(float),
+                "low": rates["low"].astype(float),
+                "close": rates["close"].astype(float),
+                "volume": rates["tick_volume"].astype(float),
+            },
+            index=idx,
+        )
+        df = df[~df.index.duplicated(keep="last")].sort_index()
+        # copy_rates inclui a barra em formação (última) — walker só usa fechadas
+        minutes = {mt5.TIMEFRAME_M15: 15, mt5.TIMEFRAME_H1: 60}.get(timeframe, 15)
+        return drop_forming_bar(df, minutes=minutes)
+
+    def _csv(self, path: Path | None, count: int) -> pd.DataFrame | None:
+        if path is None or not path.is_file():
+            return None
+        from VisionMap.python.market_data import load_mt5_csv
+
+        return load_mt5_csv(path).tail(count).copy()
+
+    def m15(self, symbol: str, count: int) -> pd.DataFrame:
+        try:
+            return self._fetch(symbol, self._api().TIMEFRAME_M15, count)
+        except Exception:
+            df = self._csv(self._csv_m15, count)
+            if df is not None and len(df) >= M15_MIN_BARS:
+                return df
+            raise
+
+    def h1(self, symbol: str, count: int) -> pd.DataFrame:
+        try:
+            return self._fetch(symbol, self._api().TIMEFRAME_H1, count)
+        except Exception:
+            df = self._csv(self._csv_h1, count)
+            if df is not None and len(df) >= M15_MIN_BARS:
+                return df
+            return pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+                index=pd.DatetimeIndex([]),
+            )
+
+
+class LiveFeatureService:
+    """Calcula as 22 features ao vivo com paridade ao walker."""
+
+    def __init__(
+        self,
+        zonemap_path: str | Path,
+        provider: BarsProvider | None = None,
+        *,
+        m15_count: int = DEFAULT_M15_COUNT,
+        h1_count: int = DEFAULT_H1_COUNT,
+        max_dist_atr: float = MAX_DIST_ATR,
+        n_label: int = N_LABEL_BARS,
+        dataset_dir: str | Path | None = None,
+    ):
+        self.zonemap_path = Path(zonemap_path)
+        self.m15_count = int(m15_count)
+        self.h1_count = int(h1_count)
+        self.max_dist_atr = float(max_dist_atr)
+        self.n_label = int(n_label)
+        # zones/zonemap_ref.json -> parents[3] = raiz do repo
+        dataset_dir = Path(dataset_dir) if dataset_dir else (
+            self.zonemap_path.parents[3] / "dataset"
+            if len(self.zonemap_path.parents) > 3 else None
+        )
+        self._provider = provider or Mt5BarsProvider(
+            csv_m15=(dataset_dir / "XAUUSD_M15.csv") if dataset_dir else None,
+            csv_h1=(dataset_dir / "XAUUSD_H1.csv") if dataset_dir else None,
+        )
+        self._cache_key: tuple | None = None
+        self._m15: pd.DataFrame | None = None
+        self._h1: pd.DataFrame | None = None
+        self._source: ZoneMapSource | None = None
+        self._builder: FeatureBuilder | None = None
+        self._label_cache: dict = {}
+
+    #-- cache por barra nova --------------------------------------------------
+    def _zonemap_mtime(self) -> float:
+        try:
+            return self.zonemap_path.stat().st_mtime_ns
+        except OSError:
+            return -1
+
+    def _refresh(self, symbol: str) -> bool:
+        if not self.zonemap_path.is_file():
+            return False
+        m15 = self._provider.m15(symbol, self.m15_count)
+        h1 = self._provider.h1(symbol, self.h1_count)
+        if m15 is None or len(m15) < M15_MIN_BARS:
+            return False
+        h1 = h1 if h1 is not None and len(h1) else None
+        key = (
+            str(m15.index[-1]),
+            str(h1.index[-1]) if h1 is not None and len(h1) else "",
+            self._zonemap_mtime(),
+        )
+        if key == self._cache_key and self._builder is not None:
+            return True
+        source = ZoneMapSource(self.zonemap_path, m15.index)
+        builder = FeatureBuilder(m15, h1, n_label=self.n_label)
+        self._m15, self._h1 = m15, h1
+        self._source, self._builder = source, builder
+        self._label_cache = {}
+        self._cache_key = key
+        return True
+
+    def prewarm(self, symbol: str = "XAUUSDm") -> bool:
+        try:
+            return self._refresh(symbol)
+        except Exception:
+            return False
+
+    #-- score ------------------------------------------------------------------
+    def score_rows(
+        self,
+        *,
+        symbol: str,
+        bar_time,
+        price: float | None = None,
+        zone_ids: list[str] | None = None,
+    ) -> list[dict] | None:
+        """Features das zonas acionáveis na última barra fechada <= bar_time.
+
+        Retorna `None` se o serviço não puder calcular (fallback legado).
+        """
+        try:
+            if not self._refresh(symbol):
+                return None
+        except Exception:
+            return None
+
+        assert self._m15 is not None and self._source is not None
+        assert self._builder is not None
+        source = self._source
+        ts = _naive(bar_time) if bar_time is not None else None
+        # bar_time fora do range do mapa → sem zonas acionáveis (não clampa
+        # para a última barra; o mapa não cobre esse momento)
+        if ts is not None and (
+                (source.t0 is not None and ts < source.t0) or
+                (source.t1 is not None and ts > source.t1)):
+            return []
+        times = self._m15.index
+        i = resolve_closed_index(times, bar_time)
+        if i is None:
+            return None
+        if not source.active(i):
+            return []
+        all_zones = source.zones_at(i)
+        if not all_zones:
+            return []
+
+        # confluência sempre usa TODAS as linhas da barra (paridade ao walker);
+        # o filtro de ids só limita QUais zonas viram linha do dataset/score
+        emit_zones = all_zones
+        if zone_ids:
+            wanted = set(zone_ids)
+            matched = [z for z in all_zones if z.id in wanted]
+            if matched:
+                emit_zones = matched
+
+        builder = self._builder
+        close = float(builder.close[i])
+        atr_i = float(builder.atr14[i])
+        step = source.step_at(i)
+        lines = [(z.id, z.price_at(i), z.kind, z.ratio) for z in all_zones]
+        bar_feats = builder.bar_features(i)
+        confluence = builder.confluence_features(i, lines)
+
+        rows: list[dict] = []
+        for z in emit_zones:
+            pz = z.price_at(i)
+            if self.max_dist_atr > 0 and atr_i > 0 \
+                    and abs(close - pz) > self.max_dist_atr * atr_i:
+                continue
+            feats = builder.build_row(
+                i, z, lines, step, self._label_cache,
+                bar_feats=bar_feats, confluence=confluence,
+            )
+            row = {c: feats.get(c) for c in FEATURE_COLUMNS}
+            rows.append({
+                "zone_id": z.id,
+                "zone_kind": z.kind,
+                "zone_price": pz,
+                "bar_index": i,
+                "features": row,
+            })
+        return rows
+
+
+def default_service(root: str | Path | None = None) -> LiveFeatureService | None:
+    """Service padrão apontando para o zonemap ativo; None se ausente."""
+    if root is None:
+        root = Path(__file__).resolve().parents[2]
+    path = Path(root) / "VisionMap" / "python" / "zones" / "zonemap_ref.json"
+    if not path.is_file():
+        return None
+    try:
+        return LiveFeatureService(path)
+    except Exception:
+        return None

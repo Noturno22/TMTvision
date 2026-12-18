@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 
 
 class Zone(BaseModel):
@@ -26,6 +26,18 @@ class Zone(BaseModel):
         return self
 
 
+def coerce_bar_time(value):
+    """Aceita ISO e o formato do MQL5 `TimeToString` (YYYY.MM.DD HH:MM:SS)."""
+    if isinstance(value, str):
+        s = value.strip()
+        if len(s) >= 10 and s[4] == ".":
+            s = s.replace(".", "-", 2)
+        if " " in s and "T" not in s:
+            s = s.replace(" ", "T", 1)
+        return s
+    return value
+
+
 class ScoreRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
@@ -42,6 +54,11 @@ class ScoreRequest(BaseModel):
     model: str = "latest"
     model_pin: str = ""
     min_score: float = Field(default=0.5, ge=0.0, le=1.0)
+
+    @field_validator("bar_time", mode="before")
+    @classmethod
+    def _parse_bar_time(cls, value):
+        return coerce_bar_time(value)
 
 
 class Decision(BaseModel):

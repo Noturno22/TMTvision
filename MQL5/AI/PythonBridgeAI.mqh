@@ -1,4 +1,4 @@
-#property strict
+﻿#property strict
 
 #include "..\Core\Interfaces\IAIDecisionLayer.mqh"
 
@@ -98,6 +98,15 @@ string ZoneJson(const string id, const string kind, const double price, const do
           ",\"price_at_bar\":" + DoubleToString(price_at_bar, 8) + "}";
 }
 
+// bar_time no formato aceito pelo pydantic (ISO); TimeToString gera "YYYY.MM.DD HH:MM:SS"
+string IsoBarTime(const datetime t)
+{
+   MqlDateTime dt;
+   TimeToStruct(t, dt);
+   return StringFormat("%04d-%02d-%02dT%02d:%02d:%02d",
+                       dt.year, dt.mon, dt.day, dt.hour, dt.min, dt.sec);
+}
+
 class CPythonBridgeAI : public IAIDecisionLayer
 {
 private:
@@ -114,29 +123,41 @@ private:
    double            m_cachedLatency;
    string            m_lastError;
    int               m_lastStatus;
+   bool              m_failBlock;
+   string            m_modelPin;
+   bool              m_guardBlock;
+
+   bool IsGuardDetail(const string detail)
+   {
+      return (StringFind(detail, "model_stale") >= 0 ||
+              StringFind(detail, "no_outcomes") >= 0 ||
+              StringFind(detail, "ai_drift") >= 0 ||
+              StringFind(detail, "version_pin_mismatch") >= 0);
+   }
+
+   void ApplyGuardBlock(const string detail)
+   {
+      m_guardBlock = true;
+      m_cachedApprove = false;
+      m_cachedScore = 0.0;
+      m_cachedPred = "BLOCK";
+      m_cachedModel = "guard_block";
+      m_lastError = detail;
+      m_hasScore = true;
+   }
 
    string BuildBody(MarketSnapshot &snap, TrendContext &trend)
    {
       double price = (snap.bid + snap.ask) / 2.0;
-      string zones = "";
-      if(trend.ema20 > 0.0)
-         zones += (zones == "" ? "" : ",") + ZoneJson("ema20", "ema", trend.ema20, trend.ema20);
-      if(trend.ema50 > 0.0)
-         zones += (zones == "" ? "" : ",") + ZoneJson("ema50", "ema", trend.ema50, trend.ema50);
-      if(trend.ema200 > 0.0)
-         zones += (zones == "" ? "" : ",") + ZoneJson("ema200", "ema", trend.ema200, trend.ema200);
-      if(zones == "")
-         zones = ZoneJson("mid", "signal", price, price);
-
+      // Opção A (data-contracts §4): zonas e features são do SERVIDOR
+      // (zonemap + FeatureBuilder). O EA manda só o snapshot.
+      string requestedModel = (m_modelPin == "" ? "latest" : m_modelPin);
       string body = "{\"$schema\":\"https://quan5.local/schemas/visionmap.score_request.v1.json\",";
       body += "\"symbol\":\"" + JsonEscape(_Symbol) + "\",\"timeframe\":\"M15\",";
-      body += "\"bar_time\":\"" + JsonEscape(TimeToString(snap.barTime, TIME_DATE|TIME_MINUTES|TIME_SECONDS)) + "\",";
+      body += "\"bar_time\":\"" + JsonEscape(IsoBarTime(snap.barTime)) + "\",";
       body += "\"price\":" + DoubleToString(price, 8) + ",\"atr14\":" + DoubleToString(snap.atr14, 8) + ",";
-      body += "\"model\":\"latest\",\"min_score\":" + DoubleToString(m_minScore, 8) + ",";
-      body += "\"features\":{\"h1_bias\":" + IntegerToString(BiasValue(trend.htfBias)) +
-              ",\"session\":\"" + SessionName(snap.barTime) + "\",\"vol_ratio\":1.0," +
-              "\"bar_range_atr\":0.0,\"confluence_count\":0,\"in_range\":0},";
-      body += "\"zones\":[" + zones + "]}";
+      body += "\"model\":\"" + JsonEscape(requestedModel) + "\",\"model_pin\":\"" + JsonEscape(m_modelPin) + "\",\"min_score\":" + DoubleToString(m_minScore, 8) + ",";
+      body += "\"zones\":[]}";
       return body;
    }
 
@@ -144,6 +165,7 @@ private:
    {
       m_lastError = "";
       m_lastStatus = 0;
+      m_guardBlock = false;
       if(!m_enabled)
       {
          m_cachedApprove = true;
@@ -169,13 +191,40 @@ private:
       m_cachedLatency = (double)(GetTickCount() - started);
       m_lastStatus = status;
       string payload = CharArrayToString(reply, 0, WHOLE_ARRAY, CP_UTF8);
+      string detail = JsonString(payload, "detail", "");
+      if(detail != "" && IsGuardDetail(detail))
+      {
+         ApplyGuardBlock(detail);
+         return false;
+      }
       if(status != 200)
       {
          m_lastError = "http_" + IntegerToString(status);
-         m_cachedApprove = true;
-         m_cachedScore = 0.5;
-         m_cachedPred = "NONE";
-         m_cachedModel = "fallback";
+         if(m_failBlock)
+         {
+            m_cachedApprove = false;
+            m_cachedScore = 0.0;
+            m_cachedPred = "BLOCK";
+            m_cachedModel = "fail_block";
+         }
+         else
+         {
+            m_cachedApprove = true;
+            m_cachedScore = 0.5;
+            m_cachedPred = "NONE";
+            m_cachedModel = "fallback";
+         }
+         m_hasScore = true;
+         return false;
+      }
+
+      if(m_failBlock && StringFind(payload, "\"approve\"") < 0)
+      {
+         m_lastError = "invalid_response";
+         m_cachedApprove = false;
+         m_cachedScore = 0.0;
+         m_cachedPred = "BLOCK";
+         m_cachedModel = "fail_block";
          m_hasScore = true;
          return false;
       }
@@ -185,6 +234,11 @@ private:
       m_cachedPred = JsonString(payload, "pred", "NONE");
       m_cachedModel = JsonString(payload, "model_version", "unknown");
       m_lastError = JsonString(payload, "error", "");
+      if(m_modelPin != "" && m_cachedModel != "" && m_cachedModel != m_modelPin)
+      {
+         ApplyGuardBlock("version_pin_mismatch");
+         return false;
+      }
       m_hasScore = true;
       return true;
    }
@@ -199,12 +253,17 @@ private:
 
 public:
    CPythonBridgeAI(const string endpoint, const double min_score = 0.5,
-                   const int timeout_ms = 190, const bool enabled = true)
+                   const int timeout_ms = 190, const bool enabled = true,
+                   const bool fail_block = false,
+                   const string model_pin = "")
    {
       m_endpoint = endpoint;
       m_minScore = min_score;
       m_timeoutMs = timeout_ms;
       m_enabled = enabled;
+      m_failBlock = fail_block;
+      m_modelPin = model_pin;
+      m_guardBlock = false;
       m_cachedBar = 0;
       m_hasScore = false;
       m_cachedApprove = true;
@@ -214,6 +273,16 @@ public:
       m_cachedLatency = 0.0;
       m_lastError = "";
       m_lastStatus = 0;
+   }
+
+   void SetEnabled(const bool enabled) override
+   {
+      m_enabled = enabled;
+   }
+
+   bool GetEnabled() const override
+   {
+      return m_enabled;
    }
 
    bool Approve(MarketSnapshot &snap, TrendContext &trend, TradeSignal &signal) override
@@ -233,9 +302,10 @@ public:
       return 1.0;
    }
 
-   string LastError() const { return m_lastError; }
+   string LastError() const override { return m_lastError; }
    int LastStatus() const { return m_lastStatus; }
-   double LastLatencyMs() const { return m_cachedLatency; }
-   string LastModel() const { return m_cachedModel; }
+   double LastLatencyMs() const override { return m_cachedLatency; }
+   string LastModel() const override { return m_cachedModel; }
+   double LastScore() const override { return m_cachedScore; }
    string LastPrediction() const { return m_cachedPred; }
 };

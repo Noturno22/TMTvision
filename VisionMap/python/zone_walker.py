@@ -279,20 +279,17 @@ def main(argv=None) -> int:
     zonemap_path = args.zonemap if args.zonemap and Path(args.zonemap).exists() \
         else None
     if zonemap_path is None:
-        print("sem ZoneMap — usando grid_auto p/ todas as barras (D6)",
-              file=sys.stderr)
+        raise SystemExit("zonemap obrigatório (grid_auto removido)")
     source = build_source(zonemap_path, m15)
 
-    zm_meta = {}
-    if zonemap_path:
-        zm = json.loads(Path(zonemap_path).read_text(encoding="utf-8"))
-        zm_meta = {
-            "zonemap_version": (
-                f"{zm.get('$schema')}|{zm.get('created_at')}"
-            ),
-            "zonemap_source": zm.get("source"),
-            "zonemap_validation": zm.get("validation"),
-        }
+    zm = json.loads(Path(zonemap_path).read_text(encoding="utf-8"))
+    zm_meta = {
+        "zonemap_version": (
+            f"{zm.get('$schema')}|{zm.get('created_at')}"
+        ),
+        "zonemap_source": zm.get("source"),
+        "zonemap_validation": zm.get("validation"),
+    }
 
     print(f"M15: {len(m15)} barras {m15.index.min()} -> {m15.index.max()}",
           file=sys.stderr)

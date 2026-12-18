@@ -1,0 +1,251 @@
+"""Paridade features ao vivo (Opção A) × walker — data-contracts §4."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from VisionMap.python.feature_builder import FEATURE_COLUMNS
+from VisionMap.python.live_features import (
+    LiveFeatureService,
+    StaticBarsProvider,
+    drop_forming_bar,
+    resolve_closed_index,
+)
+from VisionMap.python.zone_sources import ZoneMapSource, build_source
+from VisionMap.python.zone_walker import iter_rows
+
+
+def _m15(n=300, seed=7, start="2026-06-01") -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    close = 3600.0 + np.cumsum(rng.normal(0.0, 0.9, n))
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    high = np.maximum(open_, close) + rng.uniform(0.3, 2.5, n)
+    low = np.minimum(open_, close) - rng.uniform(0.3, 2.5, n)
+    return pd.DataFrame(
+        {
+            "open": open_, "high": high, "low": low, "close": close,
+            "volume": rng.integers(900, 5000, n).astype(float),
+        },
+        index=pd.date_range(start, periods=n, freq="15min"),
+    )
+
+
+def _h1_from(m15: pd.DataFrame) -> pd.DataFrame:
+    agg = m15.resample("1h").agg(
+        {"open": "first", "high": "max", "low": "min",
+         "close": "last", "volume": "sum"}
+    ).dropna()
+    # H1 de open t fecha em t+1h (semântica do feature_builder)
+    agg.index = agg.index + pd.Timedelta(hours=1)
+    return agg
+
+
+def _zonemap(m15: pd.DataFrame) -> dict:
+    t0 = m15.index[0]
+    t1 = m15.index[-1]
+    mid = float(m15["close"].iloc[len(m15) // 2])
+    return {
+        "$schema": "visionmap.zonemap.v1",
+        "version": 1,
+        "source": "test",
+        "created_at": "2026-06-01T00:00:00Z",
+        "image_size": {"w": 100, "h": 100},
+        "roi": {"x0": 0, "y0": 0, "x1": 100, "y1": 100},
+        "chart_center": {"pixel_x": 50.0, "left": "a", "right": "b",
+                         "vertical": None},
+        "price_scale": {
+            "min": mid - 50, "max": mid + 50, "step": 10.0,
+            "y_top": 0, "y_bottom": 100,
+            "a": -1.0, "b": mid + 50.0,
+        },
+        "time_range": {
+            "start": t0.isoformat(), "end": (t1 + pd.Timedelta(minutes=15)).isoformat(),
+        },
+        "time_scale": {
+            "start": t0.isoformat(), "end": t1.isoformat(),
+            "x_left": 0, "x_right": 1000,
+            "step_px": 10.0, "step_bars": 10.0,
+        },
+        "horizontals": [
+            {"id": "H0", "price": mid, "pixel_y": 50, "support_px": 80,
+             "confidence": 0.9},
+            {"id": "H1", "price": mid + 8.0, "pixel_y": 40, "support_px": 80,
+             "confidence": 0.9},
+        ],
+        "verticals": [],
+        "diagonals": [
+            {
+                "id": "D0", "anchor": "top",
+                "from": {"x": 0, "y": 20}, "to": {"x": 1000, "y": 80},
+                "ratio": 2.0, "ratio_estimated": False, "angle_deg": 30.0,
+                "support_px": 70, "confidence": 0.9,
+            },
+        ],
+        "zones": [],
+        "validation": {
+            "ref_levels_matched": 1, "ref_levels_total": 1,
+            "match_rate": 1.0, "passed": True,
+        },
+    }
+
+
+@pytest.fixture()
+def env(tmp_path: Path):
+    m15 = _m15()
+    h1 = _h1_from(m15)
+    zm = _zonemap(m15)
+    zm_path = tmp_path / "zonemap_ref.json"
+    zm_path.write_text(json.dumps(zm), encoding="utf-8")
+    provider = StaticBarsProvider(m15, h1)
+    service = LiveFeatureService(zm_path, provider, max_dist_atr=6.0)
+    source = build_source(zm_path, m15)
+    return {
+        "m15": m15, "h1": h1, "zm": zm, "zm_path": zm_path,
+        "provider": provider, "service": service, "source": source,
+    }
+
+
+def test_parity_with_walker(env):
+    """Features do serviço vivo == linhas do walker (mesma barra × zona)."""
+    m15, source = env["m15"], env["source"]
+    rows = list(iter_rows(
+        m15, env["h1"], source, labeling=False, warmup=0, max_dist_atr=6.0,
+    ))
+    assert rows, "walker não gerou linhas"
+    # escolhe uma barra no meio com zona acionável
+    target = next(r for r in rows if 50 <= r["bar_index"] <= len(m15) - 50)
+    i = int(target["bar_index"])
+    bar_time = m15.index[i]
+
+    live = env["service"].score_rows(
+        symbol="XAUUSD", bar_time=bar_time, zone_ids=[target["zone_id"]],
+    )
+    assert live, "serviço vivo não retornou linhas"
+    row = next(r for r in live if r["zone_id"] == target["zone_id"])
+    assert row["bar_index"] == i
+
+    for col in FEATURE_COLUMNS:
+        a, b = target[col], row["features"][col]
+        if isinstance(a, float) and isinstance(b, float):
+            if math.isnan(a) and math.isnan(b):
+                continue
+            assert b == pytest.approx(a, rel=1e-9, abs=1e-9), col
+        else:
+            assert b == a, col
+
+
+def test_parity_multiple_zones_same_bar(env):
+    m15, source = env["m15"], env["source"]
+    rows = list(iter_rows(
+        m15, env["h1"], source, labeling=False, warmup=0, max_dist_atr=6.0,
+    ))
+    by_bar: dict[int, list[dict]] = {}
+    for r in rows:
+        by_bar.setdefault(int(r["bar_index"]), []).append(r)
+    multi = {i: rs for i, rs in by_bar.items() if len(rs) >= 2 and 40 <= i <= 200}
+    assert multi, "nenhuma barra com >=2 zonas acionáveis"
+    i, expected = next(iter(multi.items()))
+
+    live = env["service"].score_rows(
+        symbol="XAUUSD", bar_time=m15.index[i],
+    )
+    assert live is not None
+    assert len(live) == len(expected)
+    for exp in expected:
+        got = next(r for r in live if r["zone_id"] == exp["zone_id"])
+        for col in FEATURE_COLUMNS:
+            a, b = exp[col], got["features"][col]
+            if isinstance(a, float) and isinstance(b, float) \
+                    and math.isnan(a) and math.isnan(b):
+                continue
+            if isinstance(a, float) and isinstance(b, float):
+                assert b == pytest.approx(a, rel=1e-9, abs=1e-9), \
+                    f"{exp['zone_id']}.{col}"
+            else:
+                assert b == a, f"{exp['zone_id']}.{col}"
+
+
+def test_out_of_map_range_returns_empty(env):
+    m15 = env["m15"]
+    far = m15.index[-1] + pd.Timedelta(days=365)
+    assert env["service"].score_rows(symbol="XAUUSD", bar_time=far) == []
+
+
+def test_unavailable_provider_returns_none(tmp_path: Path):
+    class _Boom:
+        def m15(self, symbol, count):
+            raise ConnectionError("sem MT5")
+
+        def h1(self, symbol, count):
+            raise ConnectionError("sem MT5")
+
+    zm_path = tmp_path / "zm.json"
+    zm_path.write_text(json.dumps(_zonemap(_m15(n=50))), encoding="utf-8")
+    svc = LiveFeatureService(zm_path, _Boom())
+    assert svc.score_rows(symbol="X", bar_time=pd.Timestamp("2026-06-02")) is None
+
+
+def test_zone_ids_filter_keeps_confluence_from_all_lines(env):
+    """Filtrar por H0 não zera a confluência das outras linhas da barra."""
+    m15, source = env["m15"], env["source"]
+    rows = list(iter_rows(
+        m15, env["h1"], source, labeling=False, warmup=0, max_dist_atr=6.0,
+    ))
+    # acha barra onde H0 e H1 (ou D0) estão ambas acionáveis
+    by_bar: dict[int, set[str]] = {}
+    for r in rows:
+        by_bar.setdefault(int(r["bar_index"]), set()).add(r["zone_id"])
+    both = [i for i, ids in by_bar.items() if "H0" in ids and len(ids) >= 2]
+    assert both, "nenhuma barra com H0 + outra zona"
+    i = both[len(both) // 2]
+
+    live_all = env["service"].score_rows(symbol="X", bar_time=m15.index[i])
+    live_h0 = env["service"].score_rows(
+        symbol="X", bar_time=m15.index[i], zone_ids=["H0"],
+    )
+    assert live_h0 and len(live_h0) == 1 and live_h0[0]["zone_id"] == "H0"
+    full = next(r for r in live_all if r["zone_id"] == "H0")
+    assert live_h0[0]["features"]["confluence_count"] == \
+        full["features"]["confluence_count"]
+
+
+def test_resolve_closed_index_prefers_previous_when_bar_time_is_forming():
+    times = pd.date_range("2026-06-01", periods=10, freq="15min")
+    forming_open = times[-1]  # open da barra em formação
+    # bar_time == open da formação → última fechada é a anterior
+    # (searchsorted right -1 devolve a própria barra se ela existir no índice;
+    #  com provider que já removeu a formação, times só tem fechadas)
+    closed = times[:-1]
+    idx = resolve_closed_index(closed, forming_open)
+    assert idx == len(closed) - 1
+    idx2 = resolve_closed_index(times, times[3])
+    assert idx2 == 3
+    assert resolve_closed_index(times, times[0] - pd.Timedelta(minutes=1)) is None
+
+
+def test_drop_forming_bar_removes_unclosed():
+    df = _m15(n=20, start="2026-06-01")
+    now = df.index[-1] + pd.Timedelta(minutes=5)  # barra ainda aberta
+    out = drop_forming_bar(df, minutes=15, now=now)
+    assert len(out) == len(df) - 1
+    now2 = df.index[-1] + pd.Timedelta(minutes=20)  # já fechou
+    out2 = drop_forming_bar(df, minutes=15, now=now2)
+    assert len(out2) == len(df)
+
+
+def test_service_never_returns_null_feature_columns(env):
+    m15 = env["m15"]
+    live = env["service"].score_rows(
+        symbol="X", bar_time=m15.index[120],
+    )
+    assert live
+    for row in live:
+        for col in FEATURE_COLUMNS:
+            assert col in row["features"]
+            assert row["features"][col] is not None

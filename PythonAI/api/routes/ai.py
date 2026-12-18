@@ -19,6 +19,7 @@ if str(ROOT / "PythonAI") not in sys.path:
 
 from VisionMap.python import score_one, scoreboard
 from VisionMap.python.feature_builder import FEATURE_COLUMNS, session_of
+from VisionMap.python.live_features import LiveFeatureService, default_service
 from VisionMap.python.schemas import ScoreRequest, ScoreResponse, ZoneDecision
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -30,6 +31,18 @@ DRIFT_WINDOW = 100
 DRIFT_MIN_OUTCOMES = 20
 _MODEL_CACHE: dict[tuple[str, int], tuple[object, dict, str]] = {}
 _LATEST_CACHE: dict[str, tuple[str, int]] = {}
+_live: LiveFeatureService | None = None
+
+
+def init_live_features(service: LiveFeatureService | None = None,
+                       enabled: bool = True) -> LiveFeatureService | None:
+    """Configura o serviço Opção A (features no servidor). None = legado."""
+    global _live
+    if not enabled:
+        _live = None
+        return None
+    _live = service if service is not None else default_service(ROOT)
+    return _live
 
 
 def _active_model() -> str:
@@ -212,17 +225,82 @@ def warmup() -> None:
         _load_model("latest")
     except (FileNotFoundError, KeyError, json.JSONDecodeError, OSError):
         pass
+    if _live is None:
+        init_live_features()
+    if _live is not None:
+        _live.prewarm()
+
+
+def _empty_response(request: ScoreRequest, meta: dict, stem: str,
+                    started: float) -> ScoreResponse:
+    return ScoreResponse(
+        symbol=request.symbol,
+        timeframe=request.timeframe,
+        bar_time=request.bar_time,
+        model_version=str(meta.get("version", stem)),
+        latency_ms=round((time.perf_counter() - started) * 1000.0, 3),
+        decisions=[],
+        global_approve=False,
+        best_score=0.0,
+        pred=None,
+        p_reject=None,
+        p_none=None,
+        score_setup=None,
+        approve=False,
+    )
+
+
+def _score_row(features: dict, zone_id: str, zone_kind: str,
+               *, booster, meta: dict, stem: str, request: ScoreRequest,
+               zone_price: float | None, started: float,
+               now: str) -> ZoneDecision:
+    scored = score_one.score_features(features, booster=booster, meta=meta)
+    p_reject = float(scored["p_reject"])
+    approve = p_reject >= request.min_score
+    decision = ZoneDecision(
+        zone_id=zone_id,
+        zone_kind=zone_kind,
+        pred="REJECT" if approve else "NONE",
+        p_reject=p_reject,
+        p_none=float(scored["p_none"]),
+        p_break=None,
+        score_setup=p_reject,
+        approve=approve,
+        action="REJECT" if approve else "NONE",
+        model_version=str(meta.get("version", stem)),
+        task=meta.get("task"),
+        features_hash=_feature_hash(features),
+        latency_ms=round((time.perf_counter() - started) * 1000.0, 3),
+    )
+    try:
+        scoreboard.append_decision({
+            "timestamp": now,
+            "symbol": request.symbol,
+            "timeframe": request.timeframe,
+            "zone_id": zone_id,
+            "zone_kind": zone_kind,
+            "zone_price": zone_price,
+            "model_version": decision.model_version,
+            "features_hash": decision.features_hash,
+            "features_json": json.dumps(features, sort_keys=True, default=str),
+            "pred_reject": p_reject,
+            "pred_none": decision.p_none,
+            "p_break": "",
+            "score_setup": decision.score_setup,
+            "approve": decision.approve,
+            "action": decision.action,
+            "latency_ms": decision.latency_ms,
+            "outcome": "",
+            "correct": "",
+        }, DEFAULT_DECISIONS)
+    except OSError:
+        pass
+    return decision
 
 
 @router.post("/score", response_model=ScoreResponse)
 def score(request: ScoreRequest) -> ScoreResponse:
     started = time.perf_counter()
-    zones = request.zones or ([type("Zone", (), {
-        "id": "signal", "kind": "signal", "price": request.price or 0.0,
-        "price_at_bar": None, "ratio": None,
-    })()] if request.price is not None else [])
-    if not zones:
-        raise HTTPException(status_code=422, detail="zones_or_price_required")
 
     try:
         booster, meta, stem = _load_model(request.model)
@@ -230,55 +308,72 @@ def score(request: ScoreRequest) -> ScoreResponse:
         raise HTTPException(status_code=503, detail="model_not_loaded")
 
     bar_time = request.bar_time or datetime.now(timezone.utc)
-    atr14 = request.atr14 if request.atr14 and request.atr14 > 0 else 1.0
-    decisions: list[ZoneDecision] = []
-    best_score = 0.0
     now = datetime.now(timezone.utc).isoformat()
+
+    #-- caminho vivo (Opção A): 22 features reais no servidor ----------------
+    live_rows: list[dict] | None = None
+    if _live is not None:
+        zone_ids = [z.id for z in request.zones] if request.zones else None
+        live_rows = _live.score_rows(
+            symbol=request.symbol,
+            bar_time=bar_time,
+            price=request.price,
+            zone_ids=zone_ids,
+        )
+
+    if live_rows is not None:
+        if not live_rows:
+            # mapa ativo, sem zonas acionáveis nesta barra
+            return _empty_response(request, meta, stem, started)
+        decisions: list[ZoneDecision] = []
+        best_score = 0.0
+        for row in live_rows:
+            decision = _score_row(
+                row["features"], row["zone_id"], row["zone_kind"],
+                booster=booster, meta=meta, stem=stem, request=request,
+                zone_price=row.get("zone_price"), started=started, now=now,
+            )
+            decisions.append(decision)
+            best_score = max(best_score, decision.p_reject)
+        top = decisions[0]
+        return ScoreResponse(
+            symbol=request.symbol,
+            timeframe=request.timeframe,
+            bar_time=request.bar_time,
+            model_version=str(meta.get("version", stem)),
+            latency_ms=round((time.perf_counter() - started) * 1000.0, 3),
+            decisions=decisions,
+            global_approve=any(item.approve for item in decisions),
+            best_score=best_score,
+            pred=top.pred,
+            p_reject=top.p_reject,
+            p_none=top.p_none,
+            score_setup=top.score_setup,
+            approve=top.approve,
+        )
+
+    #-- fallback legado (servidor sem dados): snapshot do request --------------
+    zones = request.zones or ([type("Zone", (), {
+        "id": "signal", "kind": "signal", "price": request.price or 0.0,
+        "price_at_bar": None, "ratio": None,
+    })()] if request.price is not None else [])
+    if not zones:
+        raise HTTPException(status_code=422, detail="zones_or_price_required")
+
+    atr14 = request.atr14 if request.atr14 and request.atr14 > 0 else 1.0
+    decisions = []
+    best_score = 0.0
     for zone in zones:
         features = _build_features(request, zone, atr14, bar_time)
-        scored = score_one.score_features(features, booster=booster, meta=meta)
-        p_reject = float(scored["p_reject"])
-        approve = p_reject >= request.min_score
-        decision = ZoneDecision(
-            zone_id=zone.id,
-            zone_kind=zone.kind,
-            pred="REJECT" if approve else "NONE",
-            p_reject=p_reject,
-            p_none=float(scored["p_none"]),
-            p_break=None,
-            score_setup=p_reject,
-            approve=approve,
-            action="REJECT" if approve else "NONE",
-            model_version=str(meta.get("version", stem)),
-            task=meta.get("task"),
-            features_hash=_feature_hash(features),
-            latency_ms=round((time.perf_counter() - started) * 1000.0, 3),
+        decision = _score_row(
+            features, zone.id, getattr(zone, "kind", "signal"),
+            booster=booster, meta=meta, stem=stem, request=request,
+            zone_price=getattr(zone, "price_at_bar", None)
+            or getattr(zone, "price", None),
+            started=started, now=now,
         )
         decisions.append(decision)
-        best_score = max(best_score, p_reject)
-        try:
-            scoreboard.append_decision({
-                "timestamp": now,
-                "symbol": request.symbol,
-                "timeframe": request.timeframe,
-                "zone_id": zone.id,
-                "zone_kind": zone.kind,
-                "zone_price": zone.price_at_bar or zone.price,
-                "model_version": decision.model_version,
-                "features_hash": decision.features_hash,
-                "features_json": json.dumps(features, sort_keys=True, default=str),
-                "pred_reject": p_reject,
-                "pred_none": decision.p_none,
-                "p_break": "",
-                "score_setup": decision.score_setup,
-                "approve": decision.approve,
-                "action": decision.action,
-                "latency_ms": decision.latency_ms,
-                "outcome": "",
-                "correct": "",
-            }, DEFAULT_DECISIONS)
-        except OSError:
-            pass
+        best_score = max(best_score, decision.p_reject)
 
     top = decisions[0]
     return ScoreResponse(

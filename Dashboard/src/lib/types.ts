@@ -13,8 +13,8 @@ export const FLAG_KEYS = [
   'offScheduleEnabled',
   'maCrossEnabled',
   'maCrossAsConfluence',
-  'runBoom','runMaCross','runMeanRev','runHft','runAurum','runPullback','runGann',
-  'confBoom','confMaCross','confMeanRev','confHft','confAurum','confPullback','confGann',
+  'runBoom','runMaCross','runMeanRev','runHft','runAurum','runPullback','runGann','runVisionMap',
+  'confBoom','confMaCross','confMeanRev','confHft','confAurum','confPullback','confGann','confVisionMap',
 ] as const
 export type FlagKey = (typeof FLAG_KEYS)[number]
 export type Flags = Partial<Record<FlagKey, boolean>>

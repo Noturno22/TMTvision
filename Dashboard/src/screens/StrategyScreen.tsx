@@ -14,8 +14,9 @@ const META: Record<string, { label: string; desc: string; engine: string; run: k
   AURUM:          { label: 'AURUM',          desc: 'Multi-layer (zones + clock)',          engine: 'CAurumStrategyEngine',         run: 'runAurum',    conf: 'confAurum' },
   PULLBACK:       { label: 'PULLBACK',       desc: 'Legado (trend + pullback)',            engine: 'CEntryStrategyEngine',         run: 'runPullback', conf: 'confPullback' },
   GANN:           { label: 'GANN MAP',       desc: 'Grade preco/tempo + diagonais',        engine: 'CGannStrategyEngine',          run: 'runGann',     conf: 'confGann' },
+  VISIONMAP:      { label: 'VISIONMAP R1',   desc: 'Sinal R1 do zonemap (entry/sl/tp do servidor)', engine: 'CVisionMapStrategyEngine', run: 'runVisionMap', conf: 'confVisionMap' },
 }
-const ORDER = ['BOOM', 'MA_CROSS', 'MEAN_REVERSION', 'HFT', 'AURUM', 'PULLBACK', 'GANN'] as const
+const ORDER = ['BOOM', 'MA_CROSS', 'MEAN_REVERSION', 'HFT', 'AURUM', 'PULLBACK', 'GANN', 'VISIONMAP'] as const
 
 export default function StrategyScreen() {
   const { status, refresh } = useLive()

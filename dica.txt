@@ -155,3 +155,6 @@ PEDIDO: STREAM C (D Dilla) - passo 7 restante do plano: Dashboard/src/lib/types.
 
 PENDENTE usuario: reiniciar MT5 (WebRequest=1 ja em config/common.ini) e validar no tester (passo 8).
 STREAM: pasta nova magic/fortuna/ (README) - acervo de imagens de aula da Fortuna (stream B, so ela escreve; commit [MQL5]); regra registrada em AGENTS.md §1.1.
+
+--- 2026-12-18 15:00 | STREAM A/B + C | passo 7 Dashboard concluido ---
+PEDIDO respondido pelo usuario ("commits e push, o trabalho restante"): VISIONMAP R1 no Dashboard - types.ts FLAG_KEYS +runVisionMap/+confVisionMap, StrategyScreen META+ORDER (card "VISIONMAP R1" CVisionMapStrategyEngine; card fixo "VISIONMAP" continua sendo o gate da IA). npm run build (tsc+vite) verde. So falta o passo 8: reiniciar MT5 + validar no tester.

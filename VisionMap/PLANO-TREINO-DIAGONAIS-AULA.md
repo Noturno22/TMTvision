@@ -1,6 +1,6 @@
 # PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
 
-> **Status: 2026-12-18 — Fases 1, 2, 3 e 4.1 CONCLUÍDAS (zonemap + dataset + catálogo de toques gerado). Próximas: 4.2 (se gap) e 4.3 (auditoria humana).**
+> **Status: 2026-12-18 — Fases 1, 2, 3 e 4.1 CONCLUÍDAS (zonemap + dataset + catálogo de toques gerado). Fase 5 BLOQUEADA (2 meses de dado zonemap vs >6 do walk-forward — decisão do usuário). Próximas: 4.3 (auditoria humana).**
 > Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
 > Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
 > nas diagonais: cada reação, números de toque e manipulações.
@@ -300,7 +300,7 @@ Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before
 - [ ] Amostra ≥ 20 toques nas diagonais conferida à mão vs imagem
 - [ ] Conferir: preços reagem nas linhas como na aula (o “lucrativa” do filename)
 
-### Fase 5 — Merge + retreino (opção B)
+### Fase 5 — Merge + retreino (opção B) — ⚠️ BLOQUEADA (2026-12-18)
 
 1. Concat `zone_dataset_principal` + `zone_dataset_aula` (colunas idênticas)
 2. `python -m VisionMap.python.model` / `retrain --dry-run` → gates:
@@ -313,6 +313,30 @@ Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before
 - [ ] `pytest VisionMap/python/tests/` verde
 - [ ] `retrain --dry-run` sem regressão
 - [ ] Decisão PASS/FAIL documentada
+
+**Análise de execução (2026-12-18) — passo 1 feito, passos 2–4 bloqueados:**
+
+- Premissa "colunas idênticas" era **falsa**: `zone_dataset_20261217.csv`
+  (principal) tem só 22 features — sem `node_dist_atr`/`touch_h_200`/
+  `touch_d_200` (Fase 2a) — e `model.py::load_dataset` falha com
+  "dataset sem colunas". Handoff Fase 2a item 6: **não consertar —
+  regenerar**.
+- Principal **regenerado** (2026-12-18): `zone_walker --zonemap
+  zonemap_ref.json --since 2025-12-15` → `zone_dataset_20261218.csv`
+  (12.152 linhas, 25 features, só-zonemap, 8 s). `grid_auto` foi removido
+  do código (decisão congelada) — sem fallback.
+- **Bloqueio:** o `zonemap_ref.json` tem `time_range` 2026-11-25 →
+  2026-12-20 (calibração de tempo da imagem "mapa at 21 dez") — dataset
+  cobre só **3 semanas**. Merge com aula gerado
+  (`zone_dataset_merged_20261218.csv`, 16.505 linhas, 08-11 → 14-12,
+  33 colunas idênticas, sem dups) mas tem só **2 meses** e o walk-forward
+  congelado (`MIN_TRAIN_MONTHS=6`) recusa: "dados com 2 meses;
+  walk-forward exige > 6".
+- Destravar exige **decisão do usuário**: (a) multi-zonemap no walker
+  (Fase C — fora do escopo atual) para cobrir 12 meses; (b) retomar
+  `grid_auto` como fonte (reverte decisão congelada); (c) relaxar
+  `MIN_TRAIN_MONTHS` (gate congelado, decisão B). Sem decisão: **Fase 5
+  adiada**, v2 continua ativa.
 
 ### Fase 6 — Persistência (contínuo)
 

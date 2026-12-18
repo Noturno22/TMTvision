@@ -39,7 +39,7 @@ class FlagsModel(BaseModel):
     confGann: bool | None = None
     confVisionMap: bool | None = None
     comboMode: int | None = Field(None, ge=0, le=3)
-    comboMin: int | None = Field(None, ge=1, le=6)
+    comboMin: int | None = Field(None, ge=1, le=8)
     paperMode: bool | None = None
     aiPaused: bool | None = None
     aiEnabled: bool | None = None

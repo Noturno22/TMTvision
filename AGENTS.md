@@ -9,7 +9,7 @@
 | Dev | Nome | Stream | Diretórios/arquivos (dono) | Status |
 |---|---|---|---|---|
 | **A** | **CEO** (sessão dos gates) | **VISIONMAP + API** | `VisionMap/**`, `dataset/**`, `PythonAI/**`, `Docs/status/HEUR-GATES*`, `Docs/status/SWEEP-GATES*`, `Docs/status/HANDOFF-HEUR-GATES*`, `Docs/status/ANALISE-*` | ativa |
-| **B** | **Fortuna** (sessão MQL5) | **MQL5** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` + **treino VisionMap XAUUSD/EURUSD (§1.1)** | ativa |
+| **B** | **Fortuna** (sessão MQL5 → gates) | **MQL5 (pausada) + gates (§1.1)** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` (**pausados** — não editar sem designação do usuário) + **treino VisionMap XAUUSD/EURUSD e gates (§1.1)** | MQL5 **pausada**; foco gates |
 | **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` + **estratégia HFT (§1.1)** | a iniciar |
 
 Regras de posse:
@@ -37,12 +37,25 @@ Regras de posse:
   dela vão na pasta própria **`magic/fortuna/`** (só ela escreve lá);
   código do VisionMap continua da stream A — mudança de código só via
   `PEDIDO:`.
+- **Fortuna (B) → gates (foco novo, decisão do usuário em 2026-12-18)
+  + PROIBIÇÃO de MT5:** ela **não mexe mais em MT5** — não edita
+  `MQL5/**`, não compila com MetaEditor, não roda tester/MT5; a stream
+  **MQL5 fica pausada** (plano `i.md` R1→R5 parado) até o usuário
+  designar. Em troca, ela **ajuda a treinar, estudar e afinar os 7
+  gates** de confluência: estudo dos vereditos e sweeps
+  (`HEUR-GATES-20261217.md`, D24–D29, `SWEEP-GATES-*`), análise de
+  parâmetros e propostas de afinação (frescor K do `ma_cross`, grade
+  banda × perna do `ote`/D25, parâmetro + grade do `rsi_div`/D27,
+  wiring dos KEEP `ma_cross ∧ ltf`), rodando os sweeps que a tarefa
+  pedir. Entregas via tarefas `TREINO:` (§7.1) coordenadas pelo CEO;
+  mudança em código de `VisionMap/**` continua da stream A — `PEDIDO:`
+  (§1); análise antes do código (§4.1) vale para qualquer afinação.
 
 ## 2. Arquivos compartilhados (vários escrevem — protocolo)
 
 | Arquivo | Regra |
 |---|---|
-| `VisionMap/DECISIONS.md` | append-only, **um por vez**: releia o final **imediatamente** antes de editar, use o próximo número livre (hoje: **D29+**), nunca reescreva entradas antigas; o veredito de um gate só entra depois do sweep |
+| `VisionMap/DECISIONS.md` | append-only, **um por vez**: releia o final **imediatamente** antes de editar, use o próximo número livre (hoje: **D30+**), nunca reescreva entradas antigas; o veredito de um gate só entra depois do sweep |
 | `dica.txt` | scratchpad comum: **só anexar no fim**, nunca apagar linha dos outros; pedidos com prefixo `PEDIDO:`, avisos de stream com `STREAM:` |
 | `i.md` | dono B (plano R1→R5); outros só leem |
 | Handoffs (`Docs/status/HANDOFF-*`) | dono = stream que criou o handoff |
@@ -115,15 +128,16 @@ Regras de posse:
 
 ## 6. Estado conhecido (2026-12-18)
 
-- **Gates (stream A):** 1–6 fechados — DROP · DROP · INCONC · DROP ·
-  INCONC · **KEEP (ma_cross)**; pendente **gate 7 `ltf`** (D29 antes do
-  código). Placar e vereditos: `Docs/status/HEUR-GATES-20261217.md`.
-- **MQL5 (stream B):** plano `i.md` R1→R5 (L1 condicional, confluência
-  = score, mean reversion + wiring, structure gate, risk XAU).
+- **Gates (stream A):** **os 7 avaliados** — DROP · DROP · INCONC ·
+  DROP · INCONC · **KEEP (ma_cross)** · **KEEP (ltf)**; ciclo do handoff
+  concluído. Próximo: wiring dos KEEP + afinação (tarefas `TREINO:` da
+  Fortuna, §1.1). Placar e vereditos: `Docs/status/HEUR-GATES-20261217.md`.
+- **MQL5 (stream B):** plano `i.md` R1→R5 **PAUSADO** — Fortuna sem
+  MT5 (§1.1); não editar `MQL5/**` até designação do usuário.
 - **Dashboard (stream C, Dilla):** a iniciar — React/Vite em
   `Dashboard/src`; API em `PythonAI/api` é da stream A.
 - **Git:** branch `feature/boom-strategy` → `origin` (TMTvision); último
-  commit `b0bf124`.
+  commit `72aeeac` (gate 7 `ltf` KEEP).
 
 ## 7. Treino/testes do bot + protocolo «minha vez»
 

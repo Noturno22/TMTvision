@@ -14,6 +14,7 @@ Contrato de disponibilidade do `score_rows`:
 """
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Protocol
 
@@ -31,6 +32,10 @@ from VisionMap.python.zone_walker import MAX_DIST_ATR
 M15_MIN_BARS = 30
 DEFAULT_M15_COUNT = 1500
 DEFAULT_H1_COUNT = 600
+# TTL dos frames cacheados (ver LiveFeatureService._fetch_frames): no
+# Strategy Tester cada copy_rates contends com a simulacao (~300ms/barra);
+# com cache o fetch acontece 1x/TTL para barras historicas.
+FRAMES_TTL_SEC = 300.0
 
 
 class BarsProvider(Protocol):
@@ -213,6 +218,8 @@ class LiveFeatureService:
         self._source: ZoneMapSource | None = None
         self._builder: FeatureBuilder | None = None
         self._label_cache: dict = {}
+        # frames M15/H1 por símbolo: (monotonic_ts, m15, h1) — ver _fetch_frames
+        self._frames: dict[str, tuple[float, pd.DataFrame, pd.DataFrame | None]] = {}
 
     #-- cache por barra nova --------------------------------------------------
     def _zonemap_mtime(self) -> float:
@@ -221,11 +228,42 @@ class LiveFeatureService:
         except OSError:
             return -1
 
-    def _refresh(self, symbol: str) -> bool:
-        if not self.zonemap_path.is_file():
-            return False
+    #-- cache de frames (fetch barato só quando importa) ---------------------
+    def _fetch_frames(self, symbol: str, bar_time, *,
+                      allow_cache: bool) -> tuple[pd.DataFrame,
+                                                  pd.DataFrame | None]:
+        """M15/H1 do provider com cache por TTL + regra de frescor.
+
+        Serve do cache SOMENTE quando toda a barra pedida é histórica
+        (`bar_time` estritamente anterior à última barra do frame): dados
+        passados são estáveis, então refazer copy_rates não muda nada — e no
+        Strategy Tester essa chamada contends com a simulação (~300ms/barra,
+        o gargalo da validação R1). Barra perto de "agora" (ao vivo, o caso
+        normal) => sempre fetch novo, comportamento idêntico ao anterior.
+        `allow_cache=False` (prewarm) força fetch. Frames em cache são
+        copiados no hit para preservar a semântica de "frame exclusivo" do
+        provider (o FeatureBuilder pode mutar).
+        """
+        now = time.monotonic()
+        hit = self._frames.get(symbol)
+        if allow_cache and hit is not None and now - hit[0] < FRAMES_TTL_SEC:
+            cached_m15, cached_h1 = hit[1], hit[2]
+            if bar_time is not None and len(cached_m15) > 0 \
+                    and _naive(bar_time) < _naive(cached_m15.index[-1]):
+                return (
+                    cached_m15.copy(),
+                    cached_h1.copy() if cached_h1 is not None else None,
+                )
         m15 = self._provider.m15(symbol, self.m15_count)
         h1 = self._provider.h1(symbol, self.h1_count)
+        self._frames[symbol] = (now, m15, h1)
+        return m15, h1
+
+    def _refresh(self, symbol: str, bar_time=None, *,
+                 allow_cache: bool = True) -> bool:
+        if not self.zonemap_path.is_file():
+            return False
+        m15, h1 = self._fetch_frames(symbol, bar_time, allow_cache=allow_cache)
         if m15 is None or len(m15) < M15_MIN_BARS:
             return False
         h1 = h1 if h1 is not None and len(h1) else None
@@ -246,7 +284,7 @@ class LiveFeatureService:
 
     def prewarm(self, symbol: str = "XAUUSDm") -> bool:
         try:
-            return self._refresh(symbol)
+            return self._refresh(symbol, allow_cache=False)
         except Exception:
             return False
 
@@ -264,7 +302,7 @@ class LiveFeatureService:
         Retorna `None` se o serviço não puder calcular (fallback legado).
         """
         try:
-            if not self._refresh(symbol):
+            if not self._refresh(symbol, bar_time):
                 return None
         except Exception:
             return None
@@ -343,7 +381,7 @@ class LiveFeatureService:
         )
 
         try:
-            if not self._refresh(symbol):
+            if not self._refresh(symbol, bar_time):
                 return None
         except Exception:
             return None

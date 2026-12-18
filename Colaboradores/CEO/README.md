@@ -39,8 +39,14 @@
   costura N mapas (ids prefixados `<stem>:`, `Zone.step` por zona,
   `touch_counts_at` com `range_lo` por mapa, nós em união),
   `build_sources`, `feature_builder._touch_mask` + `map_context` com
-  precedência, `zone_walker --zonemap nargs='+'` + manifest `zonemaps[]`;
-  `test_multi_zonemap.py` (8 testes) — suíte **222 passed**.
+   precedência, `zone_walker --zonemap nargs='+'` + manifest `zonemaps[]`;
+   `test_multi_zonemap.py` (8 testes) — suíte **222 passed**.
+- 2026-12-18 (sessão paralela — Validação R1, parada p/ outro chat): ponte de
+  score **por arquivo** implementada e PROVADA no tester (`[AI] … score=0.171`
+  em 175 requests; fix do bug `$schema` que daria 422 até no vivo); cache de
+  frames em `live_features.py` (suíte 225+201 verdes). **Nada commitado** —
+  estado completo + próximos passos + rascunho de testes no
+  `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
 - **Fase C do PLANO-TREINO-DIAGONAIS-AULA**: parte 1 (multi-zonemap)
@@ -81,3 +87,26 @@
    anexar **D30** (multi-zonemap) e **D31** (auto-extremos reabre "só
    mapa humano"; semântica de janela = mesma da aula). dica.txt já tem
    o bloco de estado desta sessão.
+
+---
+
+## Sessão paralela — Validação R1 / ponte por arquivo (parada 2026-12-18)
+
+> Estado detalhado: `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5 = próximos
+> passos, §6 = rascunho dos testes do cache, §7 = status git/plano de commits).
+
+- **Feito:** `PythonAI/api/score_bridge.py` + task no lifespan + 12 testes
+  (201 passed); `PythonBridgeAI.mqh` com ponte por arquivo no tester +
+  fix do bug `$schema` (compila 0/0); **prova no tester: `[AI] VISIONMAP:
+  AI REJECT score=0.171` em 175 requests, sem `http_-1`**; cache de frames
+  em `live_features.py` (gargalo era copy_rates ~330ms/request no tester)
+  — suíte **225 passed** pós-edição (testes novos do cache FALTAM, rascunho
+  pronto no handoff §6).
+- **Parou em:** usuário mandou parar e salvar. Tudo **não commitado**.
+- **Próximo passo exato:** 1) colar/ajustar os 4 testes do cache (handoff §6)
+  e rodar a suíte; 2) commit em 3 mensagens separadas (handoff §7 — sem push);
+  3) reiniciar API e relançar o tester com `Model=1`; 4) validar ao vivo
+  (`activeSource: terminal`) e voltar o `activeSource` antes de conta real.
+- **Ambiente:** API morta, MT5 fechado; `metatester64` PID 1680 (Agents
+  Manager) aberto — **usuário fecha** antes do rerun. `activeSource` está
+  **"tester"** no `Config/dashboard_config.json`.

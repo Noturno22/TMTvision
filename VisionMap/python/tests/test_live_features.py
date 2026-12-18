@@ -249,3 +249,62 @@ def test_service_never_returns_null_feature_columns(env):
         for col in FEATURE_COLUMNS:
             assert col in row["features"]
             assert row["features"][col] is not None
+
+
+#-- cache de frames (live_features._fetch_frames) ----------------------------
+
+class _CountingProvider:
+    """Provider que conta chamadas de m15 (h1 acompanha na mesma taxa)."""
+
+    def __init__(self, inner):
+        self._inner = inner
+        self.m15_calls = 0
+
+    def m15(self, symbol, count):
+        self.m15_calls += 1
+        return self._inner.m15(symbol, count)
+
+    def h1(self, symbol, count):
+        return self._inner.h1(symbol, count)
+
+
+def _service_with_counter(env):
+    counting = _CountingProvider(env["provider"])
+    svc = LiveFeatureService(env["zm_path"], counting, max_dist_atr=6.0)
+    return svc, counting
+
+
+def test_frame_cache_serves_historical_bars(env):
+    """Barra histórica: 2 chamadas de score_rows => 1 fetch do provider."""
+    svc, counting = _service_with_counter(env)
+    bar = env["m15"].index[len(env["m15"]) // 2]
+    assert svc.score_rows(symbol="X", bar_time=bar) is not None
+    assert svc.score_rows(symbol="X", bar_time=bar) is not None
+    assert counting.m15_calls == 1
+
+
+def test_frame_cache_refetches_when_bar_time_reaches_last_bar(env):
+    """bar_time >= última barra do frame (ao vivo) => sempre fetch novo."""
+    svc, counting = _service_with_counter(env)
+    last = env["m15"].index[-1]
+    assert svc.score_rows(symbol="X", bar_time=last) is not None
+    assert svc.score_rows(symbol="X", bar_time=last) is not None
+    assert counting.m15_calls == 2
+
+
+def test_frame_cache_expires_by_ttl(env, monkeypatch):
+    """TTL zerado => mesmo barra histórica refaz o fetch na 2a chamada."""
+    monkeypatch.setattr("VisionMap.python.live_features.FRAMES_TTL_SEC", 0.0)
+    svc, counting = _service_with_counter(env)
+    bar = env["m15"].index[len(env["m15"]) // 2]
+    assert svc.score_rows(symbol="X", bar_time=bar) is not None
+    assert svc.score_rows(symbol="X", bar_time=bar) is not None
+    assert counting.m15_calls == 2
+
+
+def test_prewarm_bypasses_frame_cache(env):
+    """prewarm sempre busca frames novos (allow_cache=False)."""
+    svc, counting = _service_with_counter(env)
+    assert svc.prewarm(symbol="X")
+    assert svc.prewarm(symbol="X")
+    assert counting.m15_calls == 2

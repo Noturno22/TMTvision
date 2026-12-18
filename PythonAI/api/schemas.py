@@ -29,6 +29,7 @@ class FlagsModel(BaseModel):
     runAurum: bool | None = None
     runPullback: bool | None = None
     runGann: bool | None = None
+    runVisionMap: bool | None = None
     confBoom: bool | None = None
     confMaCross: bool | None = None
     confMeanRev: bool | None = None
@@ -36,6 +37,7 @@ class FlagsModel(BaseModel):
     confAurum: bool | None = None
     confPullback: bool | None = None
     confGann: bool | None = None
+    confVisionMap: bool | None = None
     comboMode: int | None = Field(None, ge=0, le=3)
     comboMin: int | None = Field(None, ge=1, le=6)
     paperMode: bool | None = None

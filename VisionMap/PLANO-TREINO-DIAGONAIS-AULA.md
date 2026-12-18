@@ -1,6 +1,6 @@
 # PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
 
-> **Status: 2026-12-18 — Fases 1, 2 e 3 CONCLUÍDAS (zonemap válido + dataset da janela gerado). Próxima: Fase 4 (touch_audit).**
+> **Status: 2026-12-18 — Fases 1, 2, 3 e 4.1 CONCLUÍDAS (zonemap + dataset + catálogo de toques gerado). Próximas: 4.2 (se gap) e 4.3 (auditoria humana).**
 > Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
 > Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
 > nas diagonais: cada reação, números de toque e manipulações.
@@ -242,9 +242,9 @@ linha fora da janela é emitida. Warmup 850 mantido intacto.
 
 ### Fase 4 — Treino aprofundado: reações, toques, manipulações
 
-#### 4.1 Catálogo toque-a-toque (ferramenta nova)
+#### 4.1 Catálogo toque-a-toque (ferramenta nova) — ✅ 2026-12-18
 
-`VisionMap/python/touch_audit.py` (ou extensão de `audit_samples.py`):
+`VisionMap/python/touch_audit.py`:
 
 Para **cada toque** em diagonal na janela:
 
@@ -253,11 +253,22 @@ Para **cada toque** em diagonal na janela:
 | `zone_id`, `barra`, `preço_zona`, `preço` | walker |
 | `tipo_reação` | `labels.resolve_label` → REJECT / BREAK / NONE |
 | `barra_evento`, `latência` (barras até reagir) | `label_event_bar` |
-| `n_toque_na_zona` (1º, 2º, 3º…) | `touch_count` incremental |
-| `força_reação` (ATR afastado) | medição pós-evento |
+| `n_toque_na_zona` (1º, 2º, 3º…) | episódio incremental por zona |
+| `força_reação` (ATR afastado) | medição pós-evento (`reaction_atr`) |
 | `lado` (acima/abaixo na origem) | `_origin_side` |
 
-Saída: `VisionMap/output/aula/touch_catalog.csv` + overlay marcando cada toque.
+Convenções: toque = **episódio** (barras consecutivas em contato = 1 toque,
+`bars_in_touch` guarda o comprimento); só **diagonais**; gate
+`warmup <= âncora <= n-1-n_label` (janela de label completa).
+
+Saída: `VisionMap/output/aula/touch_catalog.csv` + `touch_overlay.png`
+(marcadores REJECT verde / BREAK vermelho / NONE cinza + legenda).
+
+**Resultado (2026-12-18):** 55 toques em 10 diagonais (D4=13, D6=11, D9=6,
+D1=D10=5, D5=4, D2=D3=D7=3, D0=2) — REJECT 33 (60.0%), BREAK 15 (27.3%),
+NONE 7 (12.7%); latência média 4.6 barras, mediana 2.
+Regressão: `test_touch_audit.py` (7 testes) — suíte **212 passed**
+(2 testes do WIP gates `ltf` deselecionados — ver `dica.txt`).
 
 #### 4.2 Features de manipulação (gap atual)
 
@@ -271,6 +282,18 @@ Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before
 - `reaction_atr` — magnitude da última reação / ATR
 
 **Regra:** feature nova só entra se (1) causais, (2) teste no-lookahead, (3) importance ≤ 40%.
+
+**Análise do catálogo (2026-12-18, n=55) — decisão: ADIAR:**
+
+- Sinal fraco de ordinal: toques 1–2 → 70% REJECT; toque 4 → 33% NONE;
+  toque 5 → 40% BREAK (buckets pequenos, 5–14 cada).
+- `bars_in_touch` mediana 2, máx 20 (episódios longos existem — candidata
+  `touch_streak` é a mais plausível das 4).
+- Latência mediana 2 barras (REJECT) / 3 (BREAK) — reação é rápida; já
+  coberta por `bars_since_touch` no lado causal.
+- **n=55 é pequeno** para congelar feature (regra importance ≤ 40% não
+  testável com folga). Reavaliar após 4.3 (auditoria humana) e/ou na Fase 5
+  (merge principal+aula amplia n).
 
 #### 4.3 Auditoria humana da aula
 

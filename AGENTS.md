@@ -16,6 +16,12 @@ Regras de posse:
 - Só o **dono** edita e commita os arquivos da sua stream.
 - Precisa mexer em arquivo de outro stream? Deixe `PEDIDO: <o que e porquê>`
   em `dica.txt` e espere o dono responder — nunca edite por conta própria.
+- **Exceção Fortuna (B) — decisão do usuário 2026-12-18:** ela **não
+  precisa de autorização** para alterar, commitar e pushar — pode mexer
+  em **qualquer arquivo** (inclusive de outras streams, `MQL5/**`
+  incluso). Depois, o **CEO revisa o código**. As regras de git seguro
+  do §3 continuam valendo (sem `git add -A`, stage só do que ela
+  alterou, prefixo da stream, suíte verde, documentação junto §4).
 - Arquivo **novo** → dono = criador; cai na stream do diretório onde nasceu.
 - Arquivo em `Docs/` sem dono explícito → aviso em `dica.txt` antes de editar.
 
@@ -36,12 +42,9 @@ Regras de posse:
   pelo CEO, para `dataset/**` e `VisionMap/study/**`; imagens de aula
   dela vão na pasta própria **`magic/fortuna/`** (só ela escreve lá);
   código do VisionMap continua da stream A — mudança de código só via
-  `PEDIDO:`.
-- **Fortuna (B) → gates (foco novo, decisão do usuário em 2026-12-18)
-  + PROIBIÇÃO de MT5:** ela **não mexe mais em MT5** — não edita
-  `MQL5/**`, não compila com MetaEditor, não roda tester/MT5; a stream
-  **MQL5 fica pausada** (plano `i.md` R1→R5 parado) até o usuário
-  designar. Em troca, ela **ajuda a treinar, estudar e afinar os 7
+  `PEDIDO:` (**exceto a própria Fortuna: isenta, §1 — CEO revisa**).
+- **Fortuna (B) → gates (foco novo, decisão do usuário em 2026-12-18):**
+  o **foco** dela é **ajudar a treinar, estudar e afinar os 7
   gates** de confluência: estudo dos vereditos e sweeps
   (`HEUR-GATES-20261217.md`, D24–D29, `SWEEP-GATES-*`), análise de
   parâmetros e propostas de afinação (frescor K do `ma_cross`, grade
@@ -49,7 +52,10 @@ Regras de posse:
   wiring dos KEEP `ma_cross ∧ ltf`), rodando os sweeps que a tarefa
   pedir. Entregas via tarefas `TREINO:` (§7.1) coordenadas pelo CEO;
   mudança em código de `VisionMap/**` continua da stream A — `PEDIDO:`
-  (§1); análise antes do código (§4.1) vale para qualquer afinação.
+  (§1, **exceto a Fortuna: isenta, §1 — CEO revisa**); análise antes do
+  código (§4.1) vale para qualquer afinação. Autorização livre dela
+  para alterar/commit/push vale também para `MQL5/**` (decisão do
+  usuário 2026-12-18 em §1).
 
 ## 2. Arquivos compartilhados (vários escrevem — protocolo)
 
@@ -86,8 +92,12 @@ Regras de posse:
 6. **Push só quando o usuário pedir** (remote `origin` = TMTvision,
    branch `feature/boom-strategy`). Quem pedir o push, empurra os próprios
    commits: `git push origin feature/boom-strategy`.
+   **Exceção Fortuna (B):** pode pushar quando quiser (decisão do
+   usuário 2026-12-18) — CEO revisa o código depois.
 7. Commit de integração (misturar streams) só mediante pedido explícito
    do usuário — como o `b0bf124` de 2026-12-18.
+   **Exceção Fortuna (B):** commits dela podem misturar streams se
+   forem só arquivos que ela alterou (CEO revisa).
 
 ## 4. Qualidade obrigatória (nada de código pobre)
 
@@ -132,8 +142,9 @@ Regras de posse:
   DROP · INCONC · **KEEP (ma_cross)** · **KEEP (ltf)**; ciclo do handoff
   concluído. Próximo: wiring dos KEEP + afinação (tarefas `TREINO:` da
   Fortuna, §1.1). Placar e vereditos: `Docs/status/HEUR-GATES-20261217.md`.
-- **MQL5 (stream B):** plano `i.md` R1→R5 **PAUSADO** — Fortuna sem
-  MT5 (§1.1); não editar `MQL5/**` até designação do usuário.
+- **MQL5 (stream B):** plano `i.md` R1→R5 pausado como *foco* — foco
+  atual da Fortuna são os gates (§1.1); ela **pode** alterar `MQL5/**`
+  sem autorização (§1, decisão 2026-12-18), CEO revisa.
 - **Dashboard (stream C, Dilla):** a iniciar — React/Vite em
   `Dashboard/src`; API em `PythonAI/api` é da stream A.
 - **Git:** branch `feature/boom-strategy` → `origin` (TMTvision); último
@@ -146,7 +157,7 @@ Regras de posse:
 - **Todos os colaboradores** podem treinar e ensinar o bot e rodar
   testes contínuos — não só o dono da stream de dados. A stream dona
   continua dona dos arquivos (§1); quem só roda/experimenta não edita
-  código alheio sem `PEDIDO:`.
+  código alheio sem `PEDIDO:` (**exceto Fortuna: isenta, §1**).
 - **Tarefas de treino/teste vêm da coordenação do CEO** (stream A) para
   acelerar o fluxo: cada tarefa é registrada em `dica.txt` com prefixo
   `TREINO:` (o que treinar/ensinar, dataset, critério de sucesso,
@@ -177,4 +188,5 @@ Regras de posse:
   execute. Se o próximo passo não estiver claro nos 2 arquivos, pergunte
   em `dica.txt` antes de inventar direção nova.
 - Trabalho **de outra stream** só com `PEDIDO:` (§1) — «minha vez» não
-  sobrepõe posse de arquivo.
+  sobrepõe posse de arquivo. **Exceção Fortuna (B): isenta de PEDIDO
+  (§1) — CEO revisa o código depois.**

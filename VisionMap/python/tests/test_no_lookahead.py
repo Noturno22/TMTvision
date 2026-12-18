@@ -283,3 +283,55 @@ def test_future_spike_does_not_change_ma_cross_gate():
                 f"gate ma_cross mudou na barra {i} (d={d})"
             checked += 1
     assert checked > 0
+
+
+def _make_m5(n=1800, seed=13) -> pd.DataFrame:
+    """M5 sintético alinhado ao _make_m15: mesma data de início, 3 barras
+    por M15 (barra M15 i fecha no fecho do M5 de índice 3i+2)."""
+    rng = np.random.default_rng(seed)
+    close = 3600.0 + np.cumsum(rng.normal(0.0, 0.5, n))
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    high = np.maximum(open_, close) + rng.uniform(0.1, 1.0, n)
+    low = np.minimum(open_, close) - rng.uniform(0.1, 1.0, n)
+    idx = pd.date_range("2026-06-01", periods=n, freq="5min")
+    return pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close,
+         "volume": rng.integers(200, 1500, n).astype(float)},
+        index=idx,
+    )
+
+
+def test_future_m5_spike_does_not_change_ltf_gate():
+    """HANDOFF-HEUR-GATES §7 (gate 7 `ltf`): spike M5-FUTURO não muda o gate.
+
+    Contrato dedicado do D29/§5: o M5 só entra pelo fecho
+    (`time+5min <= m15_close`), então para i <= I_REF o candle mapeado é
+    sempre de índice <= 3i+2 <= 3*I_REF+2. Anomalia nos M5 a partir do
+    índice 3*(I_REF+1) (primeiro M5 que fecha DEPOIS do fecho da M15
+    I_REF) não altera mapeamento, EMA9 nem veredito em nenhuma barra até
+    I_REF, para nenhum nível testado.
+    """
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15()
+    m5 = _make_m5(n=len(m15) * 3)
+    spiked = m5.copy()
+    k0 = 3 * (I_REF + 1)                    # 1º M5 fechado após a M15 I_REF
+    assert (m5.index[k0] + pd.Timedelta(minutes=5)) > (
+        m15.index[I_REF] + pd.Timedelta(minutes=15))
+    for col in ("high", "low", "close"):
+        spiked.iloc[k0:, spiked.columns.get_loc(col)] *= 100.0
+    atr = atr_series(m15, 14).to_numpy(float)
+    ga = build_gate_contexts(m15, atr, ("ltf",), m5=m5)["ltf"]
+    gb = build_gate_contexts(m15, atr, ("ltf",), m5=spiked)["ltf"]
+    levels = (3600.0, 3580.0, 3650.0)       # níveis fixos p/ comparar veredito
+    checked = 0
+    for i in range(0, I_REF + 1):
+        for d in (1, -1, 0):
+            for lv in levels:
+                assert ga.ok(i, d, None, lv) == gb.ok(i, d, None, lv), \
+                    f"gate ltf mudou na barra {i} (d={d}, level={lv})"
+                checked += 1
+    assert checked > 0

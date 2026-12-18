@@ -14,6 +14,10 @@ D15 (DECISIONS.md): tudo vendorado aqui — zero import de
   divergência em si é definição mínima D27 — sem precedente no repo)
 - ma_cross (D28): sem port externo — `ema9_21_state`/`h1_bias` já são
   do VisionMap (`feature_builder.py`, `market_data.py`)
+- ltf (D29): mapeamento por fechamento espelha
+  `feature_builder._map_h1_bias`; EMA9 M5 = `market_data.ema`; reação =
+  espelho de `backtest_compare._reaction` vendorado aqui (D15 — não
+  importa `backtest_compare`, que já importa os gates: circular)
 - contrato: `PythonAI/tests/test_structure.py`, `test_confluence.py`
 
 `liq_sweep` (gate mestre): wick BEYOND o pivô + fecho de volta para
@@ -29,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 from VisionMap.python.labels import TOL_ATR_MULT
+from VisionMap.python.market_data import ema
 
 PIVOT_K = 2             # pivô fractal 2-2 (paridade FeatureBuilder.swing_*)
 LIQ_WINDOW_BARS = 3     # evento nas últimas N barras M15 (45 min; calibrável 2–6)
@@ -48,6 +53,8 @@ FVG_MAX_AGE_BARS = 48       # idade máx. do FVG (MAX_ZONE_AGE_BARS de structure
 RSI_PERIOD = 14             # Wilder (boom/decision.py::rsi default period=14)
 # ma_cross (definição mínima registrada em DECISIONS.md D28)
 MA_CROSS_FRESH_BARS = 6     # "últimos K≤6 barras" do §5 — K calibrável 1–6
+# ltf (definição mínima registrada em DECISIONS.md D29)
+LTF_EMA_SPAN = 9            # EMA9 das closes M5 (§5: "EMA9 M5")
 
 
 def pivots_2_2(highs: np.ndarray, lows: np.ndarray
@@ -584,6 +591,101 @@ def _gate_ma_cross(ctx: MaCrossCtx, i: int, direction: int,
     return ctx.ok(i, direction, zone, level)
 
 
+def _reaction(o: float, h: float, l: float, c: float, level: float,
+              direction: int, tol: float) -> bool:
+    """Vela de reação na linha: piercing + fecho de volta (D29).
+
+    Espelho vendorado de `backtest_compare._reaction:64-74` (D15: tudo
+    local — heur_gates não importa backtest_compare, que já importa os
+    gates: circular).
+    """
+    if direction > 0:
+        return l <= level + tol and c > level and c >= o
+    return h >= level - tol and c < level and c <= o
+
+
+class LtfCtx:
+    """Gate `ltf` (§5 linha 7): último candle M5 fechado a favor.
+
+    Definição mínima em DECISIONS.md D29: para a barra M15 `i` (fecha em
+    `index[i] + 15min`), o M5 escolhido é o **último** cujo fechamento
+    `time + 5min <= m15_close` (mapeamento só por fechamento, paridade
+    `_map_h1_bias`). Gate passa se **(A)** `close_m5 > EMA9 M5` para LONG
+    (`<` para SHORT — mesma `market_data.ema` do repo) **OU (B)** a vela
+    M5 escolhida é de reação em `level` (piercing + fecho de volta,
+    `tol = TOL_ATR_MULT * ATR15[i]` — espelho do `_reaction`). Sem M5
+    fechado até `m15_close` ou sem dataset `m5` → gate fechado
+    (precedente do ramo "sem H1" do D28). Pré-computa mapeamento + EMA9
+    1× por run — NUNCA por barra.
+    """
+
+    def __init__(self, m15: pd.DataFrame, m5: pd.DataFrame | None,
+                 atr: np.ndarray, *, ema_span: int = LTF_EMA_SPAN,
+                 tol_atr: float = TOL_ATR_MULT):
+        self.atr = np.asarray(atr, dtype=float)
+        self.n = len(m15)
+        self.ema_span = int(ema_span)
+        self.tol_atr = float(tol_atr)
+        self.has_m5 = m5 is not None and len(m5) > 0
+        self.m5_idx = np.full(self.n, -1, dtype=np.int64)
+        self.opens = np.empty(0, dtype=float)
+        self.highs = np.empty(0, dtype=float)
+        self.lows = np.empty(0, dtype=float)
+        self.closes = np.empty(0, dtype=float)
+        self.ema = np.empty(0, dtype=float)
+        if not self.has_m5:
+            return
+        self.opens = m5["open"].to_numpy(dtype=float)
+        self.highs = m5["high"].to_numpy(dtype=float)
+        self.lows = m5["low"].to_numpy(dtype=float)
+        self.closes = m5["close"].to_numpy(dtype=float)
+        self.ema = ema(pd.Series(self.closes), self.ema_span).to_numpy(
+            dtype=float)
+        # último M5 FECHADO (time + 5min) <= fecho da M15 i (causal)
+        m5_close = (m5.index + pd.Timedelta(minutes=5)).asi8
+        m15_close = (m15.index + pd.Timedelta(minutes=15)).asi8
+        self.m5_idx = np.searchsorted(m5_close, m15_close,
+                                      side="right").astype(np.int64) - 1
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        """True se o último M5 fechado mapeado em i está a favor.
+
+        - ramo A: `close_m5 > ema9_m5` (LONG) / `<` (SHORT), estrito;
+        - ramo B: vela M5 de reação em `level` com tol 0.25*ATR15[i]
+          (`level` ausente/não-finito → ramo B fechado);
+        - `(A) ∨ (B)`; sem M5 mapeado ou `m5 is None` → fechado;
+        - `direction=0`, i/ATR fora de faixa → fechado.
+        """
+        if direction not in (1, -1):
+            return False
+        if not (0 <= i < self.n) or i >= self.atr.size or not self.has_m5:
+            return False
+        atr_i = float(self.atr[i])
+        if not (atr_i > 0):
+            return False
+        k = int(self.m5_idx[i])
+        if k < 0:                      # nenhum M5 fechado até o fecho da i
+            return False
+        c = float(self.closes[k])
+        e = float(self.ema[k])
+        if direction > 0:
+            if c > e:
+                return True
+        elif c < e:
+            return True
+        if level is None or not np.isfinite(float(level)):
+            return False
+        tol = self.tol_atr * atr_i
+        return _reaction(float(self.opens[k]), float(self.highs[k]),
+                         float(self.lows[k]), c, float(level),
+                         direction, tol)
+
+
+def _gate_ltf(ctx: LtfCtx, i: int, direction: int,
+              zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
 #: registry: nome → GateFn(ctx, i, direction, zone, level) -> bool
 GATES: dict = {
     "liq_sweep": _gate_liq_sweep,
@@ -592,18 +694,22 @@ GATES: dict = {
     "ob_fvg": _gate_ob_fvg,
     "rsi_div": _gate_rsi_div,
     "ma_cross": _gate_ma_cross,
+    "ltf": _gate_ltf,
 }
 
 
 def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         gates=(), *,
                         builder=None,
+                        m5: pd.DataFrame | None = None,
                         liq_window: int = LIQ_WINDOW_BARS,
                         liq_min_sep_atr: float = LIQ_MIN_SEP_ATR) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
     `ma_cross`.
+    `m5`: DataFrame M5 obrigatório para `ltf` (dataset XAUUSD_M5.csv;
+    D29 — sem ele o gate não tem mapeamento e o contexto é indefinido).
     `liq_window`/`liq_min_sep_atr`: parâmetros calibráveis do liq_sweep
     (§8: calibrar janela 2–6 e sep 0.5→0.25·ATR antes de concluir DROP).
     """
@@ -629,6 +735,11 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                 raise ValueError(
                     "gate ma_cross exige builder=FeatureBuilder")
             ctxs[name] = MaCrossCtx(builder)
+        elif name == "ltf":
+            if m5 is None:
+                raise ValueError(
+                    "gate ltf exige m5=DataFrame (dataset XAUUSD_M5.csv)")
+            ctxs[name] = LtfCtx(m15, m5, atr)
         else:
             raise KeyError(
                 f"gate desconhecido: {name!r} (disponiveis: {sorted(GATES)})")

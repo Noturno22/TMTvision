@@ -690,6 +690,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Fase 1 sec 7 - backtest A vs B vs C")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
     ap.add_argument("--h1", default=str(_ROOT / "dataset" / "XAUUSD_H1.csv"))
+    ap.add_argument("--m5", default=str(_ROOT / "dataset" / "XAUUSD_M5.csv"),
+                    help="dataset M5 (gate ltf, D29; só carregado no gate)")
     ap.add_argument("--zonemap", default=str(
         Path(__file__).resolve().parent / "zones" / "zonemap_ref.json"))
     ap.add_argument("--since", default=None)
@@ -736,6 +738,7 @@ def main(argv=None) -> int:
     else:
         m15 = _load_ohlcv(args.m15)
         h1 = _load_ohlcv(args.h1) if args.h1 else None
+    m5 = _load_ohlcv(args.m5) if "ltf" in gates and args.m5 else None
     if args.since:
         m15 = m15[m15.index >= pd.Timestamp(args.since)]
 
@@ -747,7 +750,8 @@ def main(argv=None) -> int:
     print(f"M15: {len(m15)} barras {m15.index[0]} -> {m15.index[-1]}",
           file=sys.stderr)
     cost = dict(spread=args.spread, commission_r=args.commission_r)
-    gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder)
+    gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder,
+                                    m5=m5)
     signals = {
         MODE_A: gen_mode_a(m15, source, atr,
                           min_confluence=args.min_confluence),

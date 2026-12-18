@@ -615,6 +615,87 @@ sem calibração. 10 testes novos (suíte 181 passed) + spike em
 
 ---
 
+## D29 — Gate `ltf`: definição mínima do contexto de timeframe menor (M5)
+
+**Data:** 2026-12-18 · **Status:** decidido (definição mínima congelada
+ANTES de implementar — protocolo do D25–D28; §5 linha 7 do handoff manda
+a definição mínima aqui antes do código)
+
+**Decisão:** filtro AND sobre a R1 (protocolo D24). A zona da R1 passa
+se o **último candle M5 fechado** mapeado para a barra M15 `i` estiver
+**a favor do sinal** por **(A) EMA9 M5** OU **(B) barra de reação M5**
+(leitura do "EMA9 M5 **ou** barra de reação" do §5 — "ou" como ramo
+próprio, mesmo precedente do D28):
+
+- **Mapeamento (só por fechamento):** a barra M15 `i` fecha em
+  `m15_close = index[i] + 15min`; o M5 escolhido é o **último** cujo
+  fechamento `time + 5min ≤ m15_close` (`searchsorted(...,
+  side="right") − 1` — paridade com o mapeamento causal de
+  `feature_builder._map_h1_bias`, que usa o último H1 fechado ≤ fecho
+  da M15). Sem M5 fechado ≤ `m15_close` (início da amostra) ou sem
+  dataset `m5` → **gate fechado** (precedente do ramo "sem H1" do D28).
+- **Ramo A — EMA9 M5:** `close_m5[k]` contra a EMA9 das closes M5
+  (`market_data.ema` = `ewm(span=9, adjust=False)` — mesma convenção de
+  `feature_builder.py:135`), pré-computada 1× por run. LONG exige
+  `close > ema9`; SHORT `close < ema9` (estrito; igualdade não passa).
+- **Ramo B — barra de reação M5:** espelho do `_reaction`
+  (`backtest_compare.py:64-74`) aplicado à vela M5 `(o,h,l,c)` escolhida
+  contra `level` (preço da zona da R1) com
+  `tol = TOL_ATR_MULT · ATR15[i] = 0.25·ATR[i]` — o ATR da própria barra
+  M15 de entrada (a reação é a confirmação da linha na escala em que a
+  R1 foi montada): LONG = `low ≤ level + tol ∧ close > level ∧ close ≥
+  open`; SHORT espelhado (`high ≥ level − tol ∧ close < level ∧ close ≤
+  open`). `level` ausente/não-finito → ramo B fechado (ramo A segue
+  sendo avaliado). Função vendorada no `heur_gates` (D15 — não importa
+  `backtest_compare`, que já importa os gates: circular).
+- **Leitura:** `(A) ∨ (B)` — ramo B passa sozinho, mesmo com a EMA9 M5
+  oposta (leitura congelada, como o D28).
+- **Lado:** só a favor do sinal (`direction` +1/−1; 0 → fechado).
+
+**Racional:** o §5 pede "último candle M5 **fechado** ≤ fechamento da
+M15 i a favor (EMA9 M5 ou barra de reação)" — os dois ramos são
+literalmente as duas opções escritas no handoff. O dataset
+`dataset/XAUUSD_M5.csv` existe (100001 barras, 2025-07-18 → 2026-12-15,
+mesmo período da M15). EMA9 é o cruzamento rápido clássico do M5 e a
+reação espelha a própria confirmação da R1 (`_reaction`) uma timeframe
+abaixo — nenhuma das duas tem port externo pendente: a reação já é do
+VisionMap, a EMA usa a convenção do repo. Tudo causal: o M5 só entra
+depois de fechar e o mapeamento nunca olha adiante do fecho da M15 i.
+
+**Alternativas rejeitadas:**
+- ❌ mapeamento por índice fixo (barra M15 i → 3i M5) ou por open time
+  do M15 → gaps/desalinhamento entre séries; o handoff congela
+  "mapeamento só por fechamento (`time+5min ≤ m15_close`)"
+- ❌ aceitar o M5 **em formação** (`time ≤ m15_close` sem fechar) →
+  lookahead; por isso o critério é `time + 5min ≤ m15_close` e o teste
+  dedicado é spike **M5-futuro**
+- ❌ "a maioria dos M5 da última M15" ou janela de 3 M5 a favor → o §5
+  diz "último candle M5 fechado" — um candle, o mais recente fechado
+- ❌ exigir os dois ramos juntos (A ∧ B) → o §5 escreve "ou"; precedente
+  do D28 (leitura congelada como ramo próprio)
+- ❌ EMA9 sobre typical price, highs ou lows → EMA clássica de closes
+  (paridade `market_data.ema` usada em todo o repo)
+- ❌ tol da reação = `HEUR_MAX_DIST_ATR` (1.0·ATR) → a confirmação da
+  R1 usa `TOL_ATR_MULT` (0.25·ATR, `_reaction`/`gen_mode_heuristic`);
+  espelho fiel, não critério novo
+- ❌ reação M5 medida com ATR M5 → a reação confirma a linha do mapa na
+  barra de entrada; `ATR15[i]` é a escala congelada da R1 (D24–D28)
+- ❌ mapear o M5 "mais próximo" do fecho M15 (tolerância de 1 barra) →
+  poderia escolher um M5 fechado **depois** do fecho M15 = lookahead
+
+**Veredito (2026-12-18, spread 0.20, baseline do mesmo run = 177 /
+PF 1.08 / netR +9.44 / maxDD 21.49 — baseline nova por causa do fix
+`dfbde33` em `zone_sources`, que reativou as diagonais do zonemap;
+ver nota em `HEUR-GATES` §baseline):** `ltf` → **KEEP** (n=173 ≥ 50 =
+conclusivo; PF 1.09 ≥ 1.08, netR +10.46 ≥ +9.44, maxDD 20.47 ≤ 25.79 =
+1.2× baseline, WR 32.9% vs 32.8%). Mantém 173/177 trades (97.7%) e os 4
+descartados puxavam o resultado para baixo: descartá-los sobe +1.02R e
+corta ~1R do maxDD. Port `LtfCtx` + 11 testes novos + spike M5-futuro
+dedicado (suíte 214 passed). Evidência:
+`SWEEP-GATES-ltf-20261218.md`.
+
+---
+
 ## Checklist de revisão antes de cada fase
 
 Antes de iniciar a fase N:

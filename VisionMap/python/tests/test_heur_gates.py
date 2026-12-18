@@ -20,6 +20,7 @@ from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.heur_gates import (
     GATES,
     LiqSweepCtx,
+    LtfCtx,
     MaCrossCtx,
     ObFvgCtx,
     OteCtx,
@@ -928,3 +929,178 @@ def test_integration_ma_cross_subset():
                                gates=("ma_cross",), gate_ctxs=ctxs)
     assert set(_keys(gated)) <= set(_keys(pure))
     assert len(gated) <= len(pure)
+
+
+#-- gate ltf -------------------------------------------------------------------
+def _m5(rows) -> pd.DataFrame:
+    idx = pd.date_range("2026-01-01 00:00", periods=len(rows), freq="5min")
+    return pd.DataFrame(rows, columns=["open", "high", "low", "close"],
+                        index=idx)
+
+
+def _flat_m5_rows(n=15, close=100.0):
+    """n barras M5 (00:00..) com OHLC planas em `close`."""
+    return [(close, close + 0.5, close - 0.5, close)] * n
+
+
+def _ltf_ctx(m5_rows, atr_val=4.0, n_m15=3,
+             m15_start="2026-01-01 01:00") -> LtfCtx:
+    """LtfCtx sintético: m15 começa às 01:00 (18 barras M5 de história).
+
+    m5 com 15 barras (00:00..01:10) fecha em 00:05..01:15 — a barra m15
+    i=0 (fecha 01:15) mapeia o último M5 (índice 14); i=1,2 (fechos
+    01:30/01:45) reusam o idx 14 (ffill do último fechado — dataset
+    terminou). Para testar "sem M5 mapeado", usar m15_start anterior ao
+    primeiro fecho M5 (ver test_ltf_mapping_only_by_close_time).
+    """
+    m5 = m5_rows if isinstance(m5_rows, pd.DataFrame) else _m5(m5_rows)
+    idx = pd.date_range(m15_start, periods=n_m15, freq="15min")
+    m15 = pd.DataFrame(
+        {"open": np.full(n_m15, 100.0), "high": np.full(n_m15, 100.5),
+         "low": np.full(n_m15, 99.5), "close": np.full(n_m15, 100.0)},
+        index=idx)
+    atr = np.full(n_m15, float(atr_val))
+    return LtfCtx(m15, m5, atr)
+
+
+def test_ltf_mapping_only_by_close_time():
+    """D29: último M5 FECHADO (time+5min) <= fecho da M15; nada além."""
+    ctx = _ltf_ctx(_flat_m5_rows(), n_m15=4,
+                   m15_start="2025-12-31 23:45")
+    # i=0 fecha 00:00 -> antes do 1º fecho M5 (00:05) -> -1;
+    # i=1 fecha 00:15 -> idx 2 (abre 00:10); i=2 -> 5; i=3 -> 8
+    assert ctx.m5_idx.tolist() == [-1, 2, 5, 8]
+    assert ctx.ok(0, +1) is False            # sem M5 fechado -> fechado
+    assert ctx.ok(1, +1) in (True, False)    # mapeado, avaliado
+    # dataset "curto": depois do último fecho M5 o idx faz ffill (14)
+    ff = _ltf_ctx(_flat_m5_rows())
+    assert ff.m5_idx.tolist() == [14, 14, 14]
+
+
+def test_ltf_ema_branch_passes_long():
+    # closes planas 100 (ema=100) e ultimo M5 fecha 101 -> c > ema
+    rows = _flat_m5_rows()
+    rows[14] = (100.0, 101.5, 99.8, 101.0)
+    ctx = _ltf_ctx(rows)
+    assert ctx.ok(0, +1) is True
+    assert ctx.ok(0, -1) is False            # c > ema nao e a favor SHORT
+    assert ctx.ok(0, 0) is False             # direcao invalida
+
+
+def test_ltf_ema_branch_bear_mirrors():
+    rows = _flat_m5_rows()
+    rows[14] = (100.0, 100.2, 99.0, 99.0)    # fecha abaixo da ema
+    ctx = _ltf_ctx(rows)
+    assert ctx.ok(0, -1) is True
+    assert ctx.ok(0, +1) is False
+
+
+def test_ltf_ema_equality_is_not_a_favor():
+    # closes 100 o tempo todo -> close == ema nos dois lados (estrito)
+    ctx = _ltf_ctx(_flat_m5_rows())
+    assert ctx.ok(0, +1) is False
+    assert ctx.ok(0, -1) is False
+
+
+def test_ltf_reaction_branch_passes_long():
+    """Ramo B do D29: piercing + fecho de volta em level (espelho _reaction).
+
+    História em 110 -> ema alta, ramo A LONG fechado; com level a vela
+    M5 de reação decide; sem level o gate fecha (prova que foi o ramo B).
+    """
+    rows = _flat_m5_rows(close=110.0)
+    rows[14] = (100.5, 101.5, 99.0, 101.0)   # low <= 100+1, fecha > 100
+    ctx = _ltf_ctx(rows)
+    assert ctx.ok(0, +1, None, 100.0) is True
+    assert ctx.ok(0, +1, None, None) is False   # ramo A sozinho nao passa
+
+
+def test_ltf_reaction_branch_bear_mirrors():
+    rows = _flat_m5_rows(close=90.0)
+    rows[14] = (99.5, 101.0, 98.5, 98.0)     # high >= 99-1, fecha < 99
+    ctx = _ltf_ctx(rows)
+    assert ctx.ok(0, -1, None, 99.0) is True
+    assert ctx.ok(0, -1, None, None) is False   # ramo A sozinho nao passa
+
+
+def test_ltf_reaction_requires_piercing_within_tol():
+    # tol = 0.25*ATR[4.0] = 1.0; low 101.1 > 100+1 nao penetra a linha
+    rows = _flat_m5_rows(close=110.0)
+    rows[14] = (101.5, 102.5, 101.1, 102.0)
+    ctx = _ltf_ctx(rows, atr_val=4.0)
+    assert ctx.ok(0, +1, None, 100.0) is False
+
+
+def test_ltf_no_dataset_closes_gate():
+    rows = _flat_m5_rows()
+    m5 = _m5(rows)
+    idx = pd.date_range("2026-01-01 01:00", periods=3, freq="15min")
+    m15 = pd.DataFrame(
+        {"open": np.full(3, 100.0), "high": np.full(3, 100.5),
+         "low": np.full(3, 99.5), "close": np.full(3, 100.0)}, index=idx)
+    atr = np.full(3, 4.0)
+    ctx = LtfCtx(m15, None, atr)             # sem dataset m5 (D29/D28)
+    assert ctx.has_m5 is False
+    assert ctx.ok(0, +1, None, 100.0) is False
+    assert ctx.ok(0, -1, None, 100.0) is False
+
+
+def test_ltf_rejects_bad_direction_index_atr():
+    ctx = _ltf_ctx(_flat_m5_rows())
+    assert ctx.ok(0, 0) is False
+    assert ctx.ok(-1, +1) is False
+    assert ctx.ok(3, +1) is False             # n_m15 = 3
+    bad = _ltf_ctx(_flat_m5_rows())
+    bad.atr = np.full(3, np.nan)
+    assert bad.ok(0, +1, None, 100.0) is False
+
+
+def test_ltf_factory_and_registry():
+    m15, _src, atr, _builder = _r1_setup()
+    with pytest.raises(ValueError):           # m5 obrigatorio (D29)
+        build_gate_contexts(m15, atr, ("ltf",))
+    n5 = len(m15) * 3
+    idx = pd.date_range(m15.index[0], periods=n5, freq="5min")
+    t = np.arange(n5)
+    close = 100.0 + 2.0 * np.sin(t * 0.35 / 3.0)
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    m5 = pd.DataFrame(
+        {"open": open_, "high": np.maximum(open_, close) + 1.0,
+         "low": np.minimum(open_, close) - 1.0, "close": close,
+         "volume": np.full(n5, 100.0)}, index=idx)
+    ctxs = build_gate_contexts(m15, atr, ("ltf",), m5=m5)
+    assert isinstance(ctxs["ltf"], LtfCtx)
+    assert "ltf" in GATES
+    # apply_gates com contexto deterministico (igualdade fecha; alta passa)
+    closed = {"ltf": _ltf_ctx(_flat_m5_rows())}
+    assert apply_gates(("ltf",), closed, 0, +1) is False
+    rows = _flat_m5_rows()
+    rows[14] = (100.0, 101.5, 99.8, 101.0)
+    open_ctx = {"ltf": _ltf_ctx(rows)}
+    assert apply_gates(("ltf",), open_ctx, 0, +1) is True
+    assert apply_gates(("ltf",), open_ctx, 0, -1) is False
+
+
+def test_integration_ltf_subset():
+    m15, source, atr, builder = _r1_setup()
+    pure = gen_mode_heuristic(m15, source, atr, builder)
+    assert len(pure) > 0
+    n5 = len(m15) * 3
+    idx = pd.date_range(m15.index[0], periods=n5, freq="5min")
+    t = np.arange(n5)
+    close = 100.0 + 2.0 * np.sin(t * 0.35 / 3.0)
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    m5 = pd.DataFrame(
+        {"open": open_, "high": np.maximum(open_, close) + 1.0,
+         "low": np.minimum(open_, close) - 1.0, "close": close,
+         "volume": np.full(n5, 100.0)}, index=idx)
+    ctxs = build_gate_contexts(m15, atr, ("ltf",), m5=m5)
+    gated = gen_mode_heuristic(m15, source, atr, builder,
+                               gates=("ltf",), gate_ctxs=ctxs)
+    assert set(_keys(gated)) <= set(_keys(pure))
+    assert len(gated) <= len(pure)
+    # gate nao e vazio neste cenario (EMA9 M5 alterna o lado)
+    assert any(ctxs["ltf"].ok(s.entry_bar, s.direction, None, s.level)
+               for s in pure)

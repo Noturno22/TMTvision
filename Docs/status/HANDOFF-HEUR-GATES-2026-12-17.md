@@ -1,22 +1,23 @@
 # HANDOFF — Evolução da B-heur (gates de confluência) — 2026-12-17
 
-> Para continuar em outro sessão/chat. **STATUS 2026-12-18 (tarde):**
-> plano em execução — gates **1 (`liq_sweep`), 2 (`sr_strength`) e
-> 4 (`ob_fvg`) = DROP; gates 3 (`ote`) e 5 (`rsi_div`) =
-> INCONCLUSIVO** (n=27 e n=42 < 50; caminho do D25: sem calibrar,
-> seguir adiante); **gate 6 (`ma_cross`) = KEEP** (n=131 conclusivo;
-> PF 1.29, netR +25.45, maxDD 11.73 — primeiro KEEP dos 7). Suíte
-> VisionMap: **verde na última checagem (181 passed** — contagem
-> inclui testes de outras sessões no working tree; 170 são dos
-> gates**). Artefatos:
-> `heur_gates.py` (6 gates), `sweep_gates.py`,
+> Para continuar em outro sessão/chat. **STATUS 2026-12-18 (tarde):
+> CICLO DOS 7 GATES CONCLUÍDO.** Vereditos: 1 `liq_sweep` **DROP** ·
+> 2 `sr_strength` **DROP** · 3 `ote` **INCONCLUSIVO** (n=27) ·
+> 4 `ob_fvg` **DROP** · 5 `rsi_div` **INCONCLUSIVO** (n=42) ·
+> 6 `ma_cross` **KEEP** (n=131) · 7 `ltf` **KEEP** (n=173, PF 1.09,
+> netR +10.46 — baseline do run 177 pelo fix `dfbde33`, ver nota em
+> `HEUR-GATES`). Dois gates sobreviveram. Suíte VisionMap: **verde
+> (214 passed** na última checagem — inclui testes de outras sessões;
+> 11+1 são do `ltf`**). Artefatos:
+> `heur_gates.py` (7 gates), `sweep_gates.py`,
 > `tests/test_heur_gates.py`, spikes em `test_no_lookahead.py`,
-> `--heur-gate` no `backtest_compare.py`, D24–D28 em
-> `VisionMap/DECISIONS.md`, vereditos em `HEUR-GATES-20261217.md`.
-> **Retomar no §5 gate 7 (`ltf`)** — ver "Próxima ação" de
-> `HEUR-GATES-20261217.md` (definição mínima em DECISIONS.md antes do
-> código, mesmo protocolo do D25–D28). O resto deste documento é o
-> plano original congelado (§1–§10).
+> `--heur-gate`/`--m5` no `backtest_compare.py`, D24–D29 em
+> `VisionMap/DECISIONS.md`, vereditos em `HEUR-GATES-20261217.md`,
+> evidência `SWEEP-GATES-ltf-20261218.md`.
+> **Próximo: wiring dos KEEP** (`ma_cross ∧ ltf` conjunto na R1) —
+> ver "Próxima ação" de `HEUR-GATES-20261217.md`; pendências
+> opcionais D25/D27 só se os gates importarem. O resto deste documento
+> é o plano original congelado (§1–§10).
 > Complementa: `HANDOFF-VISIONMAP-FASE2-2026-12-17.md`,
 > `HANDOFF-VISIONMAP-FASE1-2026-12-17.md`, `VisionMap/PLAN-EVOLUCAO.md`.
 
@@ -230,9 +231,20 @@ Docs/status/  (relatórios de keep/drop por gate)
    spike (suíte 181 passed); sweep → **KEEP** (n=131 conclusivo; PF
    1.29 ≥ 1.21, netR +25.45 ≥ +24.22, maxDD 11.73 ≤ 1.2× baseline,
    WR 35.1%). Detalhe em `HEUR-GATES-20261217.md` §6.
-7. **Retomar aqui:** gate 7 (`ltf`) (§5), mesmo ciclo (definição
-   mínima em DECISIONS.md ANTES do código — protocolo do D25–D28).
-   Pendências opcionais: se ao fim dos 7 gates importarem, grade
+7. ~~**Retomar aqui:** gate 7 (`ltf`) (§5)~~ ✅ 2026-12-18 — definição
+   mínima registrada em **D29** ANTES do código (protocolo do D25–D28);
+   `LtfCtx` em `heur_gates.py` (mapeamento só por fechamento
+   `time+5min ≤ m15_close`, paridade `_map_h1_bias`; ramo A EMA9 M5
+   `market_data.ema`, ramo B reação espelho do `_reaction` vendorada
+   p/ evitar import circular; `m5=` novo em `build_gate_contexts` +
+   `--m5` no `sweep_gates`/`backtest_compare`); 11 testes novos +
+   spike **M5-futuro** dedicado (suíte 214 passed); sweep → **KEEP**
+   (n=173 conclusivo; PF 1.09 ≥ 1.08, netR +10.46 ≥ +9.44, maxDD 20.47
+   ≤ 1.2× baseline — baseline 177 nova pelo fix `dfbde33`, ver nota em
+   `HEUR-GATES`). Detalhe em `HEUR-GATES-20261217.md` §7.
+   **Ciclo dos 7 gates concluído** — placar em `HEUR-GATES` §próxima
+   ação (KEEP: `ma_cross` + `ltf`).
+   Pendências opcionais: se os gates importarem no wiring, grade
    banda × perna mínima com **D25** amendado (`ote`) e parâmetro +
    grade com **D27** amendado (`rsi_div`) — ver `HEUR-GATES` §3/§5.
 

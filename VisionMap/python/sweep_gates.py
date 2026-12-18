@@ -175,6 +175,8 @@ def main(argv=None) -> int:
                     help="grade §8: janela 2..6 x sep {0.5,0.25} no mesmo run")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
     ap.add_argument("--h1", default=str(_ROOT / "dataset" / "XAUUSD_H1.csv"))
+    ap.add_argument("--m5", default=str(_ROOT / "dataset" / "XAUUSD_M5.csv"),
+                    help="dataset M5 (gate ltf, D29; só carregado no gate)")
     ap.add_argument("--zonemap", default=str(
         Path(__file__).resolve().parent / "zones" / "zonemap_ref.json"))
     ap.add_argument("--since", default=None)
@@ -191,6 +193,7 @@ def main(argv=None) -> int:
 
     m15 = _load_ohlcv(args.m15)
     h1 = _load_ohlcv(args.h1) if args.h1 else None
+    m5 = _load_ohlcv(args.m5) if args.gate == "ltf" and args.m5 else None
     if args.since:
         m15 = m15[m15.index >= pd.Timestamp(args.since)]
 
@@ -212,6 +215,7 @@ def main(argv=None) -> int:
     def _gated(window: int, sep: float):
         ctxs = build_gate_contexts(m15, atr, (args.gate,),
                                    builder=builder,
+                                   m5=m5,
                                    liq_window=window,
                                    liq_min_sep_atr=sep)
         sigs = gen_mode_heuristic(m15, source, atr, builder,

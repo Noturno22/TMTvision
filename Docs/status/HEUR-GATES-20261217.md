@@ -24,6 +24,14 @@
   com `grid_auto`; o working tree atual removeu essa fonte
   (`zone_sources.py`) → full == zonemap-only. Avaliação feita no run
   full = recorte zonemap (cobre o fim da amostra, D6).
+- **Baseline do gate 7 (`ltf`, 15:54Z) = 177 / PF 1.08 / +9.44 /
+  maxDD 21.49** — diferente das gates 1–6 porque o commit `dfbde33`
+  (14:48Z, fix pandas 3 em `zone_sources._ts_ns`: matava as diagonais
+  do zonemap no filtro `max_dist_atr`) entrou DEPOIS do sweep do
+  `ma_cross` (13:07Z) e ANTES do `ltf`. Comparação do gate 7 é
+  interna ao mesmo run (ambos os lados no mesmo harness — protocolo
+  §2 intacto); os vereditos das gates 1–6 seguem válidos em sua
+  baseline.
 
 ## Vereditos
 
@@ -35,7 +43,7 @@
 | 4 | `ob_fvg` | **DROP** | 135 | 1.13 | +11.94 | `SWEEP-GATES-ob_fvg-20261218.md` |
 | 5 | `rsi_div` | **INCONCLUSIVO** | 42 | 1.87 | +21.26 | `SWEEP-GATES-rsi_div-20261218.md` |
 | 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
-| 7 | `ltf` | pendente | — | — | — | M5 fechado ≤ close M15; mapeamento só por fechamento; teste M5-futuro |
+| 7 | `ltf` | **KEEP** | 173 | 1.09 | +10.46 | `SWEEP-GATES-ltf-20261218.md` |
 
 ## Detalhe por gate avaliado
 
@@ -135,27 +143,61 @@
 - Default já conclusivo → nenhuma calibração necessária; K=6 congelado
   no D28 (calibrável 1–6 se algum dia importar).
 
+### 7. `ltf` — KEEP (2026-12-18)
+
+- Definição mínima (D29, registrada ANTES do código — protocolo do
+  D25–D28): **último candle M5 fechado** (`time+5min ≤ m15_close`,
+  paridade do mapeamento causal de `_map_h1_bias`) mapeado para a barra
+  M15 i, a favor via **(A) `close_m5` vs EMA9 das closes M5**
+  (`market_data.ema`, estrito) **OU (B) barra de reação M5** (espelho do
+  `_reaction`: piercing + fecho de volta em `level`, tol
+  `0.25·ATR15[i]`). Sem M5 fechado ou sem dataset → gate fechado
+  (precedente "sem H1" do D28). `LtfCtx` em `heur_gates.py` (mapeamento +
+  EMA pré-computados 1× por run; reação vendorada — D15, sem import
+  circular de `backtest_compare`).
+- Default (spread 0.20, MESMO harness; baseline 177 — ver nota da
+  baseline acima): **n=173 ≥ 50 → conclusivo**. Números do run: PF 1.09
+  ≥ 1.08, netR +10.46 ≥ +9.44, maxDD 20.47 ≤ 25.79 (1.2× baseline),
+  WR 32.9% vs 32.8% → **KEEP em todos os critérios de KEEP**.
+- Sinal diagnóstico: o gate mantém 173/177 trades (97.7%) e descarta
+  só 4 — mas esses 4 puxavam o netR para baixo: descartá-los sobe
+  +1.02R e corta ~1R do maxDD, com PF e WR levemente melhores. A
+  direção do último M5 a favor é um filtro barato que não perde
+  amostra.
+- Testes: 11 novos em `test_heur_gates.py` (mapeamento só por
+  fechamento, EMA +/−/estrito, reação +/−/tol, sem dataset, entradas
+  inválidas, factory/registry, subconjunto R1) + spike **M5-futuro**
+  dedicado `test_future_m5_spike_does_not_change_ltf_gate` em
+  `test_no_lookahead.py` (suíte 214 passed).
+- Default já conclusivo → nenhuma calibração; sem parâmetro
+  calibrável congelado (EMA span 9 e tol 0.25·ATR são fixos do §5/D29).
+
 ## Checklist executado por gate (§7)
 
-| Item | liq_sweep | sr_strength | ote | ob_fvg | rsi_div | ma_cross |
-|---|---|---|---|---|---|---|
-| Unit sintético +/− | ✅ `test_heur_gates.py` | ✅ | ✅ banda OTE +/−, confirmação `pos+2 ≤ i`, perna mínima, direção espelhada | ✅ FVG +/−, 3ª barra ≤ i, idade 48, envelope OB, close de volta ao pivô, escala ATR | ✅ div +/− (bull/bear/nodiv), par confirmado `pos+2 ≤ i`, guard RSI placeholder, sem pivô, paridade `rsi_series == decision.rsi` | ✅ cruze fresco +/− (borda K=6), stale, h1 sozinho (state oposto/morto), zona morta, bear espelhado, direção/índice inválidos |
-| Causalidade (spike futuro) | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_liq_sweep_gate` | ✅ (só usa `touch_*` retro-causais; subset coberto) | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ote_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ob_fvg_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_rsi_div_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ma_cross_gate` |
-| `pos+2 ≤ j ≤ i` | ✅ invariante em `find_sweep_events` | n/a | ✅ confirmação do pivô final em `OteCtx.ok` | ✅ 3ª barra do FVG (`k+2 ≤ i`) + confirmação do pivô OB em `ObFvgCtx.ok` | ✅ par de pivôs com `pos+2 ≤ i` em `RsiDivCtx.ok` | n/a (sem pivôs; frescor = última troca de estado ≤ i, pré-computada) |
-| Subconjunto R1 | ✅ teste + assert no `sweep_gates.py` | ✅ | ✅ | ✅ | ✅ | ✅ teste + assert no `sweep_gates.py` |
-| Suíte verde | ✅ 132 passed | ✅ 132 passed | ✅ 141 passed (150 com testes de outras sessões) | ✅ 160 passed | ✅ 170 passed | ✅ 181 passed |
-| Sweep com custos | ✅ | ✅ | ✅ (INCONCLUSIVO, n=27 < 50) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONCLUSIVO, n=42 < 50) | ✅ (KEEP, n=131 conclusivo) |
-| Veredito registrado | ✅ (D24 + este arquivo) | ✅ | ✅ (D25 + este arquivo) | ✅ (D26 + este arquivo) | ✅ (D27 + este arquivo) | ✅ (D28 + este arquivo) |
+| Item | liq_sweep | sr_strength | ote | ob_fvg | rsi_div | ma_cross | ltf |
+|---|---|---|---|---|---|---|---|
+| Unit sintético +/− | ✅ `test_heur_gates.py` | ✅ | ✅ banda OTE +/−, confirmação `pos+2 ≤ i`, perna mínima, direção espelhada | ✅ FVG +/−, 3ª barra ≤ i, idade 48, envelope OB, close de volta ao pivô, escala ATR | ✅ div +/− (bull/bear/nodiv), par confirmado `pos+2 ≤ i`, guard RSI placeholder, sem pivô, paridade `rsi_series == decision.rsi` | ✅ cruze fresco +/− (borda K=6), stale, h1 sozinho (state oposto/morto), zona morta, bear espelhado, direção/índice inválidos | ✅ mapeamento só por fechamento (+ sem M5), EMA +/−/estrito, reação +/−/tol, sem dataset, entradas inválidas, bear espelhado |
+| Causalidade (spike futuro) | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_liq_sweep_gate` | ✅ (só usa `touch_*` retro-causais; subset coberto) | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ote_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ob_fvg_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_rsi_div_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ma_cross_gate` | ✅ `test_no_lookahead.py::test_future_m5_spike_does_not_change_ltf_gate` (spike **M5-futuro** dedicado) |
+| `pos+2 ≤ j ≤ i` | ✅ invariante em `find_sweep_events` | n/a | ✅ confirmação do pivô final em `OteCtx.ok` | ✅ 3ª barra do FVG (`k+2 ≤ i`) + confirmação do pivô OB em `ObFvgCtx.ok` | ✅ par de pivôs com `pos+2 ≤ i` em `RsiDivCtx.ok` | n/a (sem pivôs; frescor = última troca de estado ≤ i, pré-computada) | n/a (sem pivôs; causalidade = M5 só via fecho `time+5min ≤ m15_close`, pré-computado) |
+| Subconjunto R1 | ✅ teste + assert no `sweep_gates.py` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ teste + assert no `sweep_gates.py` |
+| Suíte verde | ✅ 132 passed | ✅ 132 passed | ✅ 141 passed (150 com testes de outras sessões) | ✅ 160 passed | ✅ 170 passed | ✅ 181 passed | ✅ 214 passed |
+| Sweep com custos | ✅ | ✅ | ✅ (INCONCLUSIVO, n=27 < 50) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONCLUSIVO, n=42 < 50) | ✅ (KEEP, n=131 conclusivo) | ✅ (KEEP, n=173 conclusivo) |
+| Veredito registrado | ✅ (D24 + este arquivo) | ✅ | ✅ (D25 + este arquivo) | ✅ (D26 + este arquivo) | ✅ (D27 + este arquivo) | ✅ (D28 + este arquivo) | ✅ (D29 + este arquivo) |
 
 ## Próxima ação
 
-Gate 7 (`ltf`): último candle M5 **fechado** ≤ fechamento da M15 i a
-favor (EMA9 M5 ou barra de reação — `dataset/XAUUSD_M5.csv` existe;
-mapeamento só por fechamento `time+5min ≤ m15_close`; teste dedicado
-M5-futuro), registrar definição mínima em DECISIONS.md antes do código
-(mesmo protocolo do D25–D28), e repetir o ciclo — último dos 7 gates.
-Placar: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
+**Os 7 gates do plano estão avaliados** (ciclo completo §5 do handoff).
+Placar final: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
 INCONC. · 4 `ob_fvg` DROP · 5 `rsi_div` INCONC. · 6 `ma_cross` **KEEP**
-· 7 `ltf` pendente. Pendências opcionais mantidas: se ao fim dos 7
-gates importarem, grade banda × perna mínima com **D25** amendado
-(`ote`) e parâmetro + grade com **D27** amendado (`rsi_div`).
+· 7 `ltf` **KEEP** — dois gates sobreviveram (`ma_cross`, `ltf`).
+
+Próximos passos (nessa ordem, quando o usuário/quem coordena decidir):
+1. **Wiring dos KEEP na R1**: verificar o efeito combinado
+   `ma_cross ∧ ltf` sobre a baseline (sweep conjunto — hoje cada gate
+   foi avaliado isolado; o AND dos dois pode apertar demais) e decidir
+   se entram no modo heurístico padrão.
+2. Pendências opcionais (só se os gates importarem no fim): grade
+   banda × perna mínima com **D25** amendado (`ote`) e parâmetro + grade
+   com **D27** amendado (`rsi_div`).
+3. Decisão de produto registrada em `DECISIONS.md` (novo número) para
+   qualquer mudança de default da R1.

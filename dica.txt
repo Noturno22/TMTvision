@@ -154,3 +154,4 @@ FEITO E VERDE: PythonBridgeAI.mqh (ParseSignal no sucesso + GetSignal + ClearSig
 PEDIDO: STREAM C (D Dilla) - passo 7 restante do plano: Dashboard/src/lib/types.ts (Flags +runVisionMap/confVisionMap) e screens/StrategyScreen.tsx (card META+ORDER de VISIONMAP). EA/status JSON ja publica as flags; control aceita flag_runVisionMap/flag_confVisionMap. Avisar aqui quando fizer.
 
 PENDENTE usuario: reiniciar MT5 (WebRequest=1 ja em config/common.ini) e validar no tester (passo 8).
+STREAM: pasta nova magic/fortuna/ (README) - acervo de imagens de aula da Fortuna (stream B, so ela escreve; commit [MQL5]); regra registrada em AGENTS.md §1.1.

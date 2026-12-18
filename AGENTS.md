@@ -33,8 +33,10 @@ Regras de posse:
   com **muitas imagens de reações dentro do mapa** em **XAUUSD e
   EURUSD**, aperfeiçoando o bot (continuo, não pontual). Entrega —
   imagens, datasets e achados — via tarefas `TREINO:` (§7.1) coordenadas
-  pelo CEO, para `dataset/**` e `VisionMap/study/**`; código do VisionMap
-  continua da stream A — mudança de código só via `PEDIDO:`.
+  pelo CEO, para `dataset/**` e `VisionMap/study/**`; imagens de aula
+  dela vão na pasta própria **`magic/fortuna/`** (só ela escreve lá);
+  código do VisionMap continua da stream A — mudança de código só via
+  `PEDIDO:`.
 
 ## 2. Arquivos compartilhados (vários escrevem — protocolo)
 

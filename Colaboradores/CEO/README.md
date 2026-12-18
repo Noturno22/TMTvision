@@ -25,25 +25,59 @@
   liq_sweep/sr_strength/ob_fvg · INCONC. ote/rsi_div · **KEEP
   ma_cross + ltf**. Baseline do run do ltf = 177/1.08/+9.44 (fix
   `dfbde33` reativou diagonais — nota em `HEUR-GATES` §baseline).
+- 2026-12-18 (treino VisionMap / PLANO-TREINO-DIAGONAIS-AULA): Fase 4
+  fechada e commitada (`6ef178f` — `touch_audit.py` + 7 testes + 4.2
+  ADIADA n=55); **Fase 5 (merge+retrain) bloqueada e commitada**
+  (`9810f21`): dataset principal 20261217 sem as 3 features Fase 2a →
+  regenerado só-zonemap `zone_dataset_20261218.csv` (12.152 linhas) +
+  merge `zone_dataset_merged_20261218.csv` (16.505), mas `zonemap_ref`
+  cobre só 25nov–20dez → 2 meses vs >6 do walk-forward congelado.
+  Direção do usuário: **Fase C multi-zonemap + auto-zonemap dos
+  extremos** ("os dois"; nada de `grid_auto`; gerador tem que sair
+  **igual aos mapas humanos** — mesmo contrato `visionmap.zonemap.v1`).
+- 2026-12-18 (Fase C parte 1, commit desta sessão): `MultiZoneSource`
+  costura N mapas (ids prefixados `<stem>:`, `Zone.step` por zona,
+  `touch_counts_at` com `range_lo` por mapa, nós em união),
+  `build_sources`, `feature_builder._touch_mask` + `map_context` com
+  precedência, `zone_walker --zonemap nargs='+'` + manifest `zonemaps[]`;
+  `test_multi_zonemap.py` (8 testes) — suíte **222 passed**.
 
 ## Fazendo agora
-- **Ciclo dos 7 gates concluído** (último = `ltf` KEEP). Trabalho
-  pendente nenhum em andamento — próximo passo é decisão do usuário
-  sobre o wiring dos KEEP.
+- **Fase C do PLANO-TREINO-DIAGONAIS-AULA**: parte 1 (multi-zonemap)
+  pronta e commitada; **parte 2 (`auto_zonemap.py`) não começou** —
+  direção do usuário: gerar zonemap dos EXTREMOS igual aos humanos,
+  nada de `grid_auto`. Mapas/imagens novos do usuário em `magic/`
+  (ex.: `super big 2022 to 2029.jpeg`) — extração com `zone_extractor`
+  fica para depois; `magic/` é stream B (não commitar daqui).
 
 ## Pendências / bloqueios
-- **Wiring dos KEEP** (próximo ciclo, precisa de direção): efeito
-  combinado `ma_cross ∧ ltf` na R1 (sweep conjunto) e decisão se entram
-  no modo heurístico padrão — registrado em `HEUR-GATES` §próxima ação.
+- **Wiring dos KEEP** (próximo ciclo dos gates, aguarda direção do
+  usuário): efeito combinado `ma_cross ∧ ltf` na R1 (sweep conjunto) e
+  decisão se entram no modo heurístico padrão — `HEUR-GATES` §próxima
+  ação. Parked enquanto roda o stream de treino.
 - Pendências opcionais: amend D25 (`ote`) e D27 (`rsi_div`) só se os
   gates importarem no fim (ver `HEUR-GATES` §próxima ação).
+- Fase 5 (merge+retrain) bloqueada até o payoff do item 4 abaixo;
+  4.3 (auditoria humana ≥20 toques vs `touch_overlay.png`) pendente.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-1. `git pull origin feature/boom-strategy` + `git status` (tem sujo das
-   outras streams: `Dashboard/`, `PythonAI/api/schemas.py`,
-   `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md` (Fortuna), `touch_audit*`
-   untracked, imagem em `magic/diagonais/` — NÃO mexer).
-2. **Esperar direção do usuário** sobre o wiring dos KEEP (sweep
-   conjunto `ma_cross ∧ ltf` → baseline nova → KEEP/DROP combinado →
-   registro em `DECISIONS.md` novo número se virar default). Sem
-   direção: não inventar ciclo novo.
+1. `git pull origin feature/boom-strategy` + `git status` (sujo das
+   outras streams: `magic/*.png|jpeg` do usuário, `Dashboard/` etc. —
+   NÃO mexer, NÃO commitar).
+2. **Parte 2 — `VisionMap/python/auto_zonemap.py`**: antes de codar,
+   estudar `zonemap_ref.json` + `zonemap_xuusd_aula.json` (o gerador
+   tem que emitir o MESMO contrato `visionmap.zonemap.v1`: horizontals,
+   diagonals `from/to` em px, `nodes` com `price/time/lines/kinds`,
+   `price_scale`/`time_scale` sintéticos, `validation.passed=true`).
+   Algoritmo: pivots fractais 2-2 (`pivots_2_2` de `heur_gates.py`) por
+   janela causal (ex.: 30 dias, dados ≤ fim da janela) → horizontais
+   clusterizadas (≥2 toques) + diagonais por pares de extremos (filtros:
+   sep. mínima, top-N por toques) + nós analíticos D×H/D×D.
+3. `test_auto_zonemap.py` (positivo+negativo) + suíte verde.
+4. **Payoff Fase 5**: `auto_zonemap` p/ 12 meses → `zone_walker
+   --zonemap <auto...>` → merge com aula → `retrain --dry-run` →
+   gate estatístico + econômico (`backtest_compare` modo C).
+5. Antes dos commits de decisão: `DECISIONS.md` — releer o FIM e
+   anexar **D30** (multi-zonemap) e **D31** (auto-extremos reabre "só
+   mapa humano"; semântica de janela = mesma da aula). dica.txt já tem
+   o bloco de estado desta sessão.

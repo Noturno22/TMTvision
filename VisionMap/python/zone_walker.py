@@ -15,12 +15,17 @@ Uso:
         --m15 dataset/XAUUSD_M15.csv --h1 dataset/XAUUSD_H1.csv \\
         --zonemap VisionMap/python/zones/zonemap_ref.json \\
         --out VisionMap/python/datasets
+
+Fase C (multi-zonemap): `--zonemap` aceita 1..N mapas — cada mapa só
+emite zonas na própria janela de tempo e os ids ganham o prefixo
+`<stem>:`; o manifest lista todos (`zonemaps`).
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import math
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -91,7 +96,8 @@ def iter_rows(
                     and abs(close[i] - pz) > max_dist_atr * atr_i:
                 continue
             feats = builder.build_row(
-                i, z, lines, step, cache,
+                i, z, lines,
+                z.step if math.isfinite(z.step) else step, cache,
                 bar_feats=bar_feats, confluence=confluence,
             )
             if labeling:
@@ -247,8 +253,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="VisionMap Fase 1 — walker + dataset")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
     ap.add_argument("--h1", default=str(_ROOT / "dataset" / "XAUUSD_H1.csv"))
-    ap.add_argument("--zonemap", default=str(
-        Path(__file__).resolve().parent / "zones" / "zonemap_ref.json"))
+    ap.add_argument("--zonemap", nargs="+", default=[str(
+        Path(__file__).resolve().parent / "zones" / "zonemap_ref.json")],
+        help="1..N mapas visionmap.zonemap.v1 (Fase C: N = costura por "
+             "janela; ids prefixados com o stem do arquivo)")
     ap.add_argument("--out", default=str(
         Path(__file__).resolve().parent / "datasets"))
     ap.add_argument("--warmup", type=int, default=DEFAULT_WARMUP)
@@ -279,22 +287,45 @@ def main(argv=None) -> int:
         if len(m15) < 1000:
             raise SystemExit(f"--since {args.since} deixa só {len(m15)} barras")
 
-    from VisionMap.python.zone_sources import build_source
+    from VisionMap.python.zone_sources import build_sources
 
-    zonemap_path = args.zonemap if args.zonemap and Path(args.zonemap).exists() \
-        else None
-    if zonemap_path is None:
+    zonemap_paths = [p for p in args.zonemap if p and Path(p).exists()]
+    if not zonemap_paths:
         raise SystemExit("zonemap obrigatório (grid_auto removido)")
-    source = build_source(zonemap_path, m15)
+    source = build_sources(zonemap_paths, m15)
 
-    zm = json.loads(Path(zonemap_path).read_text(encoding="utf-8"))
-    zm_meta = {
-        "zonemap_version": (
-            f"{zm.get('$schema')}|{zm.get('created_at')}"
-        ),
-        "zonemap_source": zm.get("source"),
-        "zonemap_validation": zm.get("validation"),
-    }
+    zm_metas = [
+        json.loads(Path(p).read_text(encoding="utf-8"))
+        for p in zonemap_paths
+    ]
+    if len(zm_metas) == 1:
+        zm = zm_metas[0]
+        zm_meta = {
+            "zonemap_version": (
+                f"{zm.get('$schema')}|{zm.get('created_at')}"
+            ),
+            "zonemap_source": zm.get("source"),
+            "zonemap_validation": zm.get("validation"),
+        }
+    else:
+        zm_meta = {
+            "zonemap_version": [
+                f"{zm.get('$schema')}|{zm.get('created_at')}"
+                for zm in zm_metas
+            ],
+            "zonemap_source": [zm.get("source") for zm in zm_metas],
+            "zonemap_validation": [zm.get("validation") for zm in zm_metas],
+            "zonemaps": [
+                {
+                    "path": p,
+                    "source": zm.get("source"),
+                    "created_at": zm.get("created_at"),
+                    "time_range": zm.get("time_range"),
+                    "validation": zm.get("validation"),
+                }
+                for p, zm in zip(zonemap_paths, zm_metas)
+            ],
+        }
 
     print(f"M15: {len(m15)} barras {m15.index.min()} -> {m15.index.max()}",
           file=sys.stderr)

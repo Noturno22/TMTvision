@@ -1,6 +1,6 @@
 # PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
 
-> **Status: 2026-12-18 — Fases 1, 2, 3 e 4.1 CONCLUÍDAS (zonemap + dataset + catálogo de toques gerado). Fase 5 BLOQUEADA (2 meses de dado zonemap vs >6 do walk-forward — decisão do usuário). Próximas: 4.3 (auditoria humana).**
+> **Status: 2026-12-18 — Fases 1, 2, 3 e 4.1 CONCLUÍDAS. Fase 5 BLOQUEADA → direção do usuário: Fase C (multi-zonemap ✅ parte 1 + auto-zonemap dos extremos ⏳) para destravar 12 meses. Próximas: Fase C parte 2 e 4.3 (auditoria humana).**
 > Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
 > Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
 > nas diagonais: cada reação, números de toque e manipulações.
@@ -337,6 +337,16 @@ Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before
   `grid_auto` como fonte (reverte decisão congelada); (c) relaxar
   `MIN_TRAIN_MONTHS` (gate congelado, decisão B). Sem decisão: **Fase 5
   adiada**, v2 continua ativa.
+
+**Decisão do usuário (2026-12-18): caminho (a) + gerador automático —
+"os dois".** Nada de `grid_auto`; o gerador (`auto_zonemap.py`) tem que
+emitir zonemap **igual aos humanos** (mesmo contrato
+`visionmap.zonemap.v1`), traçado dos **extremos** (pivots fractais) em
+janelas causais. Fase C parte 1 (multi-zonemap no walker) **feita** —
+`MultiZoneSource` + `--zonemap` N caminhos + manifest `zonemaps[]`,
+suíte 222 passed. **Próximo: parte 2 (`auto_zonemap.py`)** → gerar
+mapas de 12 meses → walker multi → merge → `retrain --dry-run` (payoff
+desta Fase 5).
 
 ### Fase 6 — Persistência (contínuo)
 

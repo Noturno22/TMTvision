@@ -62,11 +62,11 @@ def session_of(hour: int) -> str:
     return "asia"
 
 
-def _line_touch_count(builder: "FeatureBuilder", i: int, lo: int,
-                      lines) -> int:
-    """Barras de [lo, i] cujo preço tocou (tol 0.25·ATR) alguma das `lines`."""
+def _touch_mask(builder: "FeatureBuilder", lo: int, i: int,
+                lines) -> np.ndarray:
+    """Máscara bool sobre [lo, i]: barra tocou (tol 0.25·ATR) alguma `line`."""
     if not lines or lo > i:
-        return 0
+        return np.zeros(0, dtype=bool)
     idx = np.arange(lo, i + 1, dtype=np.int64)
     tol = TOL_ATR_MULT * builder.atr14[lo: i + 1]
     low = builder.low[lo: i + 1]
@@ -75,7 +75,13 @@ def _line_touch_count(builder: "FeatureBuilder", i: int, lo: int,
     for z in lines:
         pz = z.prices_at(idx)
         mask |= (low <= pz + tol) & (high >= pz - tol)
-    return int(mask.sum())
+    return mask
+
+
+def _line_touch_count(builder: "FeatureBuilder", i: int, lo: int,
+                      lines) -> int:
+    """Barras de [lo, i] cujo preço tocou (tol 0.25·ATR) alguma das `lines`."""
+    return int(_touch_mask(builder, lo, i, lines).sum())
 
 
 def map_context(source, builder: "FeatureBuilder", i: int) -> dict:
@@ -87,8 +93,10 @@ def map_context(source, builder: "FeatureBuilder", i: int) -> dict:
     - `touch_h_200` / `touch_d_200`: barras das últimas 200 (recortadas ao
       range do mapa) cujo preço tocou alguma horizontal / diagonal.
 
-    `source` é duck-typed: sem `node_prices_at`/`line_groups` (fonte sem
-    mapa) devolve os defaults de `MAP_CONTEXT_DEFAULTS`.
+    `source` é duck-typed: sem `touch_counts_at`/`line_groups`/`node_prices_at`
+    (fonte sem mapa) devolve os defaults de `MAP_CONTEXT_DEFAULTS`. Fontes com
+    janelas por mapa (multi-zonemap) implementam `touch_counts_at(builder, i)`
+    e têm precedência — cada mapa recorta os toques no próprio `range_lo`.
     """
     out = dict(MAP_CONTEXT_DEFAULTS)
     if source is None:
@@ -100,6 +108,10 @@ def map_context(source, builder: "FeatureBuilder", i: int) -> dict:
         if prices.size and atr_i > 0:
             nearest = int(np.argmin(np.abs(prices - builder.close[i])))
             out["node_dist_atr"] = float((builder.close[i] - prices[nearest]) / atr_i)
+    touch_counts = getattr(source, "touch_counts_at", None)
+    if touch_counts is not None:
+        out["touch_h_200"], out["touch_d_200"] = touch_counts(builder, i)
+        return out
     line_groups = getattr(source, "line_groups", None)
     if line_groups is not None:
         h_lines, d_lines = line_groups()

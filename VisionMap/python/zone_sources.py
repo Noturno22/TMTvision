@@ -1,17 +1,26 @@
-﻿"""Fontes de zonas do walker: ZoneMap (Fase 0) apenas.
+﻿"""Fontes de zonas do walker: ZoneMap (Fase 0) + multi-zonemap (Fase C).
 
 - `ZoneMapSource` consome o JSON da Fase 0 (`visionmap.zonemap.v1`).
-- Sem fallback `grid_auto`: o mapa humano é a única fonte de zonas.
+- `MultiZoneSource` costura N ZoneMaps por janela de tempo (Fase C): zonas
+  só das fontes ativas na barra, ids prefixados `<fonte>:<id>`.
+- Sem fallback `grid_auto`: o mapa (humano ou gerado de extremos — mesmo
+  contrato `visionmap.zonemap.v1`) é a única fonte de zonas.
 """
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
 import pandas as pd
+
+from VisionMap.python.feature_builder import (
+    TOUCH_WINDOW,
+    _line_touch_count,
+    _touch_mask,
+)
 
 
 def _naive_ts(value) -> pd.Timestamp:
@@ -32,9 +41,11 @@ class Zone:
 
     id: str
     kind: str                       # "horizontal" | "diagonal"
-    source: str                     # "zonemap"
+    source: str                     # "zonemap" | nome do mapa (multi)
     _price_fn: Callable[[np.ndarray], np.ndarray]
     ratio: float | None = None      # razão Gann (diagonais)
+    step: float = float("nan")      # price_step do mapa dono (dist_step)
+
 
     def prices_at(self, idx) -> np.ndarray:
         idx = np.asarray(idx, dtype=np.int64)
@@ -44,20 +55,22 @@ class Zone:
         return float(self.prices_at(np.array([int(j)]))[0])
 
 
-def _const_zone(zid: str, price: float, source: str, kind: str = "horizontal") -> Zone:
+def _const_zone(zid: str, price: float, source: str, kind: str = "horizontal",
+                step: float = float("nan")) -> Zone:
     p = float(price)
-    return Zone(id=zid, kind=kind, source=source,
+    return Zone(id=zid, kind=kind, source=source, step=step,
                 _price_fn=lambda idx, _p=p: np.full(idx.shape, _p, dtype=float))
 
 
 class ZoneMapSource:
     """ZoneMap da Fase 0 (sem fallback)."""
 
-    def __init__(self, zonemap: dict | str | Path, bar_times: pd.DatetimeIndex):
+    def __init__(self, zonemap: dict | str | Path, bar_times: pd.DatetimeIndex,
+                 *, name: str | None = None):
         if isinstance(zonemap, (str, Path)):
             zonemap = json.loads(Path(zonemap).read_text(encoding="utf-8"))
         self.zm = zonemap
-        self.source_name = "zonemap"
+        self.source_name = name or "zonemap"
         val = zonemap.get("validation") or {}
         self.passed = bool(val.get("passed", False))
 
@@ -101,7 +114,8 @@ class ZoneMapSource:
 
         # linhas do mapa (sem gate de barra) p/ zonas_at e toques por tipo
         self._h_lines = [
-            _const_zone(zid, p, self.source_name) for zid, p in self._horizontals
+            _const_zone(zid, p, self.source_name, step=self.price_step)
+            for zid, p in self._horizontals
         ]
         self._d_lines = [
             self._diagonal_zone(zid, p0, t0, p1, t1, ratio)
@@ -149,11 +163,13 @@ class ZoneMapSource:
     #-- queries ---------------------------------------------------------------
     def _diagonal_zone(self, zid, p0, t0, p1, t1, ratio) -> Zone:
         if abs(t1 - t0) < 1e-9:
-            return _const_zone(zid, p0, self.source_name, kind="diagonal")
+            return _const_zone(zid, p0, self.source_name, kind="diagonal",
+                               step=self.price_step)
         slope = (p1 - p0) / (t1 - t0)
         intercept = p0 - slope * t0
         return Zone(
             id=zid, kind="diagonal", source=self.source_name, ratio=ratio,
+            step=self.price_step,
             _price_fn=lambda idx, m=slope, b=intercept, ts=self._ts_ns:
                 m * ts[idx] + b,
         )
@@ -182,6 +198,16 @@ class ZoneMapSource:
         """Todas as H e D do mapa (contexto de toques por tipo de linha)."""
         return list(self._h_lines), list(self._d_lines)
 
+    def touch_counts_at(self, builder, i: int) -> tuple[int, int]:
+        """(touch_h_200, touch_d_200) na barra i — janela recortada ao range."""
+        lo = max(0, i - TOUCH_WINDOW + 1)
+        lo = max(lo, self.range_lo)
+        h_lines, d_lines = self.line_groups()
+        return (
+            _line_touch_count(builder, i, lo, h_lines),
+            _line_touch_count(builder, i, lo, d_lines),
+        )
+
     def node_prices_at(self, i: int) -> np.ndarray:
         """Preços dos nós elegíveis na barra i.
 
@@ -198,8 +224,116 @@ class ZoneMapSource:
         )
 
 
+class MultiZoneSource:
+    """Vários ZoneMap costurados por janela de tempo (Fase C).
+
+    - `zones_at(i)` = zonas das fontes **ativas** na barra; ids prefixados
+      `<fonte>:<id>` (espaços de id colidem entre mapas) e `Zone.source` =
+      nome da fonte (stem do arquivo) — `source_counts` vira por-mapa.
+    - `step_at(i)` = `price_step` da 1ª fonte ativa; cada `Zone` carrega o
+      `step` do próprio mapa (calibração por imagem).
+    - `node_prices_at` = união de todos os mapas (mesma semântica do mapa
+      único: nó não tem gate de janela); toques (`touch_counts_at`) recortam
+      cada mapa no próprio `range_lo` antes de unir as máscaras — a
+      diagonal de um mapa não conta toque antes da janela dele.
+    """
+
+    def __init__(self, sources: list[ZoneMapSource]):
+        if not sources:
+            raise ValueError("MultiZoneSource exige >= 1 ZoneMapSource")
+        self.sources = list(sources)
+        self.bar_times = self.sources[0].bar_times
+        self.range_lo = min(s.range_lo for s in self.sources)
+        self.passed = any(s.passed for s in self.sources)
+        # zonas prefixadas 1× (ids já com namespace da fonte)
+        self._zones: list[tuple[ZoneMapSource, list[Zone]]] = []
+        for s in self.sources:
+            h_lines, d_lines = s.line_groups()
+            pref = [
+                replace(z, id=f"{s.source_name}:{z.id}",
+                        source=s.source_name)
+                for z in h_lines + d_lines
+            ]
+            self._zones.append((s, pref))
+
+    def in_range(self, i: int) -> bool:
+        return any(s.in_range(i) for s in self.sources)
+
+    def active(self, i: int) -> bool:
+        return any(s.active(i) for s in self.sources)
+
+    def step_at(self, i: int) -> float:
+        for s in self.sources:
+            if s.active(i):
+                return s.price_step
+        return float("nan")
+
+    def zones_at(self, i: int) -> list[Zone]:
+        out: list[Zone] = []
+        for s, zones in self._zones:
+            if s.active(i):
+                out.extend(zones)
+        return out
+
+    def lines_at(self, i: int) -> list[tuple[str, float, str, float | None]]:
+        return [(z.id, z.price_at(i), z.kind, z.ratio) for z in self.zones_at(i)]
+
+    def line_groups(self) -> tuple[list[Zone], list[Zone]]:
+        """União (prefixada) das H e D de todos os mapas."""
+        h_out: list[Zone] = []
+        d_out: list[Zone] = []
+        for s, zones in self._zones:
+            for z in zones:
+                (h_out if z.kind == "horizontal" else d_out).append(z)
+        return h_out, d_out
+
+    def touch_counts_at(self, builder, i: int) -> tuple[int, int]:
+        """(touch_h_200, touch_d_200): união das máscaras, lo por mapa."""
+        lo0 = max(0, i - TOUCH_WINDOW + 1)
+        n = i - lo0 + 1
+        if n <= 0:
+            return 0, 0
+        mask_h = np.zeros(n, dtype=bool)
+        mask_d = np.zeros(n, dtype=bool)
+        for s in self.sources:
+            lo = max(lo0, s.range_lo)
+            if lo > i:
+                continue
+            off = lo - lo0
+            h_lines, d_lines = s.line_groups()
+            mh = _touch_mask(builder, lo, i, h_lines)
+            md = _touch_mask(builder, lo, i, d_lines)
+            mask_h[off: off + mh.size] |= mh
+            mask_d[off: off + md.size] |= md
+        return int(mask_h.sum()), int(mask_d.sum())
+
+    def node_prices_at(self, i: int) -> np.ndarray:
+        parts = [p for p in (s.node_prices_at(i) for s in self.sources)
+                 if p.size]
+        if not parts:
+            return np.empty(0, dtype=float)
+        return np.concatenate(parts)
+
+
 def build_source(zonemap_path, m15: pd.DataFrame) -> ZoneMapSource:
-    """Carrega o ZoneMap. Exige caminho válido (sem fallback)."""
+    """Carrega 1 ZoneMap. Exige caminho válido (sem fallback)."""
     if not zonemap_path:
         raise ValueError("zonemap_path é obrigatório (grid_auto removido)")
     return ZoneMapSource(zonemap_path, m15.index)
+
+
+def build_sources(zonemap_paths, m15: pd.DataFrame):
+    """Carrega 1..N ZoneMaps: 1 → `ZoneMapSource`, N → `MultiZoneSource`.
+
+    Com N mapas cada fonte recebe o stem do arquivo como nome (prefixo dos
+    ids e valor de `Zone.source`).
+    """
+    paths = [p for p in (zonemap_paths or []) if p]
+    if not paths:
+        raise ValueError("zonemap_paths é obrigatório (grid_auto removido)")
+    if len(paths) == 1:
+        return ZoneMapSource(paths[0], m15.index)
+    sources = [
+        ZoneMapSource(p, m15.index, name=Path(p).stem) for p in paths
+    ]
+    return MultiZoneSource(sources)

@@ -18,6 +18,7 @@ from VisionMap.python.ref_levels import (
 )
 from VisionMap.python.zone_extractor import (
     _chart_center,
+    add_nodes,
     consensus_gann_scale,
     detect_diagonals,
     detect_pink_zones,
@@ -267,3 +268,72 @@ def test_map_calibration_dispatch_por_imagem():
         default_refs, default_anchors = map_calibration(path)
         assert default_refs is REF_LEVELS
         assert default_anchors is not TIME_ANCHORS_BIG_VIEW
+
+
+def _grid_with_diagonal(size=401):
+    """Grade H+V com uma diagonal — base dos testes de nodes[]."""
+    img = np.full((size, size, 3), 255, np.uint8)
+    for v in range(0, size, 40):
+        cv2.line(img, (0, v), (size - 1, v), (0, 0, 0), 1, cv2.LINE_8)
+        cv2.line(img, (v, 0), (v, size - 1), (0, 0, 0), 1, cv2.LINE_8)
+    cv2.line(img, (0, 0), (399, 399), (0, 0, 0), 1, cv2.LINE_8)
+    return img
+
+
+def _extract_grid(cfg, **kw):
+    return extract_zones(
+        _grid_with_diagonal(),
+        price_scale=(3900.0, 3500.0),
+        time_anchors=[(1, "2026-11-25T00:00:00+00:00"),
+                      (400, "2026-12-25T00:00:00+00:00")],
+        cfg=cfg, **kw,
+    )
+
+
+def test_extract_zones_persist_nodes_with_calibration(cfg):
+    zm = _extract_grid(cfg)
+    nodes = zm["nodes"]
+    assert nodes, "H+D sintética deveria gerar nós"
+    for n in nodes:
+        assert n["id"].startswith("N")
+        assert len(n["lines"]) == 2 and len(n["kinds"]) == 2
+        assert "D" in n["kinds"], "nó exige ao menos 1 diagonal"
+        assert n["price"] is not None
+        assert n["time"] is not None and n["time"].endswith("Z")
+        assert 3500.0 <= n["price"] <= 3900.0
+    ids = [n["id"] for n in nodes]
+    assert ids == [f"N{i}" for i in range(len(nodes))]
+
+
+def test_extract_zones_nodes_null_without_calibration(cfg):
+    zm = extract_zones(_grid_with_diagonal(), cfg=cfg)
+    nodes = zm["nodes"]
+    assert nodes, "sem calibração os nós continuam existindo (pixel)"
+    for n in nodes:
+        assert n["price"] is None, "sem price_scale → price null, nunca chute"
+        assert n["time"] is None, "sem time_scale → time null"
+        assert n["pixel_x"] is not None and n["pixel_y"] is not None
+
+
+def test_add_nodes_backfill_recomputes_from_json(cfg):
+    zm = _extract_grid(cfg)
+    expected = zm["nodes"]
+    assert expected
+    zm.pop("nodes")
+    out = add_nodes(zm)
+    assert out["nodes"] == expected
+
+
+def test_nodes_exclude_hxv_grid_crossings():
+    """Só cruzamentos com diagonal viram nó (HxV fica de fora)."""
+    zm = {
+        "image_size": {"w": 800, "h": 600},
+        "roi": {"x0": 0, "y0": 0, "x1": 799, "y1": 599},
+        "price_scale": None,
+        "time_scale": None,
+        "horizontals": [{"id": "H0", "pixel_y": 300.0}],
+        "verticals": [{"id": "V0", "pixel_x": 400.0}],
+        "diagonals": [],
+    }
+    out = add_nodes(zm)
+    assert out["nodes"] == []

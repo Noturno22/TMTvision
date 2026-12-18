@@ -209,6 +209,10 @@ def _build_features(request: ScoreRequest, zone, atr14: float, bar_time: datetim
         "swing_high_dist": 9999.0,
         "swing_low_dist": 9999.0,
         "in_range": 0.0,
+        # Fase 2a — contexto do mapa (defaults p/ o caminho legado sem mapa)
+        "node_dist_atr": float("nan"),
+        "touch_h_200": 0.0,
+        "touch_d_200": 0.0,
     }
     if atr14 > 0:
         features["dist_atr"] = (price - zone_price) / atr14
@@ -310,7 +314,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
     bar_time = request.bar_time or datetime.now(timezone.utc)
     now = datetime.now(timezone.utc).isoformat()
 
-    #-- caminho vivo (Opção A): 22 features reais no servidor ----------------
+    #-- caminho vivo (Opção A): 25 features reais no servidor ----------------
     live_rows: list[dict] | None = None
     if _live is not None:
         zone_ids = [z.id for z in request.zones] if request.zones else None

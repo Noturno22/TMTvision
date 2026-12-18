@@ -165,4 +165,5 @@ class ZoneMap(BaseModel):
     verticals: list[dict[str, Any]] = Field(default_factory=list)
     diagonals: list[dict[str, Any]] = Field(default_factory=list)
     zones: list[dict[str, Any]] = Field(default_factory=list)
+    nodes: list[dict[str, Any]] = Field(default_factory=list)
     validation: dict[str, Any]

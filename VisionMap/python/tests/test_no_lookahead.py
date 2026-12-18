@@ -1,8 +1,4 @@
-"""Contrato no-look-ahead (fase1 §1): anomalia futura não muda features passadas.
-
-Teste obrigatório da fase: inserir preço x100 na barra i+50 e verificar que
-todas as features das barras <= i permanecem idênticas.
-"""
+"""Contrato no-look-ahead (fase1 §1): anomalia futura não muda features passadas."""
 from __future__ import annotations
 
 import numpy as np
@@ -10,10 +6,10 @@ import pandas as pd
 import pytest
 
 from VisionMap.python.feature_builder import FEATURE_COLUMNS
-from VisionMap.python.zone_sources import GridAutoSource, ZoneMapSource, build_source
+from VisionMap.python.zone_sources import ZoneMapSource
 from VisionMap.python.zone_walker import collect_rows
 
-I_REF = 300          # barra âncora da comparação
+I_REF = 300
 I_ANOMALY = I_REF + 50
 
 
@@ -48,10 +44,9 @@ def _make_h1(n=400, seed=11) -> pd.DataFrame:
 
 
 def _zonemap_for(m15: pd.DataFrame) -> dict:
-    """ZoneMap sintético cobrindo todo o período do m15."""
     t0 = m15.index[0] - pd.Timedelta(hours=1)
     t1 = m15.index[-1] + pd.Timedelta(hours=1)
-    a, b = -0.5, 4000.0  # price = a*y + b
+    a, b = -0.5, 4000.0
     return {
         "$schema": "visionmap.zonemap.v1",
         "version": 1,
@@ -84,9 +79,7 @@ def _zonemap_for(m15: pd.DataFrame) -> dict:
 
 
 def _features_up_to(m15, h1, source) -> pd.DataFrame:
-    df = collect_rows(
-        m15, h1, source, n_label=20, warmup=60, labeling=False
-    )
+    df = collect_rows(m15, h1, source, n_label=20, warmup=60, labeling=False)
     df = df[df["bar_index"] <= I_REF]
     return (
         df.sort_values(["bar_index", "zone_id"])
@@ -104,18 +97,12 @@ def _spike_future(m15: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-@pytest.mark.parametrize("kind", ["grid", "zonemap"])
-def test_future_anomaly_does_not_change_past_features(kind):
+def test_future_anomaly_does_not_change_past_features():
     m15 = _make_m15()
     h1 = _make_h1()
-
-    if kind == "grid":
-        src_a = GridAutoSource(m15)
-        src_b = GridAutoSource(_spike_future(m15))
-    else:
-        zm = _zonemap_for(m15)
-        src_a = ZoneMapSource(zm, m15.index, fallback=None)
-        src_b = ZoneMapSource(zm, _spike_future(m15).index, fallback=None)
+    zm = _zonemap_for(m15)
+    src_a = ZoneMapSource(zm, m15.index)
+    src_b = ZoneMapSource(zm, _spike_future(m15).index)
 
     feats_a = _features_up_to(m15, h1, src_a)
     feats_b = _features_up_to(_spike_future(m15), h1, src_b)
@@ -125,16 +112,14 @@ def test_future_anomaly_does_not_change_past_features(kind):
 
 
 def test_rows_beyond_ref_do_differ_after_spike():
-    # sanidade: a anomalia de fato muda as features futuras (o teste acima
-    # não pode estar comparando frames vazios/estáticos)
     m15 = _make_m15()
     h1 = _make_h1()
-    src_a = GridAutoSource(m15)
-    src_b = GridAutoSource(_spike_future(m15))
+    zm = _zonemap_for(m15)
+    src_a = ZoneMapSource(zm, m15.index)
+    src_b = ZoneMapSource(zm, _spike_future(m15).index)
 
     def _future(source, frame):
-        df = collect_rows(frame, h1, source, n_label=20, warmup=60,
-                          labeling=False)
+        df = collect_rows(frame, h1, source, n_label=20, warmup=60, labeling=False)
         df = df[df["bar_index"] >= I_ANOMALY]
         return (df.sort_values(["bar_index", "zone_id"]).reset_index(drop=True)
                   [["bar_index", "zone_id"] + FEATURE_COLUMNS])
@@ -145,19 +130,15 @@ def test_rows_beyond_ref_do_differ_after_spike():
     try:
         pd.testing.assert_frame_equal(fa, fb, check_exact=True)
     except AssertionError:
-        return  # esperado: futuro mudou
+        return
     raise AssertionError("anomalia futura NÃO mudou features futuras")
 
 
-def test_build_source_falls_back_to_grid_outside_zonemap_range():
+def test_zonemap_outside_range_returns_no_zones():
     m15 = _make_m15(n=200)
     zm = _zonemap_for(m15)
-    # encurta o range do mapa p/ metade do período
     zm["time_range"]["end"] = m15.index[99].isoformat()
     zm["time_scale"]["end"] = m15.index[99].isoformat()
-    src = ZoneMapSource(zm, m15.index, fallback=GridAutoSource(m15))
-    z_in = src.zones_at(50)
-    z_out = src.zones_at(150)
-    assert all(z.source == "zonemap" for z in z_in)
-    assert all(z.source == "grid_auto" for z in z_out)
-    assert len(z_out) > 0
+    src = ZoneMapSource(zm, m15.index)
+    assert all(z.source == "zonemap" for z in src.zones_at(50))
+    assert src.zones_at(150) == []

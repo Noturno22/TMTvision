@@ -1,10 +1,10 @@
-"""Fontes de zonas: ZoneMap (tz-aware do JSON) × barras naive + fallback D6."""
+"""Fontes de zonas: ZoneMap (tz-aware do JSON) — sem grid_auto."""
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from VisionMap.python.zone_sources import GridAutoSource, ZoneMapSource
+from VisionMap.python.zone_sources import ZoneMapSource
 
 
 def _bars(n=300, start="2026-11-20") -> pd.DataFrame:
@@ -50,18 +50,18 @@ def test_aware_time_range_vs_naive_bars_does_not_crash():
     """Regressão: JSON real da Fase 0 usa '...Z' (aware); barras MT5 são naive."""
     m15 = _bars()
     zm = _zonemap_aware("2026-11-21T00:00:00Z", "2026-11-21T06:00:00Z")
-    src = ZoneMapSource(zm, m15.index, fallback=GridAutoSource(m15))
+    src = ZoneMapSource(zm, m15.index)
     zones_in = src.zones_at(100)     # 2026-11-21 01:00 -> dentro
-    zones_out = src.zones_at(200)    # 2026-11-22 -> fora, fallback
+    zones_out = src.zones_at(200)    # 2026-11-22 -> fora
     assert zones_in and all(z.source == "zonemap" for z in zones_in)
-    assert zones_out and all(z.source == "grid_auto" for z in zones_out)
+    assert zones_out == []
 
 
 def test_wall_clock_digits_preserved_without_tz_conversion():
     """tz deve ser REMOVIDO (dígitos intactos), não convertido p/ outro fuso."""
     m15 = _bars()
     zm = _zonemap_aware("2026-11-21T00:00:00Z", "2026-11-21T06:00:00Z")
-    src = ZoneMapSource(zm, m15.index, fallback=None)
+    src = ZoneMapSource(zm, m15.index)
     assert src.t0 == pd.Timestamp("2026-11-21 00:00:00")
     assert src.t1 == pd.Timestamp("2026-11-21 06:00:00")
     assert src.t0.tzinfo is None

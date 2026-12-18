@@ -48,6 +48,12 @@
      "time_start": "2026-12-14T00:00:00Z", "time_end": "2026-12-16T00:00:00Z"}
   ],
 
+  "nodes": [
+    {"id": "N0", "pixel_x": 612.5, "pixel_y": 340.0,
+     "price": 3641.01, "time": "2026-12-09T13:45:00Z",
+     "lines": ["D0", "H3"], "kinds": ["D", "H"]}
+  ],
+
   "validation": {
     "ref_levels_matched": 26,
     "ref_levels_total": 26,
@@ -69,6 +75,15 @@
   `time_range` e `time_scale` são `null` e `verticals[].time`,
   `zones[].time_start`/`time_end` são `null`. O item continua válido em
   coordenadas de pixel (`pixel_y`/`pixel_x`/`x1`/`x2`)
+- **`nodes[]` = nós do mapa** (cruzamentos envolvendo ≥1 diagonal: DxD/DxH/DxV;
+  HxV fica de fora), gerados por `zone_extractor.add_nodes` (dedup 4 px).
+  Cada nó tem `id` (`N0`…), `pixel_x/y`, `lines`/`kinds` (ids e tipos das
+  linhas que se cruzam) e, **só quando há calibração**, `price`
+  (`price_scale.a/b`) e `time` (`time_scale`, ISO Z); sem calibração os dois
+  são `null` (mesma regra "sem calibração → null, nunca chute"). Consumidor:
+  `ZoneMapSource.node_prices_at(i)` — causal no tempo, nó só vale a partir da
+  própria barra (`time <= barra`; nó sem time vale desde o início) → feature
+  `node_dist_atr`
 - `price_scale.a/b` = `price = a*y + b` (a < 0); `y_top`/`y_bottom` = limites do ROI
 - `time_scale` = ajuste linear `x → timestamp`; `step_px` = gap mediano entre
   verticais; `step_bars` = barras M15 por esse step (`step_px/(x_right-x_left) ×
@@ -115,6 +130,9 @@ CSV `zone_dataset_*.colunas` — ordem **importa** (contrato do modelo):
 | 20 | `swing_high_dist` | float | /ATR |
 | 21 | `swing_low_dist` | float | /ATR |
 | 22 | `in_range` | 0/1 | range 20 barras |
+| 23 | `node_dist_atr` | float | (close − nó mais próximo)/ATR14, com sinal; causal no tempo (nó `time <= barra`); NaN sem nó elegível/sem ATR |
+| 24 | `touch_h_200` | int | barras das últimas 200 (≥ `range_lo`) que tocaram qualquer H (tol 0.25·ATR); por barra, 1 toque multiplo conta 1 |
+| 25 | `touch_d_200` | int | idem para diagonais |
 | — | `label` | cat | `REJECT`/`BREAK`/`NONE` |
 | — | `label_event_bar` | int | barra do evento (auditoria) |
 | — | `source` | cat | `zonemap`/`grid_auto` |
@@ -202,7 +220,7 @@ input do MQL5 só muda por decisão humana).
 
 *Nota:* features são calculadas **no servidor** (Opção A — `fase3-live-mt5.md` §3)
 usando `feature_builder.py` + histórico via `mt5_client`. O EA manda o snapshot;
-o servidor monta as 22 features na ordem do `feature_columns`.
+o servidor monta as 25 features na ordem do `feature_columns`.
 
 ### Response `200`
 ```json

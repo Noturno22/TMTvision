@@ -2,16 +2,19 @@
 from __future__ import annotations
 
 import json
+import math
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from VisionMap.python.feature_builder import (
     FEATURE_COLUMNS,
     FeatureBuilder,
+    map_context,
     session_of,
 )
-from VisionMap.python.zone_sources import GridAutoSource, Zone
+from VisionMap.python.zone_sources import ZoneMapSource, Zone
 from VisionMap.python.zone_walker import DATASET_COLUMNS, write_dataset
 
 
@@ -159,7 +162,28 @@ def test_h1_bias_maps_bull_from_rising_h1():
 
 def test_dataset_manifest(tmp_path):
     m15 = _m15(n=300)
-    src = GridAutoSource(m15)
+    # zonemap sintético cobrindo todo o período do m15
+    t0 = m15.index[0] - pd.Timedelta(hours=1)
+    t1 = m15.index[-1] + pd.Timedelta(hours=1)
+    zm = {
+        "$schema": "visionmap.zonemap.v1",
+        "version": 1,
+        "source": "<synthetic>",
+        "created_at": "2026-01-01T00:00:00Z",
+        "price_scale": {"min": 3500.0, "max": 3700.0, "step": 10.0,
+                        "y_top": 0, "y_bottom": 400, "a": -0.5, "b": 4000.0},
+        "time_range": {"start": t0.isoformat(), "end": t1.isoformat()},
+        "time_scale": {"start": t0.isoformat(), "end": t1.isoformat(),
+                       "x_left": 0, "x_right": 1000,
+                       "step_px": 10.0, "step_bars": 4.0},
+        "horizontals": [{"id": "H0", "price": 3600.0, "pixel_y": 700.0,
+                         "support_px": 900, "confidence": 0.9}],
+        "verticals": [], "diagonals": [], "zones": [],
+        "validation": {"ref_levels_matched": 1, "ref_levels_total": 1,
+                       "match_rate": 1.0, "passed": True,
+                       "discarded_candidates": 0},
+    }
+    src = ZoneMapSource(zm, m15.index)
     csv_path, man_path, manifest = write_dataset(
         m15, None, src, tmp_path, warmup=40,
         naming_date="20260101", progress_every=0,
@@ -181,3 +205,181 @@ def test_dataset_manifest(tmp_path):
     # colunas de features na ordem exata do contrato
     feat_cols = [c for c in df.columns if c in set(FEATURE_COLUMNS)]
     assert feat_cols == FEATURE_COLUMNS
+
+
+# ------------------------------------------------------------------ Fase 2a
+
+def _ctx_zonemap(m15: pd.DataFrame, *, horizontals, diagonals,
+                 nodes=None) -> dict:
+    """Zonemap sintético p/ `map_context` (H/D/nós configuráveis)."""
+    t0 = m15.index[0] - pd.Timedelta(hours=1)
+    t1 = m15.index[-1] + pd.Timedelta(hours=1)
+    return {
+        "$schema": "visionmap.zonemap.v1",
+        "version": 1,
+        "source": "<synthetic-ctx>",
+        "created_at": "2026-01-01T00:00:00Z",
+        "price_scale": {"min": 3500.0, "max": 3700.0, "step": 10.0,
+                        "y_top": 0, "y_bottom": 400, "a": -0.5, "b": 4000.0},
+        "time_range": {"start": t0.isoformat(), "end": t1.isoformat()},
+        "time_scale": {"start": t0.isoformat(), "end": t1.isoformat(),
+                       "x_left": 0, "x_right": 1000,
+                       "step_px": 10.0, "step_bars": 4.0},
+        "horizontals": horizontals,
+        "verticals": [],
+        "diagonals": diagonals,
+        "zones": [],
+        "nodes": nodes or [],
+        "validation": {"ref_levels_matched": 1, "ref_levels_total": 1,
+                       "match_rate": 1.0, "passed": True,
+                       "discarded_candidates": 0},
+    }
+
+
+def _flat_m15(n=120, start="2026-03-02") -> pd.DataFrame:
+    """Barras planas (ATR=2) — cenário controlado de toques."""
+    close = np.full(n, 3600.0)
+    return pd.DataFrame(
+        {"open": close.copy(), "high": np.full(n, 3601.0),
+         "low": np.full(n, 3599.0), "close": close,
+         "volume": np.full(n, 1000.0)},
+        index=pd.date_range(start, periods=n, freq="15min"),
+    )
+
+
+def test_node_causality_and_signal():
+    """Nó só vale a partir da própria barra; sinal = (close − nó)/ATR."""
+    m15 = _flat_m15()
+    b = FeatureBuilder(m15)
+    i_node = 60
+    # nó ACIMA do preço na barra 60 → node_dist_atr negativo
+    node_price = float(b.close[i_node]) + 2.0 * float(b.atr14[i_node])
+    zm = _ctx_zonemap(
+        m15, horizontals=[], diagonals=[],
+        nodes=[{"id": "N0", "pixel_x": 100.0, "pixel_y": 200.0,
+                "price": node_price,
+                "time": m15.index[i_node].isoformat(),
+                "lines": ["D0", "H0"], "kinds": ["D", "H"]}],
+    )
+    src = ZoneMapSource(zm, m15.index)
+
+    # antes da barra do nó: sem nó elegível → NaN (nunca look-ahead)
+    assert math.isnan(map_context(src, b, i_node - 1)["node_dist_atr"])
+    # a partir da própria barra (inclusive): valor com sinal
+    ctx = map_context(src, b, i_node)
+    assert ctx["node_dist_atr"] == pytest.approx(-2.0, abs=1e-9)
+    # depois: continua elegível (nó é permanente)
+    assert math.isfinite(map_context(src, b, i_node + 30)["node_dist_atr"])
+
+
+def test_node_without_time_is_always_eligible():
+    m15 = _flat_m15()
+    b = FeatureBuilder(m15)
+    i = 30
+    node_price = float(b.close[i]) - 3.0 * float(b.atr14[i])
+    zm = _ctx_zonemap(
+        m15, horizontals=[], diagonals=[],
+        nodes=[{"id": "N0", "pixel_x": 1.0, "pixel_y": 2.0,
+                "price": node_price, "time": None,
+                "lines": ["D0", "H0"], "kinds": ["D", "H"]}],
+    )
+    src = ZoneMapSource(zm, m15.index)
+    # sem calibração de tempo → elegível desde o início
+    ctx = map_context(src, b, i)
+    assert ctx["node_dist_atr"] == pytest.approx(3.0, abs=1e-9)
+
+
+def test_touch_h_and_d_known_scenario():
+    """Toques conhecidos: H em 70/80/90, D em 75/85 (contagem por barra)."""
+    n = 120
+    m15 = _flat_m15(n)
+    h_bars, d_bars, late_h = (70, 80, 90), (75, 85), 110
+    # H0=3610 e H1=3611: a barra que toca as DUAS conta 1
+    for t in h_bars + (late_h,):
+        m15.iloc[t, m15.columns.get_loc("high")] = 3611.0
+    # diagonal com preço CONSTANTE 3580 (y=840 com a=-0.5, b=4000)
+    for t in d_bars:
+        m15.iloc[t, m15.columns.get_loc("low")] = 3580.0
+
+    zm = _ctx_zonemap(
+        m15,
+        horizontals=[
+            {"id": "H0", "price": 3610.0, "pixel_y": 780.0,
+             "support_px": 900, "confidence": 0.9},
+            {"id": "H1", "price": 3611.0, "pixel_y": 778.0,
+             "support_px": 900, "confidence": 0.9},
+        ],
+        diagonals=[{"id": "D0", "anchor": "bot",
+                    "from": {"x": 0.0, "y": 840.0},
+                    "to": {"x": 1000.0, "y": 840.0},
+                    "ratio": 1.0, "ratio_estimated": False,
+                    "angle_deg": 45.0, "support_px": 800,
+                    "confidence": 0.9}],
+    )
+    src = ZoneMapSource(zm, m15.index)
+    b = FeatureBuilder(m15)
+    assert src.range_lo == 0
+
+    i = 95
+    ctx = map_context(src, b, i)
+    # 3 barras de H (70/80/90); barra 110 fora da janela; toque duplo = 1
+    assert ctx["touch_h_200"] == 3
+    # 2 barras de D (75/85)
+    assert ctx["touch_d_200"] == 2
+
+    # recorte ao range do mapa: começa depois → some o que é anterior
+    zm2 = dict(zm)
+    zm2["time_range"] = dict(zm["time_range"])
+    zm2["time_range"]["start"] = m15.index[80].isoformat()
+    src2 = ZoneMapSource(zm2, m15.index)
+    assert src2.range_lo == 80
+    ctx2 = map_context(src2, b, i)
+    assert ctx2["touch_h_200"] == 2   # só as barras 80 e 90
+    assert ctx2["touch_d_200"] == 1   # só a barra 85
+
+
+def test_map_context_defaults_for_source_without_map():
+    m15 = _flat_m15()
+    b = FeatureBuilder(m15)
+
+    # fonte None → defaults completos
+    ctx = map_context(None, b, 30)
+    assert math.isnan(ctx["node_dist_atr"])
+    assert ctx["touch_h_200"] == 0 and ctx["touch_d_200"] == 0
+
+    # duck-typed sem node_prices_at/line_groups → defaults
+    class _SemMap:
+        pass
+
+    ctx = map_context(_SemMap(), b, 30)
+    assert math.isnan(ctx["node_dist_atr"])
+    assert ctx["touch_h_200"] == 0 and ctx["touch_d_200"] == 0
+
+    # zonemap sem nodes: toques continuam, nó fica NaN
+    zm = _ctx_zonemap(
+        m15,
+        horizontals=[{"id": "H0", "price": 3601.0, "pixel_y": 700.0,
+                      "support_px": 900, "confidence": 0.9}],
+        diagonals=[], nodes=None,
+    )
+    src = ZoneMapSource(zm, m15.index)
+    ctx = map_context(src, b, 30)
+    assert math.isnan(ctx["node_dist_atr"])
+    assert ctx["touch_h_200"] >= 0 and ctx["touch_d_200"] == 0
+
+
+def test_build_row_keeps_map_context_defaults_without_bar_feats():
+    """build_row nunca emite linha sem as 3 colunas (defaults no início)."""
+    m15 = _flat_m15()
+    b = FeatureBuilder(m15)
+    zone = _zone_at(3600.0)
+    row = b.build_row(50, zone, [(zone.id, 3600.0, "horizontal", None)],
+                      10.0, {})
+    for col in ("node_dist_atr", "touch_h_200", "touch_d_200"):
+        assert col in row
+    assert math.isnan(row["node_dist_atr"])
+    assert row["touch_h_200"] == 0 and row["touch_d_200"] == 0
+    # colunas novas presentes e na ordem do contrato (25 features)
+    assert FEATURE_COLUMNS[-3:] == ["node_dist_atr", "touch_h_200",
+                                    "touch_d_200"]
+    assert len(FEATURE_COLUMNS) == 25

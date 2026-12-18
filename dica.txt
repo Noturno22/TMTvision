@@ -49,3 +49,50 @@ Retomar no gate 4 (ob_fvg): port aurum/structure.py::find_fvgs + boom/confluence
 
 
 CONTINUACAO.md (secção «2.ª ronda» + pendentes 1–13). WhatsApp CDP pode estar aberto — se terminar: node FilmesConteudo/scripts/abrir/whatsapp.js.
+
+Fase 2b montada — VisionMap/study/diagonais/ (untracked):
+- Índice: INDEX.md com as 9 peças, TF/janela/conteúdo de cada uma, ligação ao PLANO-TREINO e às fases 3–4
+- raiz (3): aula XUUSD H1 (09–25 nov) + mapa estudi M5 (14–16 dez, ponto vermelho no toque do topo) + continue M15 (14–18 dez)
+- becos/ (3): acumulação→queda s/ cabeçalho (14–18 dez), view completa M30 (14–17 dez, círculo verde no topo ~3720), reações diferenciadas s/ cabeçalho (09–14 dez)
+- overlays/ (3): aula (D=9, REF 14/26 passed=False), mapa principal (D=14), big view (D=14) — cópias hash-idênticas às fontes; duplicata mapa até 21 dez.overlay.png ficou de fora (documentado)
+Streams heur-gates + portfólio: intocados, conforme decidido. Nenhum código alterado (só binários + md) — suítes não são afetadas.
+
+ commite a Fase 2b e depois oque falta?, e também acabei de rodar o teste agora no testador mt5 e nosso visionmap não roda mesmo ativado o toogle no dasboard nada muda , e por mim tudo começa com visionmap como deulft ( pricipal o unico ativo ) ao inves das outras estrategias bostas
+
+
+
+
+VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md (linhas 72–143). Estado final da sessão:
+Resolvido agora:
+Montagem lida: B=3667.365, C=3646.684, H=3562.042, box4=3745.732, A=3693.521, W=bid.
+Fit de extrapolação (6 pts incontroversos, resíduos <0.6) arbitraram: leituras "exatas" de D/E/F/H estavam deslocadas 1 caixa — cadeia corrigida.
+Caixa A não é órfã: há 2 linhas na região — tracejada y≈373 (G=3698.830) e sólida y=378 (A=3693.521, fit perfeito).
+Tabela final de 13 refs + resíduo max 4.96 (<10) salva no plano.
+Pendente na retomada:
+Decidir o bug de ROI (x1=843 vs 1137) — opções (a)/(b)/(c) no plano.
+Montar REF_LEVELS_XUUSD_AULA + TIME_ANCHORS_XUUSD_AULA + dispatch em ref_levels.py.
+Rodar gates + pytest.
+
+Ciclo do gate 6 fechado — KEEP:
+1. D28 antes do código (precedência do "ou" confirmada por você): (state ∧ fresco) ∨ h1_bias, K=6.
+2. Port: MaCrossCtx + registry/factory em heur_gates.py — sem port externo (ema9_21_state/h1_bias já são do VisionMap).
+3. Testes: 10 novos + spike no test_no_lookahead.py → 181 passed.
+4. Sweep (spread 0.20): n=131 ≥ 50, PF 1.29 ≥ 1.21, netR +25.45 ≥ +24.22, maxDD 11.73 ≤ 26.20, WR 35.1% → KEEP em todos os critérios (primeiro KEEP dos 7).
+5. Registrado: veredito em D28, HEUR-GATES §6 + checklist + próxima ação, handoff (status + §9), evidência SWEEP-GATES-ma_cross-20261218.md.
+Placar: 1 liq_sweep DROP · 2 sr_strength DROP · 3 ote INCONC. · 4 ob_fvg DROP · 5 rsi_div INCONC. · 6 ma_cross KEEP · 7 ltf pendente.
+Sigo no gate 7 (ltf) — último do ciclo?
+
+
+
+
+
+
+1. D29 antes do código — definição mínima do ltf em VisionMap/DECISIONS.md (§5 linha 7 do handoff: último candle M5 fechado ≤ fecho da M15 i a favor, mapeamento só por fechamento time+5min ≤ m15_close; port da dataset/XAUUSD_M5.csv já versionada).
+2. Port em VisionMap/python/heur_gates.py (LtfCtx + registry + factory).
+3. Testes — novos em tests/test_heur_gates.py + spike dedicado M5-futuro em test_no_lookahead.py:
+.\PythonAI\.venv\Scripts\python.exe -m pytest VisionMap/python/tests -q
+4. Sweep (spread 0.20, mesmo harness):
+.\PythonAI\.venv\Scripts\python.exe -m VisionMap.python.sweep_gates --gate ltf --spread 0.20
+5. Veredito → D29 + HEUR-GATES-20261217.md §7 + checklist + handoff + SWEEP-GATES-ltf-20261218.md.
+
+STREAM: regras da equipe em AGENTS.md (raiz) + registro em Colaboradores/ — toda sessão lê ao iniciar; git = cada um só commita os próprios arquivos (nunca git add -A), push só quando o usuário pedir. Streams: A=VisionMap+API (ativa), B=MQL5 (ativa), C=Dashboard (vaga).STREAM A assumida por opencode em 2026-12-18 — Fase 3 PLANO-TREINO-DIAGONAIS-AULA (zone_walker → datasets/aula_xuusd)

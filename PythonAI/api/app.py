@@ -21,8 +21,10 @@ from api.routes import ai as ai_routes
 from api.routes import config as config_routes
 from api.routes import control, history, logs, status
 from api.routes import source as source_routes
+from api.score_bridge import ScoreBridge
 
 _STATUS_INTERVAL = 1.0
+_SCORE_BRIDGE_INTERVAL = 0.05
 
 
 @asynccontextmanager
@@ -34,12 +36,34 @@ async def lifespan(app: FastAPI):
 
     port = int(cfg.get("dbSocketPort", 9876))
     listener = asyncio.create_task(_safely_tcp(port))
+    # ponte de score p/ o tester (WebRequest não roda no Strategy Tester)
+    score_bridge = ScoreBridge(files_dir=resolve_path(cfg["filesDir"]))
+    score_task = asyncio.create_task(_score_bridge_loop(score_bridge))
     yield
+    score_task.cancel()
     listener.cancel()
-    try:
-        await listener
-    except asyncio.CancelledError:
-        pass
+    for task in (score_task, listener):
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+async def _score_bridge_loop(bridge: ScoreBridge) -> None:
+    """Polla quan5_score_req.json e responde via quan5_score_res.json.
+
+    Roda em thread separada (to_thread) para nunca bloquear o event loop
+    (status/ws continuam a 1 Hz mesmo com inferência lenta).
+    """
+    while True:
+        try:
+            files_dir = resolve_path(ctx.cfg["filesDir"])
+            await asyncio.to_thread(bridge.poll_once, files_dir)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — poller não pode morrer
+            print(f"[score-bridge] poll failed: {exc}")
+        await asyncio.sleep(_SCORE_BRIDGE_INTERVAL)
 
 
 async def _safely_tcp(port: int) -> None:

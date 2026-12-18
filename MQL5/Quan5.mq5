@@ -27,6 +27,7 @@
 #include "Engines\BoomStrategyEngine.mqh"
 #include "Indicators\GannMap.mqh"
 #include "Engines\GannStrategyEngine.mqh"
+#include "Engines\VisionMapStrategyEngine.mqh"
 #include "Engines\BoomManager.mqh"
 #include "Engines\RiskEngine.mqh"
 #include "Engines\TradeEngine.mqh"
@@ -78,9 +79,11 @@ CHftScalpStrategyEngine      *g_hft     = NULL;
 CAurumStrategyEngine         *g_aurum   = NULL;
 CEntryStrategyEngine         *g_pullback = NULL;
 CGannStrategyEngine          *g_gann    = NULL;
+CVisionMapStrategyEngine     *g_visionMap = NULL;
 CGannMap                     *g_gannMap = NULL;
 datetime g_lastBarBoom=0,g_lastBarMACross=0,g_lastBarMeanRev=0,g_lastBarAurum=0,g_lastBarPullback=0;
 datetime g_lastBarGann=0,g_lastBarGannEval=0;
+datetime g_lastBarVisionMap=0;
 datetime g_lastBarStruct=0;
 
 // Closed-deal stats are only consumed by the panel and the dashboard status
@@ -101,6 +104,7 @@ string StrategyName(const StrategyMode m)
       case STRATEGY_MEAN_REVERSION: return "MEAN_REVERSION";
       case STRATEGY_HFT:            return "HFT";
       case STRATEGY_GANN:           return "GANN";
+      case STRATEGY_VISIONMAP:      return "VISIONMAP";
       default:                      return "BOOM";
    }
 }
@@ -229,6 +233,7 @@ void DrawInfoPanel()
       case STRATEGY_MEAN_REVERSION: panelTF = InpMeanRevTF;    break;
       case STRATEGY_HFT:            panelTF = InpHftContextTF; break;
       case STRATEGY_GANN:           panelTF = InpGannTF;       break;
+      case STRATEGY_VISIONMAP:      panelTF = InpVisionMapTF;  break;
       default:                      panelTF = PERIOD_M5;       break;
    }
    g_panel.Sub(StringFormat("%s  %s  |  bar open %s",
@@ -343,6 +348,7 @@ void InitRuntimeConfig()
    g_rtFlags.runAurum    = (g_strategyMode == STRATEGY_AURUM);
    g_rtFlags.runPullback = (g_strategyMode == STRATEGY_PULLBACK);
    g_rtFlags.runGann     = (g_strategyMode == STRATEGY_GANN) || InpGannEnabled;
+   g_rtFlags.runVisionMap= (g_strategyMode == STRATEGY_VISIONMAP);
    // confluence voters (used when comboMode != 0); confBoom also mirrors the
    // BOOM confluence filter so the dashboard switch starts in sync with it
    g_rtFlags.confBoom     = g_rtFlags.runBoom && g_rtFlags.confluenceEnabled;
@@ -352,6 +358,7 @@ void InitRuntimeConfig()
    g_rtFlags.confAurum    = false;
    g_rtFlags.confPullback = false;
    g_rtFlags.confGann     = InpGannAsConfluence || (g_strategyMode == STRATEGY_GANN);
+   g_rtFlags.confVisionMap= false;
    g_rtFlags.comboMode = 0; // 0=off(independent),1=AND,2=OR,3=N_OF_M
    g_rtFlags.comboMin  = 2;
 
@@ -409,13 +416,15 @@ void ApplyRuntimeConfig()
    int maxOpen = (g_strategyMode == STRATEGY_BOOM)
                  ? (InpBoomMaxOpenTrades + InpBoomMaxAddOns + (InpBoomCycleEnable ? 1 : 0))
                  : ((g_strategyMode == STRATEGY_AURUM) ? InpAurumMaxOpenTrades :
-                    ((g_strategyMode == STRATEGY_HFT) ? InpHftMaxOpenTrades : InpMaxOpenTrades));
+                    ((g_strategyMode == STRATEGY_HFT) ? InpHftMaxOpenTrades :
+                    ((g_strategyMode == STRATEGY_VISIONMAP) ? InpVisionMapMaxOpenTrades : InpMaxOpenTrades)));
    double minRR = (g_strategyMode == STRATEGY_BOOM)  ? p.boomMinRR
                 : (g_strategyMode == STRATEGY_AURUM) ? InpAurumMinRR
                 : (g_strategyMode == STRATEGY_MEAN_REVERSION) ? InpMeanRevMinRR
                 : (g_strategyMode == STRATEGY_MA_CROSS) ? InpMaCrossMinRR
                 : (g_strategyMode == STRATEGY_HFT) ? InpHftMinRR
                 : (g_strategyMode == STRATEGY_GANN) ? InpGannMinRR
+                : (g_strategyMode == STRATEGY_VISIONMAP) ? InpVisionMapMinRR
                 : InpMinRR;
 
    if(g_risk != NULL)
@@ -466,12 +475,16 @@ void ApplyRuntimeConfig()
    if(g_hft != NULL)
       g_hft.SetEnabled(f.runHft || (f.comboMode != 0 && f.confHft));
 
-   if(g_gann != NULL)
-   {
-      bool gannEnabled = f.runGann || f.confGann;
-      g_gann.SetParameters(InpGannTF, InpGannMinRR, InpGannSlAtrMult,
-                           InpGannTouchTolAtr, gannEnabled);
-   }
+    if(g_gann != NULL)
+    {
+       bool gannEnabled = f.runGann || f.confGann;
+       g_gann.SetParameters(InpGannTF, InpGannMinRR, InpGannSlAtrMult,
+                            InpGannTouchTolAtr, gannEnabled);
+    }
+
+    if(g_visionMap != NULL)
+       g_visionMap.SetParameters(InpVisionMapTF, InpVisionMapMinRR,
+                                 f.runVisionMap || (f.comboMode != 0 && f.confVisionMap));
 
    // AURUM / PULLBACK have no internal flag: OnTick gates them on runAurum /
    // runPullback directly.
@@ -505,6 +518,7 @@ void ApplyRuntimeConfig()
    if(f.runAurum)    active += "AURUM,";
    if(f.runPullback) active += "PULLBACK,";
    if(f.runGann)     active += "GANN,";
+   if(f.runVisionMap) active += "VISIONMAP,";
    if(StringLen(active) > 0)
       active = StringSubstr(active, 0, StringLen(active) - 1);
    else
@@ -513,7 +527,7 @@ void ApplyRuntimeConfig()
          " combo=", f.comboMode, " entries=", f.entriesEnabled,
          " engines=", (g_boomEntry!=NULL?1:0), (g_maCross!=NULL?1:0),
          (g_meanRev!=NULL?1:0), (g_hft!=NULL?1:0), (g_aurum!=NULL?1:0),
-         (g_pullback!=NULL?1:0), (g_gann!=NULL?1:0));
+         (g_pullback!=NULL?1:0), (g_gann!=NULL?1:0), (g_visionMap!=NULL?1:0));
 }
 
 bool OffScheduleActive(const RuntimeParams &p, const RuntimeFlags &f)
@@ -601,11 +615,11 @@ string BuildStatusJson()
       + "," + JF("runBoom", f.runBoom) + "," + JF("runMaCross", f.runMaCross)
       + "," + JF("runMeanRev", f.runMeanRev) + "," + JF("runHft", f.runHft)
       + "," + JF("runAurum", f.runAurum) + "," + JF("runPullback", f.runPullback)
-      + "," + JF("runGann", f.runGann)
+      + "," + JF("runGann", f.runGann) + "," + JF("runVisionMap", f.runVisionMap)
       + "," + JF("confBoom", f.confBoom) + "," + JF("confMaCross", f.confMaCross)
       + "," + JF("confMeanRev", f.confMeanRev) + "," + JF("confHft", f.confHft)
       + "," + JF("confAurum", f.confAurum) + "," + JF("confPullback", f.confPullback)
-      + "," + JF("confGann", f.confGann)
+      + "," + JF("confGann", f.confGann) + "," + JF("confVisionMap", f.confVisionMap)
       + "," + JI("comboMode", f.comboMode) + "," + JI("comboMin", f.comboMin)
       + ","       + JF("paperMode", f.paperMode) + "," + JF("aiPaused", f.aiPaused) + "}";
 
@@ -725,7 +739,7 @@ string BuildStatusJson()
       posCount++;
    }
 
-   int boomPos = 0, maPos=0, mrPos=0, hftPos=0, aurPos=0, pbPos=0, gannPos=0;
+   int boomPos = 0, maPos=0, mrPos=0, hftPos=0, aurPos=0, pbPos=0, gannPos=0, vmPos=0;
    for(int pi=PositionsTotal()-1; pi>=0; pi--)
    {
       if(PositionGetTicket(pi)<=0) continue;
@@ -738,6 +752,7 @@ string BuildStatusJson()
       else if(mg==AURUM_MAGIC) aurPos++;
       else if(mg==PULLBACK_MAGIC) pbPos++;
       else if(mg==GANN_MAGIC) gannPos++;
+      else if(mg==VISIONMAP_MAGIC) vmPos++;
    }
    string strategiesJson = "["
        + "{" + JS("name","BOOM") + "," + JF("enabled", f.runBoom) + "," + JF("confluence", f.confBoom) + "," + JS("engine","CBoomStrategyEngine") + "," + JI("positions", boomPos) + "}"
@@ -747,6 +762,7 @@ string BuildStatusJson()
        + ",{" + JS("name","AURUM") + "," + JF("enabled", f.runAurum) + "," + JF("confluence", f.confAurum) + "," + JS("engine","CAurumStrategyEngine") + "," + JI("positions", aurPos) + "}"
        + ",{" + JS("name","PULLBACK") + "," + JF("enabled", f.runPullback) + "," + JF("confluence", f.confPullback) + "," + JS("engine","CEntryStrategyEngine") + "," + JI("positions", pbPos) + "}"
        + ",{" + JS("name","GANN") + "," + JF("enabled", f.runGann) + "," + JF("confluence", f.confGann) + "," + JS("engine","CGannStrategyEngine") + "," + JI("positions", gannPos) + "}"
+       + ",{" + JS("name","VISIONMAP") + "," + JF("enabled", f.runVisionMap) + "," + JF("confluence", f.confVisionMap) + "," + JS("engine","CVisionMapStrategyEngine") + "," + JI("positions", vmPos) + "}"
        + "]";
 
    string json = "{";
@@ -921,21 +937,26 @@ int OnInit()
    g_pullback = new CEntryStrategyEngine(g_trend, g_vol, g_market, g_session, g_news, g_ai);
    g_pullback.SetMinRR(InpMinRR);
 
-   g_gann = new CGannStrategyEngine(g_market);
-   g_gann.SetMap(g_gannMap);
-   g_gann.SetParameters(InpGannTF, InpGannMinRR, InpGannSlAtrMult,
-                        InpGannTouchTolAtr, true);
+    g_gann = new CGannStrategyEngine(g_market);
+    g_gann.SetMap(g_gannMap);
+    g_gann.SetParameters(InpGannTF, InpGannMinRR, InpGannSlAtrMult,
+                         InpGannTouchTolAtr, true);
 
-   switch(g_strategyMode)
-   {
+    // VisionMap: traduz o sinal R1 do servidor (g_ai.GetSignal) em TradeSignal
+    g_visionMap = new CVisionMapStrategyEngine(g_ai);
+    g_visionMap.SetParameters(InpVisionMapTF, InpVisionMapMinRR, true);
+
+    switch(g_strategyMode)
+    {
       case STRATEGY_MA_CROSS:       g_entry = g_maCross;   break;
       case STRATEGY_MEAN_REVERSION: g_entry = g_meanRev;   break;
       case STRATEGY_HFT:            g_entry = g_hft;       break;
       case STRATEGY_AURUM:          g_entry = g_aurum;     break;
       case STRATEGY_GANN:           g_entry = g_gann;      break;
+      case STRATEGY_VISIONMAP:      g_entry = g_visionMap; break;
       case STRATEGY_PULLBACK:       g_entry = g_pullback;  break;
       default:                      g_entry = g_boomEntry; break; // STRATEGY_BOOM
-   }
+    }
 
    // MA-cross doubles as BOOM confluence (separate engine, NOT g_entry)
    g_boomEntry.SetMACrossConfluence(g_maCross, InpMaCrossAsConfluence);
@@ -963,14 +984,16 @@ g_risk.SetParameters(InpRiskPerTradePct, InpMaxDailyDrawdownPct, InpMaxWeeklyDra
                          (g_strategyMode == STRATEGY_HFT) ? InpHftCooldownMinutes : InpCooldownMinutes,
                          InpStopEquityPct,
                           (g_strategyMode == STRATEGY_BOOM)  ? (InpBoomMaxOpenTrades + InpBoomMaxAddOns
-                                        + (InpBoomCycleEnable ? 1 : 0)) :
+                                         + (InpBoomCycleEnable ? 1 : 0)) :
                           (g_strategyMode == STRATEGY_AURUM) ? InpAurumMaxOpenTrades :
                           (g_strategyMode == STRATEGY_HFT)   ? InpHftMaxOpenTrades :
-                                                                InpMaxOpenTrades,
+                          (g_strategyMode == STRATEGY_VISIONMAP) ? InpVisionMapMaxOpenTrades :
+                                                                 InpMaxOpenTrades,
                           (g_strategyMode == STRATEGY_BOOM)  ? InpBoomMinRR :
                           (g_strategyMode == STRATEGY_AURUM) ? InpAurumMinRR :
                           (g_strategyMode == STRATEGY_HFT)   ? InpHftMinRR :
-                                                                InpMinRR,
+                          (g_strategyMode == STRATEGY_VISIONMAP) ? InpVisionMapMinRR :
+                                                                 InpMinRR,
                           InpMaxRiskPerLegPct);
     g_risk.SetMarginBuffer(InpRiskMarginBuffer);
     g_risk.SetSingleLegMode(g_strategyMode == STRATEGY_HFT);
@@ -1141,14 +1164,29 @@ void OnTick()
       g_trade.SetManageEnabled(g_ctrl == NULL ? true : f.managementEnabled);
    }
 
-   // collect signals per enabled strategy (respect cadence)
-   TradeSignal sBoom; sBoom.type=SIGNAL_NONE; bool boomReady=false;
-   TradeSignal sMa;   sMa.type=SIGNAL_NONE;   bool maReady=false;
-   TradeSignal sMr;   sMr.type=SIGNAL_NONE;   bool mrReady=false;
-   TradeSignal sHft;  sHft.type=SIGNAL_NONE;  bool hftReady=false;
-   TradeSignal sAur;  sAur.type=SIGNAL_NONE;  bool aurReady=false;
-   TradeSignal sPb;   sPb.type=SIGNAL_NONE;   bool pbReady=false;
-   TradeSignal sGann; sGann.type=SIGNAL_NONE; bool gannReady=false;
+    // AI snapshot FIRST: aquece o cache de score da barra (EnsureScore) antes
+    // de qualquer engine — sem isso o sinal R1 do VisionMap so nasceria apos
+    // Approve no loop de execucao e Evaluate() nao veria sinal nesta barra.
+    MarketSnapshot aiSnap;
+    TrendContext aiTrend;
+    bool aiReady = false;
+    if(f.aiEnabled && !f.aiPaused && g_ai != NULL && g_market != NULL && g_trend != NULL)
+    {
+      g_market.GetSnapshot(aiSnap);
+      aiTrend = g_trend.Analyze();
+      g_ai.ScoreSetup(aiSnap, aiTrend);   // 1 WebRequest/barra (cache por barTime)
+      aiReady = true;
+    }
+
+    // collect signals per enabled strategy (respect cadence)
+    TradeSignal sBoom; sBoom.type=SIGNAL_NONE; bool boomReady=false;
+    TradeSignal sMa;   sMa.type=SIGNAL_NONE;   bool maReady=false;
+    TradeSignal sMr;   sMr.type=SIGNAL_NONE;   bool mrReady=false;
+    TradeSignal sHft;  sHft.type=SIGNAL_NONE;  bool hftReady=false;
+    TradeSignal sAur;  sAur.type=SIGNAL_NONE;  bool aurReady=false;
+    TradeSignal sPb;   sPb.type=SIGNAL_NONE;   bool pbReady=false;
+    TradeSignal sGann; sGann.type=SIGNAL_NONE; bool gannReady=false;
+    TradeSignal sVm;   sVm.type=SIGNAL_NONE;   bool vmReady=false;
 
    if(f.runBoom && g_boomEntry != NULL)
    {
@@ -1191,43 +1229,40 @@ void OnTick()
    }
    if((f.runHft || (f.comboMode!=0 && f.confHft)) && g_hft != NULL && g_hft.Ready())
    { sHft = g_hft.Evaluate(); hftReady = true; }
-   if((f.runGann || (f.comboMode!=0 && f.confGann)) && g_gann != NULL)
-   {
+    if((f.runGann || (f.comboMode!=0 && f.confGann)) && g_gann != NULL)
+    {
       datetime bt = g_market.BarOpen(InpGannTF);
       if(bt != g_lastBarGannEval) { g_lastBarGannEval = bt; sGann = g_gann.Evaluate(); gannReady = true; }
-   }
+    }
+    if((f.runVisionMap || (f.comboMode!=0 && f.confVisionMap)) && g_visionMap != NULL)
+    {
+      datetime bt = g_market.BarOpen(InpVisionMapTF);
+      if(bt != g_lastBarVisionMap) { g_lastBarVisionMap = bt; sVm = g_visionMap.Evaluate(); vmReady = true; }
+    }
 
-   // helper: direction
-   int dirBoom = (sBoom.type==SIGNAL_BUY)?1:((sBoom.type==SIGNAL_SELL)?-1:0);
-   int dirMa   = (sMa.type==SIGNAL_BUY)?1:((sMa.type==SIGNAL_SELL)?-1:0);
-   int dirMr   = (sMr.type==SIGNAL_BUY)?1:((sMr.type==SIGNAL_SELL)?-1:0);
-   int dirHft  = (sHft.type==SIGNAL_BUY)?1:((sHft.type==SIGNAL_SELL)?-1:0);
-   int dirAur  = (sAur.type==SIGNAL_BUY)?1:((sAur.type==SIGNAL_SELL)?-1:0);
-   int dirPb   = (sPb.type==SIGNAL_BUY)?1:((sPb.type==SIGNAL_SELL)?-1:0);
-   int dirGann = (sGann.type==SIGNAL_BUY)?1:((sGann.type==SIGNAL_SELL)?-1:0);
+    // helper: direction
+    int dirBoom = (sBoom.type==SIGNAL_BUY)?1:((sBoom.type==SIGNAL_SELL)?-1:0);
+    int dirMa   = (sMa.type==SIGNAL_BUY)?1:((sMa.type==SIGNAL_SELL)?-1:0);
+    int dirMr   = (sMr.type==SIGNAL_BUY)?1:((sMr.type==SIGNAL_SELL)?-1:0);
+    int dirHft  = (sHft.type==SIGNAL_BUY)?1:((sHft.type==SIGNAL_SELL)?-1:0);
+    int dirAur  = (sAur.type==SIGNAL_BUY)?1:((sAur.type==SIGNAL_SELL)?-1:0);
+    int dirPb   = (sPb.type==SIGNAL_BUY)?1:((sPb.type==SIGNAL_SELL)?-1:0);
+    int dirGann = (sGann.type==SIGNAL_BUY)?1:((sGann.type==SIGNAL_SELL)?-1:0);
+    int dirVm   = (sVm.type==SIGNAL_BUY)?1:((sVm.type==SIGNAL_SELL)?-1:0);
 
-   // execute per strategy (independent by default; combo gates when comboMode!=0)
-   struct _Cand { bool run; bool ready; int dir; TradeSignal sig; string name; long magic; bool isBoom; };
-   _Cand cands[7];
+    // execute per strategy (independent by default; combo gates when comboMode!=0)
+    struct _Cand { bool run; bool ready; int dir; TradeSignal sig; string name; long magic; bool isBoom; };
+    _Cand cands[8];
    cands[0].run=f.runBoom;     cands[0].ready=boomReady; cands[0].dir=dirBoom; cands[0].sig=sBoom; cands[0].name="BOOM";          cands[0].magic=BOOM_LONG_MAGIC;      cands[0].isBoom=true;
    cands[1].run=f.runMaCross;  cands[1].ready=maReady;   cands[1].dir=dirMa;   cands[1].sig=sMa;   cands[1].name="MA_CROSS";      cands[1].magic=MA_CROSS_MAGIC;       cands[1].isBoom=false;
    cands[2].run=f.runMeanRev;  cands[2].ready=mrReady;   cands[2].dir=dirMr;   cands[2].sig=sMr;   cands[2].name="MEAN_REVERSION"; cands[2].magic=MEAN_REVERSION_MAGIC; cands[2].isBoom=false;
    cands[3].run=f.runAurum;    cands[3].ready=aurReady;  cands[3].dir=dirAur;  cands[3].sig=sAur;  cands[3].name="AURUM";         cands[3].magic=AURUM_MAGIC;          cands[3].isBoom=false;
    cands[4].run=f.runPullback; cands[4].ready=pbReady;   cands[4].dir=dirPb;   cands[4].sig=sPb;   cands[4].name="PULLBACK";      cands[4].magic=PULLBACK_MAGIC;       cands[4].isBoom=false;
    cands[5].run=f.runHft;      cands[5].ready=hftReady;  cands[5].dir=dirHft;  cands[5].sig=sHft;  cands[5].name="HFT";           cands[5].magic=HFT_MAGIC;            cands[5].isBoom=false;
-   cands[6].run=f.runGann;     cands[6].ready=gannReady; cands[6].dir=dirGann; cands[6].sig=sGann; cands[6].name="GANN";          cands[6].magic=GANN_MAGIC;           cands[6].isBoom=false;
+    cands[6].run=f.runGann;     cands[6].ready=gannReady; cands[6].dir=dirGann; cands[6].sig=sGann; cands[6].name="GANN";          cands[6].magic=GANN_MAGIC;           cands[6].isBoom=false;
+    cands[7].run=f.runVisionMap;cands[7].ready=vmReady;   cands[7].dir=dirVm;   cands[7].sig=sVm;   cands[7].name="VISIONMAP";     cands[7].magic=VISIONMAP_MAGIC;      cands[7].isBoom=false;
 
-   MarketSnapshot aiSnap;
-   TrendContext aiTrend;
-   bool aiReady = false;
-   if(f.aiEnabled && !f.aiPaused && g_ai != NULL && g_market != NULL && g_trend != NULL)
-   {
-      g_market.GetSnapshot(aiSnap);
-      aiTrend = g_trend.Analyze();
-      aiReady = true;
-   }
-
-   for(int ci=0; ci<7; ci++)
+    for(int ci=0; ci<8; ci++)
    {
       if(!cands[ci].run || !cands[ci].ready) continue;
       if(cands[ci].sig.type == SIGNAL_NONE) continue;
@@ -1242,8 +1277,9 @@ void OnTick()
          if(f.confMeanRev)  { voters++; if(mrReady   && dirMr==dir   && dir!=0) agree++; }
          if(f.confHft)      { voters++; if(hftReady  && dirHft==dir  && dir!=0) agree++; }
          if(f.confAurum)    { voters++; if(aurReady  && dirAur==dir  && dir!=0) agree++; }
-          if(f.confPullback) { voters++; if(pbReady   && dirPb==dir   && dir!=0) agree++; }
-          if(f.confGann)     { voters++; if(gannReady && dirGann==dir && dir!=0) agree++; }
+           if(f.confPullback) { voters++; if(pbReady   && dirPb==dir   && dir!=0) agree++; }
+           if(f.confGann)     { voters++; if(gannReady && dirGann==dir && dir!=0) agree++; }
+           if(f.confVisionMap){ voters++; if(vmReady   && dirVm==dir   && dir!=0) agree++; }
          if(voters <= 1) okCombo = (dir!=0);
          else if(f.comboMode == 1) okCombo = (agree == voters && dir!=0);
          else if(f.comboMode == 2) okCombo = (agree >= 1 && dir!=0);
@@ -1347,6 +1383,7 @@ void OnDeinit(const int reason)
     if(g_aurum    != NULL) { delete g_aurum;    g_aurum    = NULL; }
     if(g_pullback != NULL) { delete g_pullback; g_pullback = NULL; }
     if(g_gann    != NULL) { delete g_gann;    g_gann    = NULL; }
+    if(g_visionMap != NULL) { delete g_visionMap; g_visionMap = NULL; }
     g_entry = NULL;
     if(g_gannMap != NULL) { g_gannMap.DeleteObjects(); delete g_gannMap; g_gannMap = NULL; }
    if(g_vol    != NULL) { delete g_vol;    g_vol    = NULL; }

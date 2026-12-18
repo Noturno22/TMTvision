@@ -49,6 +49,7 @@ struct RuntimeFlags
    bool runAurum;
    bool runPullback;
    bool runGann;
+   bool runVisionMap;
    // use strategy as confluence voter in combo mode
    bool confBoom;
    bool confMaCross;
@@ -57,6 +58,7 @@ struct RuntimeFlags
    bool confAurum;
    bool confPullback;
    bool confGann;
+   bool confVisionMap;
    // combo: 0=OFF (each runs alone), 1=AND, 2=OR, 3=N_OF_M
    int  comboMode;
    int  comboMin;
@@ -174,6 +176,7 @@ private:
       else if(field == "runAurum")       m_flags.runAurum       = v;
       else if(field == "runPullback")    m_flags.runPullback    = v;
       else if(field == "runGann")        m_flags.runGann        = v;
+      else if(field == "runVisionMap")   m_flags.runVisionMap   = v;
       // confBoom do dashboard = filtro de confluência do BOOM (OB+MA+HH).
       // confBoom como votante de combo só existe com comboMode!=0; o usuário
       // liga/desliga "Confluencia" no card do BOOM e espera o filtro real
@@ -186,6 +189,7 @@ private:
       else if(field == "confAurum")      m_flags.confAurum      = v;
       else if(field == "confPullback")   m_flags.confPullback   = v;
       else if(field == "confGann")       m_flags.confGann       = v;
+      else if(field == "confVisionMap")  m_flags.confVisionMap  = v;
       else if(field == "paperMode")      m_flags.paperMode      = v;
       else if(field == "aiPaused")       m_flags.aiPaused       = v;
       else if(field == "aiEnabled")      m_flags.aiEnabled      = v;
@@ -271,12 +275,12 @@ public:
       m_flags.offScheduleEnabled   = false;
       m_flags.maCrossEnabled       = false;
       m_flags.maCrossAsConfluence  = false;
-      m_flags.runBoom = true; m_flags.runMaCross=false; m_flags.runMeanRev=false;
-      m_flags.runHft=false; m_flags.runAurum=false; m_flags.runPullback=false;
-      m_flags.runGann=false;
-      m_flags.confBoom=true; m_flags.confMaCross=false; m_flags.confMeanRev=false;
-      m_flags.confHft=false; m_flags.confAurum=false; m_flags.confPullback=false;
-      m_flags.confGann=false;
+       m_flags.runBoom = true; m_flags.runMaCross=false; m_flags.runMeanRev=false;
+       m_flags.runHft=false; m_flags.runAurum=false; m_flags.runPullback=false;
+       m_flags.runGann=false; m_flags.runVisionMap=false;
+       m_flags.confBoom=true; m_flags.confMaCross=false; m_flags.confMeanRev=false;
+       m_flags.confHft=false; m_flags.confAurum=false; m_flags.confPullback=false;
+       m_flags.confGann=false; m_flags.confVisionMap=false;
       m_flags.comboMode = 0; m_flags.comboMin = 2;
       m_flags.paperMode = false; m_flags.aiPaused = false;
       m_flags.aiEnabled = true;
@@ -330,8 +334,8 @@ public:
          "strictObGate", "strictMaTouchGate", "strictMaCrossGate",
          "strictM1HhGate", "managementEnabled", "offScheduleEnabled",
           "maCrossEnabled", "maCrossAsConfluence", "hftEnabled",
-           "runBoom","runMaCross","runMeanRev","runHft","runAurum","runPullback","runGann",
-           "confBoom","confMaCross","confMeanRev","confHft","confAurum","confPullback","confGann",
+           "runBoom","runMaCross","runMeanRev","runHft","runAurum","runPullback","runGann","runVisionMap",
+           "confBoom","confMaCross","confMeanRev","confHft","confAurum","confPullback","confGann","confVisionMap",
            "paperMode","aiPaused","aiEnabled"
         };
       for(int i = 0; i < ArraySize(flagKeys); i++)

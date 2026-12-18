@@ -1,0 +1,283 @@
+# PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
+
+> **Status: SALVO 2026-12-18 — Fase 1 EM ANDAMENTO, medições feitas, pausada p/ continuação.**
+> Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
+> Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
+> nas diagonais: cada reação, números de toque e manipulações.
+
+## Decisões congeladas (usuário 2026-12-18)
+
+| # | Decisão |
+|---|---|
+| 1 | Calibração **própria** desta imagem; **NÃO** alterar D16 / big view em `ref_levels.py` |
+| 2 | Símbolo = **XAUUSD** (preços 3546–4040 = ouro; dataset `XAUUSD_M15.csv` cobre a janela) |
+| 3 | Walker com zonemap da aula + M15 recortado na janela do gráfico |
+| 4 | Treino **aprofundado**: identificar cada reação, números de toque, manipulações |
+| 5 | Integrações **A + B** (gerar dataset da janela → merge + retreino). **C fora** (multi-zonemap no walker) |
+
+**A** = dataset só desta janela (diagnóstico, não mexe no modelo ativo)
+**B** = concat com dataset principal + retreino (`zone_model_v3` com gates; se reprovar, fica v2)
+**C** = refatorar walker p/ vários mapas — **não será feito**
+
+---
+
+## Estado medido em 2026-12-18 (pré-execução)
+
+### Diagnóstico da imagem (`debug_diagonals` t40/l60/g20)
+
+- `gann_scale=4.5333`, `endpoint=None`, axis=4.5333
+- **9 KEEP** (D0–D8): `drawn_frac=1.0`, `cov=1.0`, razões Gann {0.25, 0.5, 1}
+- **7 REJECT por `drawn_frac`** (0.17–0.59) — linhas finas/antialiased
+- **1 REJECT por `gann_ratio`** (r=0.3611)
+
+### Extração (`zone_extractor` sem calibração própria)
+
+```
+REF 14/26 rate=0.5385 passed=False H=13 V=5 D=9 Z=0 discarded=0
+```
+
+| Campo | Valor atual | Problema |
+|---|---|---|
+| `validation.passed` | **False** (0.5385 < 0.7) | refs do mapa **principal** erradas p/ esta imagem |
+| `time_range` | 2026-11-24 → 2026-12-12 | eixo real da imagem: **09 → 25 nov 2026** |
+| `price_scale` | fit contra `REF_LEVELS` principal | rótulos visíveis **divergem** do principal e do big view em vários pontos |
+| Walker | **0 linhas** | `ZoneMapSource.active()` exige `passed=true` + `time_range` cobrindo as barras |
+
+### Rótulos de preço visíveis no eixo direito (transcrever no PNG na Fase 1)
+
+Parcial (confirmar medição completa):
+`3962.441, 3920.075, 3827.640, 3744.732, 3727.363, 3698.830, 3693.521, 3667.365, 3646.684, 3626.645, 3608.050, 3588.338, 3562.042, 3546.575, …`
+
+⚠️ **Não reusar `REF_LEVELS_BIG_VIEW`**: vários valores divergem (ex. 3744.732 vs 3744.792; 3667.365 vs 3667.165; 3588.338 vs 3588.118).
+
+### Âncoras de tempo (ROI x0=0 → x1=843)
+
+- Esquerda ≈ label “Mon 09 Nov 26 00:00” → `2026-11-09T00:00+00:00`
+- Direita ≈ label “25” → `2026-11-25T…`
+- **Medir pixels das caixas de data no PNG antes de gravar**
+
+### Dados
+
+- `dataset/XAUUSD_M15.csv`: 2025-07-18 → 2026-12-15; janela 09–25 nov 2026 ≈ **1197 barras M15**
+- `dataset/XAUUSD_H1.csv` disponível p/ warmup do bias SMA21/210
+
+### Artefatos já gerados (diagnóstico)
+
+- `VisionMap/output/diag/1. XUUSD h1 ....t40_l60_g20.diag.png|.json`
+- `VisionMap/output/overlays/1._XUUSD_h1_....overlay.png`
+- `%TEMP%\zm_xuusd.json` (ZoneMap sem calibração própria — **não usar p/ treino**)
+
+---
+
+## Estado da sessão 2026-12-18 — Fase 1 (medições PRONTAS, código ainda NÃO alterado)
+
+> `ref_levels.py` **inalterado**. Próximo passo = montar `REF_LEVELS_XUUSD_AULA`
+> + `TIME_ANCHORS_XUUSD_AULA` + dispatch e rodar os gates.
+> Recorte pendente de leitura: `%TEMP%\aula_montage.png` (resolve B/C/box4).
+
+### Eixo de tempo — MEDIDO (modelo fechado)
+
+- Estrutura de barras (via `XAUUSD_M15.csv`): **23 h/dia** (horas 0–21 + 23; break 22:00),
+  **sex fecha 21:00** (22 barras), **dom só 23:00** (4 barras M15), **sáb 0**.
+  Contagens M15 desde 2026-11-10 00:00: 17 nov=460, 18=552, 19=644, 24=920, 25=1012 (= barras H1 115/138/161/230/253).
+- Escala: **x(10 nov 00:00) = 141.7**, **≈3.914 px/barra H1** (90 px/dia de pregão).
+- Caixas pretas do rodape = rótulos de **linha vertical** do MT5, centradas na linha
+  (validado: B3/B4 em ±0.2 px). Âncoras candidatas:
+
+| x | timestamp (dígitos literais +00:00) | origem |
+|---|---|---|
+| 53.0 | 2026-11-09T00:00 | caixa B1 (0..106, centrada) |
+| 141.7 | 2026-11-10T00:00 | label cinza "10" |
+| 505.5 | 2026-11-16T01:00 | caixa B3 (451..560) |
+| 592.5 | 2026-11-17T00:00 | label "17" |
+| 681.5 | 2026-11-18T00:00 | label "18" |
+| 772.0 | 2026-11-19T00:00 | label "19" |
+| 846.5 | 2026-11-19T19:00 | caixa B4 (793..900) "Thu 19 Nov '26 19:00" |
+| 948.0 | 2026-11-22T23:00 | label "22" (dom, única barra) |
+| 1042.0 | 2026-11-24T00:00 | label "24" |
+| 1132.0 | 2026-11-25T00:00 | label "25" |
+
+- Rodapé completo lido: `Mon 09 Nov '26 00:00 | 10 | Tue 10 Nov 18:00 | Wed 11 Nov 18:00 |
+  Thu 12 Nov 18:00 | Mon 16 Nov 01:00 | 17 | 18 | 19 | Thu 19 Nov 19:00 | 22 | 24 | 25`.
+
+### ⚠️ BUG DE ROI DESCoberto (decisão necessária antes da Fase 2)
+
+- `detect_chart_roi` devolve **x1=843** porque a **linha vertical do professor em x=844**
+  (`col_den=0.934`) engana a borda direita. Gráfico real vai até **x≈1137** (última barra ≈1140).
+- Impacto: `time_range` terminaria ~**19 nov 19:00** (barras 20–25 nov fora do `active()`);
+  h_lines truncadas em 843 (ângulos das diagonais errados).
+- Aceite da Fase 2 ("time_range cobre 09→25 nov") **só passa corrigindo o ROI**.
+- Opções: (a) corrigir `detect_chart_roi` (global — risco p/ principal/big view; verificar se
+  imagens deles têm linhas verticais de altura total); (b) aceitar janela truncada;
+  (c) override de ROI por mapa. **Perguntar ao usuário.**
+
+### Eixo de preços — h_lines (13) + rótulos (recortes exatos já feitos)
+
+| y | caixa | valor lido | nota |
+|---|---|---|---|
+| 146 | 140-153 | **3962.441** | ok |
+| 192 | 185-198 | **3909.175** | ok |
+| 262 | 256-269 | **3827.640** | ok |
+| 332.5 | 327-339 | **374x.732** | ⚠️ 3744 vs 3745 — montagem pendente |
+| 348.5 | 343-356 | **3727.363** | ok |
+| 378 | G 367-380 (bg cinza) | **3698.830** | linha passa pela caixa |
+| ? | A 381-393 | **3693.521** | ⚠️ **SEM linha** no plot (nenhuma em 381-393) |
+| 401 | B 394-407 | **?** (montagem: B/C) | linha 400-402 ✓ |
+| 418.5 | C 412-425 | **?** (montagem: B/C) | linha 418-419 ✓ |
+| 435.5 | D 430-442 | **3646.684** | ok |
+| 451.5 | E 446-461 | **3626.645** | ok |
+| 469 | F 461-475 | **3608.050** | ok |
+| 491 | H 485-498 | **3588.338** | ok |
+| — | branco 500-510 | 3546.575 | **BID (excluir dos refs)** |
+| 539 | — | sem rótulo | borda do plot (não é ref) |
+
+- Caixas cinza MT5 (escala 40): 4040, 4000, 3920, 3880, 3840, 3800, 3760, 3720… — serve de check.
+- Pendências: (1) ler `%TEMP%\aula_montage.png` p/ B, C e box4; (2) decidir destino da
+  caixa A `3693.521` (label órfã — linha ausente no ROI 0..843; talvez linha só em x>844? **já checado: não há**);
+  (3) fit y→preço e resíduo <10.
+
+---
+
+## Fases de execução
+
+### Fase 1 — Calibração própria da aula
+
+**Arquivos:**
+- `VisionMap/python/ref_levels.py` — **só adicionar** entrada no `_MAP_DISPATCH` (não alterar big view)
+- Alternativa isolamento total: `VisionMap/python/ref_levels_aula.py` + teste
+
+**Conteúdo:**
+1. `REF_LEVELS_XUUSD_AULA` — transcrição manual dos rótulos do eixo direito (medir no PNG)
+2. `TIME_ANCHORS_XUUSD_AULA` — âncoras do eixo de datas (pixels medidos)
+3. Dispatch chave tipo `"xuusd h1"` / `"1. xuusd"` → **não colide** com `"mapa big view"`
+
+**Aceite:**
+- [ ] `map_calibration("magic/diagonais/1. XUUSD h1 ....png")` devolve refs/anchors próprios
+- [ ] Teste: big view e mapa principal **inalterados** (`pytest` verde)
+
+### Fase 2 — ZoneMap da aula (válido)
+
+```powershell
+.\PythonAI\.venv\Scripts\python.exe -m VisionMap.python.zone_extractor "magic\diagonais\1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png" --out VisionMap\python\zones\zonemap_xuusd_aula.json
+```
+
+**Aceite:**
+- [ ] `validation.passed = true` (match_rate ≥ 0.7)
+- [ ] `time_range` cobre **2026-11-09 → 2026-11-25**
+- [ ] `price_scale` estável; **D ≥ 9** diagonais
+- [ ] `ZoneMapSource.active(i)` verdadeiro nas barras M15 da janela
+
+### Fase 3 — Dataset da janela (opção A)
+
+```powershell
+.\PythonAI\.venv\Scripts\python.exe -m VisionMap.python.zone_walker `
+  --zonemap VisionMap\python\zones\zonemap_xuusd_aula.json `
+  --m15 dataset\XAUUSD_M15.csv --h1 dataset\XAUUSD_H1.csv `
+  --since 2026-11-09 `
+  --out VisionMap\python\datasets\aula_xuusd
+```
+
+**Aceite:**
+- [ ] Linhas > 0; labels REJECT/BREAK/NONE em [5%, 80%]
+- [ ] `source_counts` = só zonemap da aula
+- [ ] Saída em **pasta separada** (não sobrescreve dataset principal)
+
+### Fase 4 — Treino aprofundado: reações, toques, manipulações
+
+#### 4.1 Catálogo toque-a-toque (ferramenta nova)
+
+`VisionMap/python/touch_audit.py` (ou extensão de `audit_samples.py`):
+
+Para **cada toque** em diagonal na janela:
+
+| Campo | Origem |
+|---|---|
+| `zone_id`, `barra`, `preço_zona`, `preço` | walker |
+| `tipo_reação` | `labels.resolve_label` → REJECT / BREAK / NONE |
+| `barra_evento`, `latência` (barras até reagir) | `label_event_bar` |
+| `n_toque_na_zona` (1º, 2º, 3º…) | `touch_count` incremental |
+| `força_reação` (ATR afastado) | medição pós-evento |
+| `lado` (acima/abaixo na origem) | `_origin_side` |
+
+Saída: `VisionMap/output/aula/touch_catalog.csv` + overlay marcando cada toque.
+
+#### 4.2 Features de manipulação (gap atual)
+
+Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before`, `touch_broken_before`, `diagonal_nearby`, `angle_ratio`, `confluence_count`.
+
+**Propostas novas** (só se auditoria mostrar que faltam — não congelar sem teste):
+
+- `touch_streak` — toques consecutivos sem BREAK (acumulação “no beco”)
+- `wick_reject_ratio` — fração de toques rejeitados só com pavio (manipulação)
+- `false_break_count` — BREAK seguido de retorno rápido na janela
+- `reaction_atr` — magnitude da última reação / ATR
+
+**Regra:** feature nova só entra se (1) causais, (2) teste no-lookahead, (3) importance ≤ 40%.
+
+#### 4.3 Auditoria humana da aula
+
+- [ ] Amostra ≥ 20 toques nas diagonais conferida à mão vs imagem
+- [ ] Conferir: preços reagem nas linhas como na aula (o “lucrativa” do filename)
+
+### Fase 5 — Merge + retreino (opção B)
+
+1. Concat `zone_dataset_principal` + `zone_dataset_aula` (colunas idênticas)
+2. `python -m VisionMap.python.model` / `retrain --dry-run` → gates:
+   - estatístico (margem ≥ 10pp, F1 estável, features)
+   - econômico (netR > 0, PF ≥ 1.10)
+3. Se **PASS** → `zone_model_v3` + `latest.json`; se **FAIL** → mantém v2
+4. Auditoria em `retrain_audit.jsonl`
+
+**Aceite:**
+- [ ] `pytest VisionMap/python/tests/` verde
+- [ ] `retrain --dry-run` sem regressão
+- [ ] Decisão PASS/FAIL documentada
+
+### Fase 6 — Persistência (contínuo)
+
+- [x] Este plano salvo em `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md`
+- [ ] Atualizar checkboxes por fase durante a execução
+- [ ] Artefatos identificados: calibração, `zonemap_xuusd_aula.json`, `datasets/aula_xuusd/*`, `output/aula/*`, métricas
+
+---
+
+## Ordem de execução
+
+```
+Fase 1 calibração → Fase 2 ZoneMap passed → Fase 3 dataset A
+  → Fase 4 touch_audit + features (se necessário)
+  → Fase 5 merge + retrain gates → Fase 6 docs sempre
+```
+
+## Comandos-gate
+
+```powershell
+.\PythonAI\.venv\Scripts\python.exe -m pytest VisionMap/python/tests/ -q
+.\PythonAI\.venv\Scripts\python.exe -m VisionMap.python.zone_extractor "magic\diagonais\1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png" --out VisionMap\python\zones\zonemap_xuusd_aula.json
+# Fase 3 e 5 conforme acima
+```
+
+## Riscos e mitigações
+
+| Risco | Mitigação |
+|---|---|
+| Transcrição de refs errada | Resíduo do fit; match_rate; conferência manual dos rótulos |
+| Âncoras de tempo erradas | Medir pixels das caixas de data; validação vs barras reais M15 |
+| Poucos dados (2 semanas M15) | Dataset **extra**, não substitui 12 meses; merge dilui |
+| Features novas quebram contrato | Só com teste + atualizar `data-contracts.md` |
+| Retreino reprovado | Fica v2; A (dataset/aula) continua útil sozinho |
+
+## Fora de escopo
+
+- Alterar big view / D16 existente
+- Opção C (multi-zonemap no walker)
+- Mudar `InpAIScoreMin` (congelado em P1.3)
+
+## Referências
+
+- `VisionMap/PENDENTE-DIAGONAIS.md` — gate de diagonais resolvido 2026-12-17
+- `VisionMap/PLAN-MASTER.md` — Fases 0–3
+- `VisionMap/PLAN-EVOLUCAO.md` — learning loop, gates, retrain
+- `VisionMap/python/ref_levels.py` — D16 dispatch (intocar big view)
+- `VisionMap/python/labels.py` — REJECT/BREAK/NONE, N=40
+- `VisionMap/python/zone_sources.py:161-162` — `active() = passed ∧ in_range`

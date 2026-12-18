@@ -1,0 +1,64 @@
+# Índice — `study/diagonais/` (Fase 2b)
+
+Recortes de reações em diagonais + estudo de "becos", com índice.
+Cópias versionadas de fontes que ficam fora do git:
+
+- originais: `magic/diagonais/` (worktree, untracked)
+- overlays: `VisionMap/output/overlays/` (gitignored)
+
+Contexto: `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md` (decisões de 18/12),
+`VisionMap/HANDOFF-DIAGONAIS.md`, `VisionMap/HANDOFF-REF-BIGVIEW.md`.
+
+## 1. Reações em diagonais (raiz)
+
+| Arquivo | TF · janela | Conteúdo |
+|---|---|---|
+| `1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png` (1191×576) | H1 · 09–25 nov 2026 | Aula principal (XAUUSD): leque de diagonais da origem à esquerda + horizontais rotulados (3546–4040); queda atravessando o leque. Material de treino congelado no PLANO-TREINO-DIAGONAIS-AULA (decisões 1–5). |
+| `mapa estudi de reacao a linhas.png` (1275×536) | M5 · 14 dez 13:30 → 16 dez 03:00 | Leque saindo do nó 3693.521 (horizontais 3696.320 / 3693.521 / 3667.808): queda até ~3655, recuperação até ~3713 e lateralização. **Ponto vermelho** marca o toque na diagonal superior antes da reação. |
+| `mapa estudi de reacao a linhas diagonais - continue.png` (1288×574) | M15 · 14 dez 13:30 → 18 dez 00:00 | Continuação da mesma sequência: queda para 3626.645, retestes e recuperação até 3693.521 (níveis 3722.603 / 3646.004 / 3626.645). |
+
+## 2. Becos (`becos/`)
+
+"Beco" = acumulação do preço preso no leque antes da reação.
+
+| Arquivo | TF · janela | Conteúdo |
+|---|---|---|
+| `1.acumulação no beco para a queda sell.png` (657×519) | s/ cabeçalho · 14 dez 13:30 → 18 dez 00:00 | Acumulação entre as diagonais (3667.808 / 3693.521) → queda para 3626.645; setup de venda. Recorte sem barra de símbolo — TF não determinável na imagem. |
+| `2. View completa já com a queda e suas reacoes e tempo precorrifo.png` (753×576) | M30 · 14 dez 13:30 → 17 dez 02:00 | Visão completa com a queda já consumada + reações e tempo percorrido. **Círculo verde** marca o toque no topo (~3720) que antecedeu a queda. |
+| `3. reações diferenciadas.png` (497×509) | s/ cabeçalho · 09 dez 07:00 → 14 dez 13:30 | Nó de origem do leque: reações diferenciadas em cada diagonal de saída. |
+
+## 3. Overlays (`overlays/`) — saída do `zone_extractor`
+
+| Arquivo | Origem | Status |
+|---|---|---|
+| `1._XUUSD_h1_-_...is_.overlay.png` (1191×576) | aula (item 1) | Banner `H=13 V=5 D=9 Z=0 REF 14/26 passed=False` — precisa de calibração própria (Fase 1 do PLANO-TREINO). |
+| `mapa_at__21_dez.overlay.png` (1322×699) | mapa principal | D=14 (linhas A e B dentro) — `HANDOFF-DIAGONAIS.md`. |
+| `mapa_big_view.overlay.png` (1174×588) | big view | D=14, leque X completo — confirmado perfeito pelo usuário (17/12). |
+
+Não copiado: `VisionMap/output/overlays/mapa até 21 dez.overlay.png` —
+execução anterior duplicada do mapa principal; o canônico é
+`mapa_at__21_dez.overlay.png`.
+
+## 4. Uso nas fases seguintes
+
+- **Fase 3** (dataset rico só-zonemap + retrain v3): referência visual para o
+  catálogo de toques (`touch_audit`, PLANO-TREINO §4.1) — conferir
+  reação/latência à mão vs imagem.
+- Features novas só sob a regra do PLANO §4.2: causais + teste no-lookahead +
+  importance ≤ 40%.
+- Aula XUUSD segue `PLANO-TREINO-DIAGONAIS-AULA.md` (Fases 1–5).
+
+## Origem das cópias
+
+```powershell
+Copy-Item magic\diagonais\*.png VisionMap\study\diagonais\ -Force
+Copy-Item magic\diagonais\becos\*.png VisionMap\study\diagonais\becos\ -Force
+Copy-Item VisionMap\output\overlays\1._XUUSD*.overlay.png,
+          VisionMap\output\overlays\mapa_at__21_dez.overlay.png,
+          VisionMap\output\overlays\mapa_big_view.overlay.png `
+          VisionMap\study\diagonais\overlays\ -Force
+```
+
+Fatos de TF/janela/annotações conferidos pixel a pixel nas origens
+(18/12): sem círculo/annotação em `continue`, `becos/1` e `becos/3`;
+ponto vermelho só em `mapa estudi` (M5); círculo verde só em `becos/2`.

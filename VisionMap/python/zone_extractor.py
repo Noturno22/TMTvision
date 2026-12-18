@@ -9,6 +9,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pandas as pd
 
 try:
     from .axis_calibration import (
@@ -517,7 +518,7 @@ def extract_zones(
             "a": round(price_fit.a, 6), "b": round(price_fit.b, 4),
         }
 
-    return {
+    out = {
         "$schema": "visionmap.zonemap.v1",
         "version": 1,
         "source": source_name,
@@ -540,6 +541,7 @@ def extract_zones(
             "discarded_candidates": discarded,
         },
     }
+    return add_nodes(out)
 
 
 def _seg_intersect(p1, p2, q1, q2, eps=1e-6):
@@ -602,41 +604,93 @@ def _chart_center(diagonals: list, verticals: list, roi) -> dict:
             "vertical": vertical}
 
 
-def _crossings(zm: dict, roi: dict) -> list:
-    """Cruzamentos envolvendo ao menos 1 diagonal (DxD, DxH, DxV).
+def _crossing_nodes(zm: dict, roi: dict) -> list:
+    """Nós (interseções) envolvendo ao menos 1 diagonal (DxD, DxH, DxV).
 
     HxV (nós do grid) fica de fora por decisão: só importa onde a diagonal
     cruza. Pontos duplicados (mesmo nó, pares diferentes) sao dedupados
-    com raio 4 px.
+    com raio 4 px. Cada nó guarda os ids/kinds das linhas que se cruzam e,
+    quando há calibração, o preço e o tempo do ponto.
     """
     x0, y0 = float(roi.get("x0", 0)), float(roi.get("y0", 0))
-    x1 = float(roi.get("x1", zm.get("image_size", {}).get("w", 0) - 1))
-    y1 = float(roi.get("y1", zm.get("image_size", {}).get("h", 0) - 1))
+    x1, y1 = float(roi.get("x1", zm.get("image_size", {}).get("w", 0) - 1)), \
+        float(roi.get("y1", zm.get("image_size", {}).get("h", 0) - 1))
     segs = []
     for hz in zm.get("horizontals", []):
         y = float(hz["pixel_y"])
-        segs.append(("H", (x0, y), (x1, y)))
+        segs.append(("H", hz["id"], (x0, y), (x1, y)))
     for vt in zm.get("verticals", []):
         x = float(vt["pixel_x"])
-        segs.append(("V", (x, y0), (x, y1)))
+        segs.append(("V", vt["id"], (x, y0), (x, y1)))
     for dg in zm.get("diagonals", []):
         p1 = (float(dg["from"]["x"]), float(dg["from"]["y"]))
         p2 = (float(dg["to"]["x"]), float(dg["to"]["y"]))
-        segs.append(("D", p1, p2))
-    pts = []
+        segs.append(("D", dg["id"], p1, p2))
+
+    ps = zm.get("price_scale") or {}
+    a = ps.get("a")
+    b = ps.get("b")
+    ts = zm.get("time_scale") or {}
+    has_time = bool(
+        ts.get("start") and ts.get("end")
+        and ts.get("x_left") is not None and ts.get("x_right") is not None
+        and float(ts["x_right"]) != float(ts["x_left"])
+    )
+    if has_time:
+        t_left = pd.Timestamp(ts["start"]).value
+        t_right = pd.Timestamp(ts["end"]).value
+        x_left = float(ts["x_left"])
+        x_right = float(ts["x_right"])
+
+    def _price(y: float):
+        return None if a is None or b is None else round(float(a) * y + float(b), 3)
+
+    def _time(x: float):
+        if not has_time:
+            return None
+        frac = (float(x) - x_left) / (x_right - x_left)
+        stamp = pd.Timestamp(t_left + frac * (t_right - t_left))
+        return stamp.tz_localize("UTC").isoformat().replace("+00:00", "Z")
+
+    nodes = []
     for i in range(len(segs)):
-        ki, p1, p2 = segs[i]
+        ki, idi, p1, p2 = segs[i]
         for j in range(i + 1, len(segs)):
-            kj, q1, q2 = segs[j]
+            kj, idj, q1, q2 = segs[j]
             if ki != "D" and kj != "D":
                 continue
             pt = _seg_intersect(p1, p2, q1, q2)
             if pt is None:
                 continue
-            if any((pt[0] - a) ** 2 + (pt[1] - b) ** 2 < 16.0 for a, b in pts):
+            if any((pt[0] - a_) ** 2 + (pt[1] - b_) ** 2 < 16.0
+                   for a_, b_ in ((n["pixel_x"], n["pixel_y"]) for n in nodes)):
                 continue
-            pts.append(pt)
-    return pts
+            nodes.append({
+                "id": f"N{len(nodes)}",
+                "pixel_x": round(float(pt[0]), 1),
+                "pixel_y": round(float(pt[1]), 1),
+                "price": _price(pt[1]),
+                "time": _time(pt[0]),
+                "lines": [idi, idj],
+                "kinds": [ki, kj],
+            })
+    return nodes
+
+
+def _crossings(zm: dict, roi: dict) -> list:
+    """Pontos (x, y) dos nós — mantido p/ o overlay (render_overlay)."""
+    return [(n["pixel_x"], n["pixel_y"]) for n in _crossing_nodes(zm, roi)]
+
+
+def add_nodes(zm: dict) -> dict:
+    """(Re)calcula `zm["nodes"]` a partir das linhas já extraídas.
+
+    Usado pelo `extract_zones` e pelo backfill `--add-nodes` de mapas
+    existentes (só precisa do próprio JSON: linhas + price/time_scale).
+    """
+    zm["nodes"] = _crossing_nodes(zm, zm.get("roi") or {})
+    return zm
+
 
 
 def _crossing_levels(zm: dict, pts, tol: float = 4.0):
@@ -749,8 +803,19 @@ def main(argv=None):
     parser.add_argument("image", nargs="?",
                         default=str(ROOT / "magic" / "mapa até 21 dez.png"))
     parser.add_argument("--out", default=None)
+    parser.add_argument(
+        "--add-nodes", metavar="ZONEMAP", default=None,
+        help="(re)calcula nodes[] de um zonemap JSON existente e sai")
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT / "PythonAI"))
+    if args.add_nodes:
+        path = Path(args.add_nodes)
+        zm = json.loads(path.read_text(encoding="utf-8"))
+        add_nodes(zm)
+        path.write_text(
+            json.dumps(zm, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"nodes: {len(zm['nodes'])} em {path}", file=sys.stderr)
+        return 0
     ref_levels, time_anchors = load_map_calibration(args.image)
 
     zm = extract_zones(

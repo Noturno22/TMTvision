@@ -1,6 +1,6 @@
 """Features ao vivo no servidor — Opção A (data-contracts.md §4).
 
-O `/ai/score` monta as 22 features com o MESMO `FeatureBuilder` do walker:
+O `/ai/score` monta as 25 features com o MESMO `FeatureBuilder` do walker:
 histórico M15/H1 + `ZoneMapSource` (zonemap desenhado). O EA manda só o
 snapshot (símbolo, bar_time, price, atr14); o servidor calcula tudo.
 
@@ -19,7 +19,11 @@ from typing import Protocol
 
 import pandas as pd
 
-from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder
+from VisionMap.python.feature_builder import (
+    FEATURE_COLUMNS,
+    FeatureBuilder,
+    map_context,
+)
 from VisionMap.python.labels import N_LABEL_BARS
 from VisionMap.python.zone_sources import ZoneMapSource
 from VisionMap.python.zone_walker import MAX_DIST_ATR
@@ -176,7 +180,7 @@ class Mt5BarsProvider:
 
 
 class LiveFeatureService:
-    """Calcula as 22 features ao vivo com paridade ao walker."""
+    """Calcula as 25 features ao vivo com paridade ao walker."""
 
     def __init__(
         self,
@@ -300,6 +304,7 @@ class LiveFeatureService:
         step = source.step_at(i)
         lines = [(z.id, z.price_at(i), z.kind, z.ratio) for z in all_zones]
         bar_feats = builder.bar_features(i)
+        bar_feats.update(map_context(source, builder, i))
         confluence = builder.confluence_features(i, lines)
 
         rows: list[dict] = []

@@ -1,7 +1,7 @@
 """Features por zona×barra — fase1-walker-features.md §4.
 
 Colunas congeladas em `architecture/data-contracts.md` §2 (ordem importa):
-22 features, todas causais (barra i usa apenas dados <= i). O label (i+1..i+N)
+25 features, todas causais (barra i usa apenas dados <= i). O label (i+1..i+N)
 é treino e NÃO é feature — quem chama é o walker (labels.py).
 
 Convenções (D13):
@@ -11,6 +11,9 @@ Convenções (D13):
 - `in_range` = 1 quando a range das ultimas 20 barras <= 2.0*ATR14
   (consolidacao StructureContext-like)
 - swings: pivô fractal 2-2 confirmado com lag de 2 barras (sem look-ahead)
+- Fase 2a: `node_dist_atr` = (preco - no mais proximo)/ATR com no elegível
+  apenas a partir da propria barra; `touch_h_200`/`touch_d_200` = barras das
+  ultimas 200 (recortadas ao range do mapa) que tocaram qualquer H / qualquer D
 """
 from __future__ import annotations
 
@@ -33,7 +36,16 @@ FEATURE_COLUMNS = [
     "h1_bias", "session", "hour", "atr14", "vol_ratio", "bar_range_atr",
     "confluence_count", "nearest_line_dist", "diagonal_nearby", "angle_ratio",
     "ema9_21_state", "swing_high_dist", "swing_low_dist", "in_range",
+    # Fase 2a — contexto do mapa (nodes + toques por tipo de linha)
+    "node_dist_atr", "touch_h_200", "touch_d_200",
 ]
+
+# valores das 3 colunas de contexto quando o mapa não as informa
+MAP_CONTEXT_DEFAULTS = {
+    "node_dist_atr": float("nan"),
+    "touch_h_200": 0,
+    "touch_d_200": 0,
+}
 
 IN_RANGE_ATR_MULT = 2.0
 EMA_STATE_DEAD_ATR = 0.05
@@ -48,6 +60,54 @@ def session_of(hour: int) -> str:
     if hour in (13, 14, 15, 16, 17, 18, 19, 20, 21):
         return "ny"
     return "asia"
+
+
+def _line_touch_count(builder: "FeatureBuilder", i: int, lo: int,
+                      lines) -> int:
+    """Barras de [lo, i] cujo preço tocou (tol 0.25·ATR) alguma das `lines`."""
+    if not lines or lo > i:
+        return 0
+    idx = np.arange(lo, i + 1, dtype=np.int64)
+    tol = TOL_ATR_MULT * builder.atr14[lo: i + 1]
+    low = builder.low[lo: i + 1]
+    high = builder.high[lo: i + 1]
+    mask = np.zeros(idx.size, dtype=bool)
+    for z in lines:
+        pz = z.prices_at(idx)
+        mask |= (low <= pz + tol) & (high >= pz - tol)
+    return int(mask.sum())
+
+
+def map_context(source, builder: "FeatureBuilder", i: int) -> dict:
+    """Contexto do mapa na barra i (Fase 2a) — 3 colunas de `FEATURE_COLUMNS`.
+
+    - `node_dist_atr`: (close − preço do nó mais próximo)/ATR14 com sinal;
+      nó só é elegível a partir da própria barra (`time <= barra i`).
+      NaN sem nó elegível ou sem ATR.
+    - `touch_h_200` / `touch_d_200`: barras das últimas 200 (recortadas ao
+      range do mapa) cujo preço tocou alguma horizontal / diagonal.
+
+    `source` é duck-typed: sem `node_prices_at`/`line_groups` (fonte sem
+    mapa) devolve os defaults de `MAP_CONTEXT_DEFAULTS`.
+    """
+    out = dict(MAP_CONTEXT_DEFAULTS)
+    if source is None:
+        return out
+    node_prices_at = getattr(source, "node_prices_at", None)
+    if node_prices_at is not None:
+        prices = np.asarray(node_prices_at(i), dtype=float)
+        atr_i = float(builder.atr14[i])
+        if prices.size and atr_i > 0:
+            nearest = int(np.argmin(np.abs(prices - builder.close[i])))
+            out["node_dist_atr"] = float((builder.close[i] - prices[nearest]) / atr_i)
+    line_groups = getattr(source, "line_groups", None)
+    if line_groups is not None:
+        h_lines, d_lines = line_groups()
+        lo = max(0, i - TOUCH_WINDOW + 1)
+        lo = max(lo, int(getattr(source, "range_lo", 0) or 0))
+        out["touch_h_200"] = _line_touch_count(builder, i, lo, h_lines)
+        out["touch_d_200"] = _line_touch_count(builder, i, lo, d_lines)
+    return out
 
 
 class FeatureBuilder:
@@ -288,6 +348,8 @@ class FeatureBuilder:
             else float("nan"),
             "dir_to_zone": (1 if pz > close else (-1 if pz < close else 0)),
         }
+        # contexto do mapa (Fase 2a); quem chama sobrescreve via bar_feats
+        row.update(MAP_CONTEXT_DEFAULTS)
         if atr_i > 0:
             tstats = self.touch_stats(i, zone, tol)
             frac_rej, frac_brk = self.touch_fractions(

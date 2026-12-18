@@ -33,7 +33,11 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder
+from VisionMap.python.feature_builder import (
+    FEATURE_COLUMNS,
+    FeatureBuilder,
+    map_context,
+)
 from VisionMap.python.labels import N_LABEL_BARS, resolve_label
 
 DATASET_COLUMNS = (
@@ -78,6 +82,7 @@ def iter_rows(
         atr_i = float(builder.atr14[i])
         ts = times[i].isoformat()
         bar_feats = builder.bar_features(i)
+        bar_feats.update(map_context(source, builder, i))
         confluence = builder.confluence_features(i, lines)
         for z, (_lid, pz, _kind, _ratio) in zip(zones, lines):
             # filtro de acionabilidade: linha do contexto (confluence) mantém

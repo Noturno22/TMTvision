@@ -2,6 +2,57 @@
 
 #include "..\Core\Interfaces\IAIDecisionLayer.mqh"
 
+// Ponte de score por arquivos — o Strategy Tester NAO executa WebRequest
+// (docs oficiais MQL5: retorna -1/4014). Mesmo canal de arquivos do
+// control channel, que ja funciona no tester (provado nos logs 18/12).
+// Lado Python: PythonAI/api/score_bridge.py (poller na lifespan da API).
+#define Q5_SCORE_REQ_FILE "quan5_score_req.json"
+#define Q5_SCORE_RES_FILE "quan5_score_res.json"
+
+//+------------------------------------------------------------------+
+//| Escrita atomica (tmp + rename) — espelha ControlChannel           |
+//+------------------------------------------------------------------+
+bool WriteScoreFileAtomic(const string name, const string text)
+{
+   const string tmp = name + ".tmp";
+   int h = FileOpen(tmp, FILE_WRITE | FILE_BIN | FILE_ANSI);
+   if(h == INVALID_HANDLE)
+      return false;
+   FileWriteString(h, text);
+   FileClose(h);
+   if(FileMove(tmp, 0, name, FILE_REWRITE))
+      return true;
+   h = FileOpen(name, FILE_WRITE | FILE_BIN | FILE_ANSI);
+   if(h == INVALID_HANDLE)
+   {
+      FileDelete(tmp);
+      return false;
+   }
+   FileWriteString(h, text);
+   FileClose(h);
+   FileDelete(tmp);
+   return true;
+}
+
+//+------------------------------------------------------------------+
+//| Le um arquivo de texto ("" se ausente/ilegivel)                   |
+//+------------------------------------------------------------------+
+string ReadScoreFileText(const string name)
+{
+   if(!FileIsExist(name))
+      return "";
+   int h = FileOpen(name, FILE_READ | FILE_BIN | FILE_ANSI);
+   if(h == INVALID_HANDLE)
+      return "";
+   const ulong size = FileSize(h);
+   string text = "";
+   if(size > 0 && size < 262144)
+      text = FileReadString(h, (int)size);
+   FileClose(h);
+   return text;
+}
+
+
 string JsonEscape(const string value)
 {
    string out = value;
@@ -127,6 +178,7 @@ private:
    string            m_modelPin;
    bool              m_guardBlock;
    AISignal          m_signal;      // entrada gerada pelo servidor (R1)
+   int               m_scoreSeq;    // seq do requestId da ponte por arquivo
 
    //+------------------------------------------------------------------+
    //| Extrai o objeto `signal` do payload; "" se ausente ou null       |
@@ -242,7 +294,7 @@ private:
       // Opção A (data-contracts §4): zonas e features são do SERVIDOR
       // (zonemap + FeatureBuilder). O EA manda só o snapshot.
       string requestedModel = (m_modelPin == "" ? "latest" : m_modelPin);
-      string body = "{\"$schema\":\"https://quan5.local/schemas/visionmap.score_request.v1.json\",";
+      string body = "{\"$schema\":\"visionmap.score_request.v1\",";
       body += "\"symbol\":\"" + JsonEscape(_Symbol) + "\",\"timeframe\":\"M15\",";
       body += "\"bar_time\":\"" + JsonEscape(IsoBarTime(snap.barTime)) + "\",";
       body += "\"price\":" + DoubleToString(price, 8) + ",\"atr14\":" + DoubleToString(snap.atr14, 8) + ",";
@@ -251,37 +303,36 @@ private:
       return body;
    }
 
-   bool RequestScore(MarketSnapshot &snap, TrendContext &trend)
+   //+------------------------------------------------------------------+
+   //| Falha de request (http/timeout/escrita): fail_block ou fallback  |
+   //+------------------------------------------------------------------+
+   void ApplyFailFallback(const string error)
    {
-      m_lastError = "";
-      m_lastStatus = 0;
-      m_guardBlock = false;
-      ClearSignal();          // sem sinal novo = sem entrada (nao reaproveita o anterior)
-      if(!m_enabled)
+      m_lastError = error;
+      if(m_failBlock)
+      {
+         m_cachedApprove = false;
+         m_cachedScore = 0.0;
+         m_cachedPred = "BLOCK";
+         m_cachedModel = "fail_block";
+      }
+      else
       {
          m_cachedApprove = true;
          m_cachedScore = 0.5;
          m_cachedPred = "NONE";
-         m_cachedModel = "disabled";
-         m_cachedLatency = 0.0;
-         m_hasScore = true;
-         return true;
+         m_cachedModel = "fallback";
       }
+      m_hasScore = true;
+   }
 
-      string body = BuildBody(snap, trend);
-      char post[];
-      char reply[];
-      string response_headers = "";
-      StringToCharArray(body, post, 0, WHOLE_ARRAY, CP_UTF8);
-      if(ArraySize(post) > 0)
-         ArrayResize(post, ArraySize(post) - 1);
-
-      uint started = GetTickCount();
-      int status = WebRequest("POST", m_endpoint, "Content-Type: application/json\r\nAccept: application/json\r\n",
-                              m_timeoutMs, post, reply, response_headers);
-      m_cachedLatency = (double)(GetTickCount() - started);
+   //+------------------------------------------------------------------+
+   //| Caminho comum WebRequest/ponte de arquivos apos obter             |
+   //| (status, payload). errorPrefix: "http_" ou "file_http_".         |
+   //+------------------------------------------------------------------+
+   bool FinalizeScore(const int status, const string payload, const string errorPrefix)
+   {
       m_lastStatus = status;
-      string payload = CharArrayToString(reply, 0, WHOLE_ARRAY, CP_UTF8);
       string detail = JsonString(payload, "detail", "");
       if(detail != "" && IsGuardDetail(detail))
       {
@@ -290,22 +341,7 @@ private:
       }
       if(status != 200)
       {
-         m_lastError = "http_" + IntegerToString(status);
-         if(m_failBlock)
-         {
-            m_cachedApprove = false;
-            m_cachedScore = 0.0;
-            m_cachedPred = "BLOCK";
-            m_cachedModel = "fail_block";
-         }
-         else
-         {
-            m_cachedApprove = true;
-            m_cachedScore = 0.5;
-            m_cachedPred = "NONE";
-            m_cachedModel = "fallback";
-         }
-         m_hasScore = true;
+         ApplyFailFallback(errorPrefix + IntegerToString(status));
          return false;
       }
 
@@ -335,6 +371,86 @@ private:
       return true;
    }
 
+   //+------------------------------------------------------------------+
+   //| Ponte por arquivo (tester): escreve quan5_score_req.json e       |
+   //| espera quan5_score_res.json com o mesmo requestId.               |
+   //+------------------------------------------------------------------+
+   bool RequestScoreViaFile(MarketSnapshot &snap, TrendContext &trend)
+   {
+      const string body = BuildBody(snap, trend);
+      m_scoreSeq++;
+      const string requestId = IntegerToString(GetTickCount()) + "-" + IntegerToString(m_scoreSeq);
+      const string req = "{\"requestId\":\"" + requestId + "\",\"body\":" + body + "}";
+      if(!WriteScoreFileAtomic(Q5_SCORE_REQ_FILE, req))
+      {
+         ApplyFailFallback("file_write_failed");
+         return false;
+      }
+
+      // timeout generoso: o poller da API roda a 50ms + inferencia; o
+      // InpAITimeoutMs (<=1000) foi calibrado p/ WebRequest local.
+      const int timeoutMs = (int)MathMax(m_timeoutMs, 1000);
+      const uint started = GetTickCount();
+      string payload = "";
+      int status = 0;
+      while(GetTickCount() - started < (uint)timeoutMs)
+      {
+         const string res = ReadScoreFileText(Q5_SCORE_RES_FILE);
+         if(res != "" && JsonString(res, "requestId", "") == requestId)
+         {
+            status = (int)JsonNumber(res, "httpStatus", 200.0);
+            payload = res;
+            break;
+         }
+         Sleep(10);
+      }
+      m_cachedLatency = (double)(GetTickCount() - started);
+      if(payload == "")
+      {
+         ApplyFailFallback("file_timeout");
+         return false;
+      }
+      return FinalizeScore(status, payload, "file_http_");
+   }
+
+   bool RequestScore(MarketSnapshot &snap, TrendContext &trend)
+   {
+      m_lastError = "";
+      m_lastStatus = 0;
+      m_guardBlock = false;
+      ClearSignal();          // sem sinal novo = sem entrada (nao reaproveita o anterior)
+      if(!m_enabled)
+      {
+         m_cachedApprove = true;
+         m_cachedScore = 0.5;
+         m_cachedPred = "NONE";
+         m_cachedModel = "disabled";
+         m_cachedLatency = 0.0;
+         m_hasScore = true;
+         return true;
+      }
+
+      // no Strategy Tester o WebRequest nao existe (docs MQL5) — usa a
+      // ponte de arquivos; ao vivo o caminho HTTP continua igual.
+      if(MQLInfoInteger(MQL_TESTER))
+         return RequestScoreViaFile(snap, trend);
+
+      string body = BuildBody(snap, trend);
+      char post[];
+      char reply[];
+      string response_headers = "";
+      StringToCharArray(body, post, 0, WHOLE_ARRAY, CP_UTF8);
+      if(ArraySize(post) > 0)
+         ArrayResize(post, ArraySize(post) - 1);
+
+      uint started = GetTickCount();
+      int status = WebRequest("POST", m_endpoint, "Content-Type: application/json\r\nAccept: application/json\r\n",
+                              m_timeoutMs, post, reply, response_headers);
+      m_cachedLatency = (double)(GetTickCount() - started);
+      string payload = CharArrayToString(reply, 0, WHOLE_ARRAY, CP_UTF8);
+      return FinalizeScore(status, payload, "http_");
+   }
+
    bool EnsureScore(MarketSnapshot &snap, TrendContext &trend)
    {
       if(m_hasScore && m_cachedBar == snap.barTime)
@@ -356,6 +472,7 @@ public:
       m_failBlock = fail_block;
       m_modelPin = model_pin;
       m_guardBlock = false;
+      m_scoreSeq = 0;
       m_cachedBar = 0;
       m_hasScore = false;
       m_cachedApprove = true;

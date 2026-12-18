@@ -1,0 +1,644 @@
+"""Gates de confluência da B-heur (HANDOFF-HEUR-GATES-2026-12-17).
+
+Gate = filtro AND sobre a R1: baseline R1 intacta; entra se R1 E gate
+passarem (gated ⊆ pure por construção). Todo gate usa só dados <= barra
+i FECHADA (causal — teste espelho em test_no_lookahead.py).
+
+D15 (DECISIONS.md): tudo vendorado aqui — zero import de
+`PythonAI/strategies.*`. Origens do port:
+- pivôs 2-2 / sweep: `PythonAI/strategies/aurum/structure.py:26-65`
+- lado high/low + janela com teto `now`: `MQL5/Indicators/SweepDetector.mqh:64-75,146-148`
+- ob_fvg (D26): `aurum/structure.py::find_fvgs:97-127` +
+  `boom/confluence.py::_ob_zone:84-103`
+- rsi_div (D27): RSI Wilder de `boom/decision.py::rsi:18-41` (a
+  divergência em si é definição mínima D27 — sem precedente no repo)
+- ma_cross (D28): sem port externo — `ema9_21_state`/`h1_bias` já são
+  do VisionMap (`feature_builder.py`, `market_data.py`)
+- contrato: `PythonAI/tests/test_structure.py`, `test_confluence.py`
+
+`liq_sweep` (gate mestre): wick BEYOND o pivô + fecho de volta para
+dentro nas últimas N barras M15, lado a favor do sinal, pivô mais
+recente confirmado do lado, separação >= 0.5*ATR do vizinho. Pré-
+computado na construção do contexto (vetorizado; nunca por barra —
+loop por barra medido 8,5s em `.superpawers/plans/2026-12-15-tester-
+performance.md:192`).
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from VisionMap.python.labels import TOL_ATR_MULT
+
+PIVOT_K = 2             # pivô fractal 2-2 (paridade FeatureBuilder.swing_*)
+LIQ_WINDOW_BARS = 3     # evento nas últimas N barras M15 (45 min; calibrável 2–6)
+LIQ_MIN_SEP_ATR = 0.5   # separação mínima do vizinho (senão ruído de range)
+# sr_strength (definição mínima registrada em DECISIONS.md D24)
+SR_MIN_TOUCHES_200 = 3
+SR_MIN_REJECTED = 0.5
+SR_MAX_BROKEN = 0.25
+# ote (definição mínima registrada em DECISIONS.md D25)
+OTE_MIN_RETR = 0.618       # banda OTE: retramação mínima da perna
+OTE_MAX_RETR = 0.79        # banda OTE: retramação máxima da perna
+OTE_MIN_LEG_ATR = 1.0      # perna mínima em ATR (senão Fib é ruído)
+# ob_fvg (definição mínima registrada em DECISIONS.md D26)
+OB_FVG_MAX_DIST_ATR = 0.25  # distância máxima da zona da R1 até a estrutura
+FVG_MAX_AGE_BARS = 48       # idade máx. do FVG (MAX_ZONE_AGE_BARS de structure.py)
+# rsi_div (definição mínima registrada em DECISIONS.md D27)
+RSI_PERIOD = 14             # Wilder (boom/decision.py::rsi default period=14)
+# ma_cross (definição mínima registrada em DECISIONS.md D28)
+MA_CROSS_FRESH_BARS = 6     # "últimos K≤6 barras" do §5 — K calibrável 1–6
+
+
+def pivots_2_2(highs: np.ndarray, lows: np.ndarray
+               ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Pivôs fractais 2-2 estritos (structure._pivots vendorado, D15).
+
+    Retorna (pos_high, lvl_high, pos_low, lvl_low) em ordem crescente.
+    A confirmação (`pos + PIVOT_K` fechada) é imposta pelo consumidor —
+    detecção em `pos` só é conhecida em `pos + 2`.
+    """
+    n = len(highs)
+    k = PIVOT_K
+    pos_h: list[int] = []
+    lvl_h: list[float] = []
+    pos_l: list[int] = []
+    lvl_l: list[float] = []
+    for i in range(k, n - k):
+        hi = float(highs[i])
+        if (hi >= highs[i - k] and hi >= highs[i - 1]
+                and hi >= highs[i + 1] and hi >= highs[i + k]
+                and highs[i - 1] < hi and highs[i + 1] < hi):
+            pos_h.append(i)
+            lvl_h.append(hi)
+        lo = float(lows[i])
+        if (lo <= lows[i - k] and lo <= lows[i - 1]
+                and lo <= lows[i + 1] and lo <= lows[i + k]
+                and lows[i - 1] > lo and lows[i + 1] > lo):
+            pos_l.append(i)
+            lvl_l.append(lo)
+    return (
+        np.asarray(pos_h, dtype=np.int64), np.asarray(lvl_h, dtype=float),
+        np.asarray(pos_l, dtype=np.int64), np.asarray(lvl_l, dtype=float),
+    )
+
+
+def find_sweep_events(highs: np.ndarray, lows: np.ndarray, closes: np.ndarray,
+                      pivot_pos: np.ndarray, pivot_lvl: np.ndarray,
+                      side: str) -> np.ndarray:
+    """Primeiro evento de sweep por pivô (pré-computado, uma vez só).
+
+    side="high": wick acima + fecho de volta para dentro
+                 (`high[j] > level and close[j] < level`) — compra varrida;
+    side="low":  `low[j] < level and close[j] > level` — venda varrida.
+    `j >= pos + PIVOT_K` (pivô confirmado antes do evento; os vizinhos
+    estritos do 2-2 tornam `j = pos`/`pos+1` impossíveis de qualquer forma).
+    Se `close` atravessa e fica → BOS, não é sweep (fica de fora).
+    Retorna -1 quando não há evento. Custo: uma passada por pivô —
+    NUNCA chamar por barra.
+    """
+    if side not in ("high", "low"):
+        raise ValueError(f"side invalido: {side!r}")
+    n = len(highs)
+    out = np.full(len(pivot_pos), -1, dtype=np.int64)
+    for p in range(len(pivot_pos)):
+        start = int(pivot_pos[p]) + PIVOT_K
+        if start >= n:
+            continue
+        level = float(pivot_lvl[p])
+        if side == "high":
+            hit = (highs[start:] > level) & (closes[start:] < level)
+        else:
+            hit = (lows[start:] < level) & (closes[start:] > level)
+        if hit.any():
+            out[p] = start + int(np.argmax(hit))
+    return out
+
+
+class LiqSweepCtx:
+    """Contexto pré-computado do gate `liq_sweep` (constuído 1× por run)."""
+
+    def __init__(self, m15: pd.DataFrame, atr: np.ndarray, *,
+                 window: int = LIQ_WINDOW_BARS,
+                 min_sep_atr: float = LIQ_MIN_SEP_ATR):
+        highs = m15["high"].to_numpy(dtype=float)
+        lows = m15["low"].to_numpy(dtype=float)
+        closes = m15["close"].to_numpy(dtype=float)
+        self.window = int(window)
+        self.min_sep_atr = float(min_sep_atr)
+        self.atr = np.asarray(atr, dtype=float)
+        self.n = len(m15)
+        self.pos_high, self.lvl_high, self.pos_low, self.lvl_low = pivots_2_2(
+            highs, lows)
+        self.evt_high = find_sweep_events(
+            highs, lows, closes, self.pos_high, self.lvl_high, "high")
+        self.evt_low = find_sweep_events(
+            highs, lows, closes, self.pos_low, self.lvl_low, "low")
+
+    def ok(self, i: int, direction: int) -> bool:
+        """True se o sweep de liquidez a favor de `direction` passa na barra i.
+
+        - LONG (+1) exige sweep de LOW (sell-side limpa → fuel de alta);
+        - SHORT (-1) exige sweep de HIGH (buy-side limpa → fuel de baixa);
+        - evento `j` nas últimas `window` barras e `pos+2 <= j <= i`
+          (implícito: pivô confirmado antes do evento, evento ≤ i fechada);
+        - relevância: o pivô varrido é o MAIS RECENTE confirmado do lado;
+        - separação >= min_sep_atr * ATR[i] do vizinho (mesmo lado,
+          só vizinho já confirmado em i — sem look-ahead).
+        """
+        if direction > 0:
+            pos, lvl, evt = self.pos_low, self.lvl_low, self.evt_low
+        elif direction < 0:
+            pos, lvl, evt = self.pos_high, self.lvl_high, self.evt_high
+        else:
+            return False
+        if not (0 <= i < self.n) or i >= self.atr.size:
+            return False
+        atr_i = float(self.atr[i])
+        if not (atr_i > 0):
+            return False
+        # último pivô com pos + PIVOT_K <= i (confirmado até a barra fechada)
+        c = int(np.searchsorted(pos, i - PIVOT_K, side="right")) - 1
+        if c < 0:
+            return False
+        # evento na janela [i - window + 1, i] (cobre j = -1 e j > i)
+        j = int(evt[c])
+        lo = max(i - self.window + 1, 0)
+        if j < lo or j > i:
+            return False
+        # separação do vizinho (só confirmado em i; prev sempre confirmado)
+        sep_min = self.min_sep_atr * atr_i
+        for nb in (c - 1, c + 1):
+            if nb < 0 or nb >= pos.size:
+                continue
+            if int(pos[nb]) + PIVOT_K > i:
+                continue
+            if abs(float(lvl[nb]) - float(lvl[c])) < sep_min:
+                return False
+        return True
+
+
+def _gate_liq_sweep(ctx: LiqSweepCtx, i: int, direction: int,
+                    zone, level) -> bool:
+    return ctx.ok(i, direction)
+
+
+class SrStrengthCtx:
+    """Gate `sr_strength` (§5 linha 2): só zonas fortes.
+
+    `touch_count_200 >= 3` ∧ `touch_rejected_before >= 0.5` ∧
+    `touch_broken_before <= 0.25` ("baixo" congelado como ≤ 0.25· dos
+    toques resolvidos — definição mínima em DECISIONS.md D24). Usa só
+    features retro-causais já existentes (`touch_stats`/`touch_fractions`:
+    só labels cuja janela termina antes de i). Propriedade da zona —
+    independe da direção do sinal.
+    """
+
+    def __init__(self, builder, *,
+                 min_touches: int = SR_MIN_TOUCHES_200,
+                 min_rejected: float = SR_MIN_REJECTED,
+                 max_broken: float = SR_MAX_BROKEN):
+        self.builder = builder
+        self.min_touches = int(min_touches)
+        self.min_rejected = float(min_rejected)
+        self.max_broken = float(max_broken)
+        self.cache: dict = {}   # cache de labels por (zone, t, price, src)
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        if zone is None or not (0 <= i < self.builder.n):
+            return False
+        atr_i = float(self.builder.atr14[i])
+        if not (atr_i > 0):
+            return False
+        tol = TOL_ATR_MULT * atr_i
+        stats = self.builder.touch_stats(i, zone, tol)
+        if stats["touch_count_200"] < self.min_touches:
+            return False
+        frac_rej, frac_brk = self.builder.touch_fractions(
+            i, zone, tol, stats["_touch_bars"], self.cache)
+        return frac_rej >= self.min_rejected and frac_brk <= self.max_broken
+
+
+def _gate_sr_strength(ctx: SrStrengthCtx, i: int, direction: int,
+                      zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
+def _swing_legs(pos_high: np.ndarray, lvl_high: np.ndarray,
+                pos_low: np.ndarray, lvl_low: np.ndarray
+                ) -> tuple[list, list]:
+    """Pernas de impulso pares (pivô final + pivô oposto imediato anterior).
+
+    `(confirm, lo, hi)` com `confirm = pos do pivô final + PIVOT_K`
+    (a perna só é conhecida quando o pivô final é confirmado —
+    anti-look-ahead). LONG usa `legs_up` (baixo→alto), SHORT `legs_dn`
+    (alto→baixo). Pré-computado, NUNCA por barra.
+    """
+    legs_up: list[tuple[int, float, float]] = []
+    legs_dn: list[tuple[int, float, float]] = []
+    # perna de alta: cada pivot high emparelhado com o pivot low imediatamente anterior
+    for ph, h in zip(pos_high.tolist(), lvl_high.tolist()):
+        k = int(np.searchsorted(pos_low, ph, side="left")) - 1
+        if k >= 0:
+            legs_up.append((int(ph) + PIVOT_K, float(lvl_low[k]), float(h)))
+    # perna de baixa: cada pivot low emparelhado com o pivot high imediatamente anterior
+    for pl, l in zip(pos_low.tolist(), lvl_low):
+        k = int(np.searchsorted(pos_high, pl, side="left")) - 1
+        if k >= 0:
+            legs_dn.append((int(pl) + PIVOT_K, float(l), float(lvl_high[k])))
+    legs_up.sort(key=lambda t: t[0])
+    legs_dn.sort(key=lambda t: t[0])
+    return legs_up, legs_dn
+
+
+class OteCtx:
+    """Gate `ote` (§5 linha 3): zona na banda OTE da perna fractal.
+
+    Definição mínima em DECISIONS.md D25: `r ∈ [0.618, 0.79]` da
+    retramação da perna de swing 2-2 **mais recente confirmada até i**
+    a favor do sinal, com perna ≥ 1.0·ATR[i]. Usa só `level` (preço da
+    zona da R1); `zone` é ignorado. Pré-computa as pernas 1× por run.
+    """
+
+    def __init__(self, m15: pd.DataFrame, atr: np.ndarray, *,
+                 min_retr: float = OTE_MIN_RETR,
+                 max_retr: float = OTE_MAX_RETR,
+                 min_leg_atr: float = OTE_MIN_LEG_ATR):
+        highs = m15["high"].to_numpy(dtype=float)
+        lows = m15["low"].to_numpy(dtype=float)
+        pos_h, lvl_h, pos_l, lvl_l = pivots_2_2(highs, lows)
+        legs_up, legs_dn = _swing_legs(pos_h, lvl_h, pos_l, lvl_l)
+        self.legs_up = legs_up
+        self.legs_dn = legs_dn
+        self._conf_up = np.fromiter((t[0] for t in legs_up),
+                                    dtype=np.int64, count=len(legs_up))
+        self._conf_dn = np.fromiter((t[0] for t in legs_dn),
+                                    dtype=np.int64, count=len(legs_dn))
+        self.min_retr = float(min_retr)
+        self.max_retr = float(max_retr)
+        self.min_leg_atr = float(min_leg_atr)
+        self.atr = np.asarray(atr, dtype=float)
+        self.n = len(m15)
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        """True se a zona cai na banda OTE da perna confirmada em i.
+
+        - LONG (+1): perna de alta; `r = (high - level)/(high - low)`;
+        - SHORT (-1): perna de baixa; `r = (level - low)/(high - low)`;
+        - perna = a mais recente com pivô final confirmado (`pos+2 <= i`);
+        - perna ≥ min_leg_atr * ATR[i]; `r ∈ [min_retr, max_retr]`.
+        """
+        if level is None or not np.isfinite(float(level)):
+            return False
+        if direction > 0:
+            legs, confirms = self.legs_up, self._conf_up
+        elif direction < 0:
+            legs, confirms = self.legs_dn, self._conf_dn
+        else:
+            return False
+        if not (0 <= i < self.n) or i >= self.atr.size:
+            return False
+        atr_i = float(self.atr[i])
+        if not (atr_i > 0):
+            return False
+        # última perna com pivô final confirmado até i (causal)
+        c = int(np.searchsorted(confirms, i, side="right")) - 1
+        if c < 0:
+            return False
+        _, lo, hi = legs[c]
+        leg = hi - lo
+        if leg < self.min_leg_atr * atr_i:
+            return False
+        if direction > 0:
+            r = (hi - float(level)) / leg
+        else:
+            r = (float(level) - lo) / leg
+        return self.min_retr <= r <= self.max_retr
+
+
+def _gate_ote(ctx: OteCtx, i: int, direction: int,
+              zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
+def _zone_dist(level: float, bottom: float, top: float) -> float:
+    """Distância do nível à zona (0 se dentro) — métrica de choose_zone.dist."""
+    if bottom <= level <= top:
+        return 0.0
+    return min(abs(level - bottom), abs(level - top))
+
+
+class ObFvgCtx:
+    """Gate `ob_fvg` (§5 linha 4): OB ou FVG a favor perto da zona.
+
+    Definição mínima em DECISIONS.md D26: FVG de 3 barras (3ª barra
+    `k+2 <= i`, idade <= 48 barras) **ou** envelope do último pivô 2-2
+    confirmado do lado (`pos+2 <= i` + close de volta), a distância
+    <= 0.25*ATR[i] de `level`. Fiel às origens: `find_fvgs`/`choose_zone`
+    (structure.py) e `_ob_zone` (confluence.py). Pré-computa FVGs e
+    envelopes dos pivôs 1x por run — NUNCA por barra.
+    """
+
+    def __init__(self, m15: pd.DataFrame, atr: np.ndarray, *,
+                 max_dist_atr: float = OB_FVG_MAX_DIST_ATR,
+                 max_age_bars: int = FVG_MAX_AGE_BARS):
+        highs = m15["high"].to_numpy(dtype=float)
+        lows = m15["low"].to_numpy(dtype=float)
+        closes = m15["close"].to_numpy(dtype=float)
+        n = len(m15)
+        self.atr = np.asarray(atr, dtype=float)
+        self.closes = closes
+        self.n = n
+        self.max_dist_atr = float(max_dist_atr)
+        self.max_age_bars = int(max_age_bars)
+        # FVGs (find_fvgs vendorado): confirm = 3ª barra = k+2
+        if n >= 3:
+            k = np.arange(n - 2)
+            conf = k + 2
+            bull = lows[2:] > highs[:-2]
+            bear = highs[2:] < lows[:-2]
+            self.fvg_conf = {
+                +1: conf[bull], -1: conf[bear],
+            }
+            self.fvg_lo = {
+                +1: highs[:-2][bull], -1: highs[2:][bear],
+            }
+            self.fvg_hi = {
+                +1: lows[2:][bull], -1: lows[:-2][bear],
+            }
+        else:
+            empty = np.empty(0, dtype=np.int64)
+            self.fvg_conf = {+1: empty, -1: empty.copy()}
+            self.fvg_lo = {+1: np.empty(0), -1: np.empty(0)}
+            self.fvg_hi = {+1: np.empty(0), -1: np.empty(0)}
+        # envelopes dos pivôs 2-2 (OB): bars pos-1..pos+1 (structure._ob_zone)
+        pos_h, lvl_h, pos_l, lvl_l = pivots_2_2(highs, lows)
+
+        def _envelopes(pos: np.ndarray):
+            lo = np.array([lows[p - 1:p + 2].min() for p in pos])
+            hi = np.array([highs[p - 1:p + 2].max() for p in pos])
+            return lo, hi
+
+        self.pos = {+1: pos_l, -1: pos_h}
+        self.lvl = {+1: lvl_l, -1: lvl_h}
+        env_lo_l, env_hi_l = _envelopes(pos_l)
+        env_lo_h, env_hi_h = _envelopes(pos_h)
+        self.env_lo = {+1: env_lo_l, -1: env_lo_h}
+        self.env_hi = {+1: env_hi_l, -1: env_hi_h}
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        """True se OB ou FVG a favor está a <= 0.25*ATR[i] de `level`.
+
+        - LONG (+1): FVG bull + envelope do último pivot low com
+          `close[i] > lvl_low`; SHORT (-1) espelhado;
+        - FVG: 3ª barra `k+2 <= i` e `i - (k+2) <= max_age_bars`;
+        - OB: pivô com `pos+2 <= i` (confirmado até a barra fechada).
+        """
+        if level is None or not np.isfinite(float(level)):
+            return False
+        if direction not in (1, -1):
+            return False
+        if not (0 <= i < self.n) or i >= self.atr.size:
+            return False
+        atr_i = float(self.atr[i])
+        if not (atr_i > 0):
+            return False
+        tol = self.max_dist_atr * atr_i
+        lv = float(level)
+        # OB: último pivô do lado confirmado até i (_ob_zone, pos+2 <= i)
+        pos, lvl = self.pos[direction], self.lvl[direction]
+        c = int(np.searchsorted(pos, i - PIVOT_K, side="right")) - 1
+        if c >= 0 and ((direction > 0 and self.closes[i] > float(lvl[c]))
+                       or (direction < 0 and self.closes[i] < float(lvl[c]))):
+            if _zone_dist(lv, float(self.env_lo[direction][c]),
+                          float(self.env_hi[direction][c])) <= tol:
+                return True
+        # FVG: confirm em [i - max_age, i] (3ª barra <= i + idade <= 48)
+        conf = self.fvg_conf[direction]
+        if conf.size:
+            lo_i = i - self.max_age_bars
+            s = int(np.searchsorted(conf, lo_i, side="left"))
+            e = int(np.searchsorted(conf, i, side="right"))
+            if e > s:
+                bottoms = self.fvg_lo[direction][s:e]
+                tops = self.fvg_hi[direction][s:e]
+                dist = np.where((bottoms <= lv) & (lv <= tops), 0.0,
+                                np.minimum(np.abs(lv - bottoms),
+                                           np.abs(lv - tops)))
+                if float(dist.min()) <= tol:
+                    return True
+        return False
+
+
+def _gate_ob_fvg(ctx: ObFvgCtx, i: int, direction: int,
+                 zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
+def rsi_series(closes: np.ndarray, period: int = RSI_PERIOD) -> np.ndarray:
+    """RSI-14 Wilder em todas as barras (port de decision.py::rsi:18-41).
+
+    Paridade com a origem: `rsi_series[t] == rsi(closes[:t+1])` — mesmas
+    regras (`50.0` se `len < period+1`; seed = médias dos primeiros
+    `period` deltas; suavização Wilder; `100.0` se `avg_loss == 0`).
+    Pré-computado 1× por run — NUNCA por barra.
+    """
+    n = len(closes)
+    out = np.full(n, 50.0, dtype=float)
+    if n < period + 1:
+        return out
+    avg_gain = 0.0
+    avg_loss = 0.0
+    for i in range(1, period + 1):
+        delta = closes[i] - closes[i - 1]
+        if delta > 0:
+            avg_gain += delta
+        else:
+            avg_loss -= delta
+    avg_gain /= period
+    avg_loss /= period
+    out[period] = 100.0 if avg_loss == 0.0 else (
+        100.0 - 100.0 / (1.0 + avg_gain / avg_loss))
+    for i in range(period + 1, n):
+        delta = closes[i] - closes[i - 1]
+        gain = delta if delta > 0 else 0.0
+        loss = -delta if delta < 0 else 0.0
+        avg_gain = (avg_gain * (period - 1) + gain) / period
+        avg_loss = (avg_loss * (period - 1) + loss) / period
+        out[i] = 100.0 if avg_loss == 0.0 else (
+            100.0 - 100.0 / (1.0 + avg_gain / avg_loss))
+    return out
+
+
+class RsiDivCtx:
+    """Gate `rsi_div` (§5 linha 5): divergência RSI nos pivôs lag-2.
+
+    Definição mínima em DECISIONS.md D27: par dos dois pivôs 2-2 do lado
+    mais recentes, ambos confirmados (`pos+2 <= i`) e com RSI real
+    (`pos >= RSI_PERIOD` — antes a origem devolve o placeholder 50.0);
+    LONG exige fundo de preço mais baixo + fundo de RSI mais alto (div de
+    alta), SHORT espelhado (div de baixa), ambos estritos. RSI-14 Wilder
+    vendorado de `boom/decision.py::rsi`. `zone`/`level` ignorados
+    (propriedade de mercado, como `liq_sweep`). Pré-computa pivôs e RSI
+    1× por run — NUNCA por barra.
+    """
+
+    def __init__(self, m15: pd.DataFrame, *, period: int = RSI_PERIOD):
+        highs = m15["high"].to_numpy(dtype=float)
+        lows = m15["low"].to_numpy(dtype=float)
+        closes = m15["close"].to_numpy(dtype=float)
+        self.period = int(period)
+        self.rsi = rsi_series(closes, self.period)
+        pos_h, lvl_h, pos_l, lvl_l = pivots_2_2(highs, lows)
+        self.pos = {+1: pos_l, -1: pos_h}
+        self.lvl = {+1: lvl_l, -1: lvl_h}
+        self.n = len(m15)
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        """True se o par mais recente de pivôs confirmados diverge a favor.
+
+        - LONG (+1): pivot lows, `low[p2] < low[p1]` ∧ `rsi[p2] > rsi[p1]`;
+        - SHORT (-1): pivot highs, `high[p2] > high[p1]` ∧
+          `rsi[p2] < rsi[p1]` (estrito dos dois lados);
+        - par = dois pivôs do lado mais recentes com `pos+2 <= i`; sem
+          par ou com RSI placeholder no pivô anterior → gate fechado.
+        """
+        if direction not in (1, -1):
+            return False
+        if not (0 <= i < self.n):
+            return False
+        pos, lvl = self.pos[direction], self.lvl[direction]
+        c = int(np.searchsorted(pos, i - PIVOT_K, side="right")) - 1
+        if c < 1:
+            return False
+        p1, p2 = int(pos[c - 1]), int(pos[c])
+        if p1 < self.period:      # RSI real nos dois (fallback 50.0 fora)
+            return False
+        l1, l2 = float(lvl[c - 1]), float(lvl[c])
+        r1, r2 = float(self.rsi[p1]), float(self.rsi[p2])
+        if direction > 0:
+            return l2 < l1 and r2 > r1
+        return l2 > l1 and r2 < r1
+
+
+def _gate_rsi_div(ctx: RsiDivCtx, i: int, direction: int,
+                  zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
+class MaCrossCtx:
+    """Gate `ma_cross` (§5 linha 6): EMA9/21 fresco OU h1_bias a favor.
+
+    Definição mínima em DECISIONS.md D28: **(A)** `ema9_21_state[i] ==
+    direction` (dead-zone 0.05·ATR não é direção) **∧** cruzamento
+    fresco — a última mudança de estado caiu na janela `[i-K+1, i]`
+    (K=`MA_CROSS_FRESH_BARS`=6) — **OU (B)** `h1_bias[i] == direction`
+    (último H1 fechado ≤ fecho da M15 i; neutro não passa). Ramo B
+    passa sozinho, mesmo com o state M15 oposto (leitura congelada no
+    D28). `zone`/`level` ignorados (propriedade de mercado, como
+    `liq_sweep`). Pré-computa a última mudança de estado 1× por run —
+    NUNCA por barra.
+    """
+
+    def __init__(self, builder, *,
+                 fresh_bars: int = MA_CROSS_FRESH_BARS):
+        self.builder = builder
+        self.fresh_bars = int(fresh_bars)
+        self.state = np.asarray(builder.ema9_21_state, dtype=np.int64)
+        self.h1_bias = np.asarray(builder.h1_bias, dtype=np.int64)
+        self.n = int(self.state.size)
+        # última barra j <= i com state[j] != state[j-1] (-1 = nenhuma;
+        # state[0] é sempre 0 — mudanças só a partir de j >= 1, D28)
+        self.last_change = np.full(self.n, -1, dtype=np.int64)
+        if self.n > 1:
+            chg = np.flatnonzero(self.state[1:] != self.state[:-1]) + 1
+            if chg.size:
+                pos = np.searchsorted(chg, np.arange(self.n),
+                                      side="right") - 1
+                valid = pos >= 0
+                self.last_change[valid] = chg[pos[valid]]
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        """True se (state a favor ∧ cruzamento fresco) OU h1_bias alinhado.
+
+        - ramo B: `h1_bias[i] == direction` (passa independente do state);
+        - ramo A: `state[i] == direction` ∧ última troca em
+          `[i - fresh_bars + 1, i]` (com state[i]==direction a última
+          troca da janela é necessariamente para `direction`);
+        - `direction=0`, i fora de faixa → fechado.
+        """
+        if direction not in (1, -1):
+            return False
+        if not (0 <= i < self.n):
+            return False
+        if int(self.h1_bias[i]) == direction:      # ramo B (D28)
+            return True
+        if int(self.state[i]) != direction:        # ramo A exige state a favor
+            return False
+        j = int(self.last_change[i])
+        return j >= 0 and (i - j) <= self.fresh_bars - 1
+
+
+def _gate_ma_cross(ctx: MaCrossCtx, i: int, direction: int,
+                   zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
+#: registry: nome → GateFn(ctx, i, direction, zone, level) -> bool
+GATES: dict = {
+    "liq_sweep": _gate_liq_sweep,
+    "sr_strength": _gate_sr_strength,
+    "ote": _gate_ote,
+    "ob_fvg": _gate_ob_fvg,
+    "rsi_div": _gate_rsi_div,
+    "ma_cross": _gate_ma_cross,
+}
+
+
+def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
+                        gates=(), *,
+                        builder=None,
+                        liq_window: int = LIQ_WINDOW_BARS,
+                        liq_min_sep_atr: float = LIQ_MIN_SEP_ATR) -> dict:
+    """Constrói os contextos pré-computados dos gates pedidos (1× por run).
+
+    `builder`: FeatureBuilder obrigatório para `sr_strength` e
+    `ma_cross`.
+    `liq_window`/`liq_min_sep_atr`: parâmetros calibráveis do liq_sweep
+    (§8: calibrar janela 2–6 e sep 0.5→0.25·ATR antes de concluir DROP).
+    """
+    ctxs: dict = {}
+    for name in gates:
+        if name == "liq_sweep":
+            ctxs[name] = LiqSweepCtx(m15, atr,
+                                     window=liq_window,
+                                     min_sep_atr=liq_min_sep_atr)
+        elif name == "sr_strength":
+            if builder is None:
+                raise ValueError(
+                    "gate sr_strength exige builder=FeatureBuilder")
+            ctxs[name] = SrStrengthCtx(builder)
+        elif name == "ote":
+            ctxs[name] = OteCtx(m15, atr)
+        elif name == "ob_fvg":
+            ctxs[name] = ObFvgCtx(m15, atr)
+        elif name == "rsi_div":
+            ctxs[name] = RsiDivCtx(m15)
+        elif name == "ma_cross":
+            if builder is None:
+                raise ValueError(
+                    "gate ma_cross exige builder=FeatureBuilder")
+            ctxs[name] = MaCrossCtx(builder)
+        else:
+            raise KeyError(
+                f"gate desconhecido: {name!r} (disponiveis: {sorted(GATES)})")
+    return ctxs
+
+
+def apply_gates(names, ctxs: dict, i: int, direction: int,
+                zone=None, level=None) -> bool:
+    """AND dos gates sobre a barra/direção — só restringe, nunca troca lado."""
+    for name in names:
+        if not GATES[name](ctxs[name], i, direction, zone, level):
+            return False
+    return True

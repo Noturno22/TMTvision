@@ -1,0 +1,18 @@
+ AURUM, BOOM, MA_CROSS, MEAN_REVERSION, HFT, PULLBACK e GANN
+
+
+
+
+
+Continuar o handoff Docs/status/HANDOFF-2026-12-14.md; implementar R1→R4→R2→R3→R5 e 
+Trend following — existe, mas dormente
+- CTrendEngine (EMA20/50/200 + BOS + momentum) em MQL5/Engines/TrendEngine.mqh:19
+- CEntryStrategyEngine (pullback) em EntryStrategyEngine.mqh:23
+- CMACrossStrategyEngine (cruzamento SMA) em MACrossStrategyEngine.mqh:16
+- Porém o runtime é BOOM-only: const StrategyMode g_strategyMode = STRATEGY_BOOM em Quan5.mq5:68 — PULLBACK/AURUM/MA_CROSS só existem no enum/input e são ignorados.
+Reversão à média — NÃO existe como estratégia própria
+- O mais próximo é a máquina de estados do BOOM (CONTINUE/RETREAT/REVERSE) em BoomManager.mqh:5-11 e a "momento absorção" do AURUM (AurumStrategyEngine.mqh:10), mas não há engine dedicada de mean reversion.
+Operações de curtíssimo prazo (milissegundos) — parcial, não é HFT real
+- Há o "millisecond cycle" (3ª perna, mini-TP 0.3R) e o scalp leg (~1R) em BoomManager.mqh:53-59 / Quan5.mq5:329-519.
+- Mas o EA avalia em barra M5 fechada (BoomManager.mqh:5), não a cada tick/milissegundo. Latência de varejo + MT5 não permite abre-fecha em milissegundos de verdade.
+Resumo: trend following está codado mas não ativo (BOOM-only); mean reversion não existe; "milissegundo" é só um scalping curto em M5, não HFT. implemente reversão à média e reative as estratégias de tendência em runtime

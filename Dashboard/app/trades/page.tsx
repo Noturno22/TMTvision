@@ -1,1 +1,0 @@
-// Trade journal table page.

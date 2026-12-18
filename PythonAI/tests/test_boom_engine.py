@@ -48,9 +48,9 @@ def _patch(monkeypatch, m5):
 
 def test_run_boom_emits_in_full_postboom_cycle(monkeypatch):
     # 14 bars closing 00:05..01:10, marks 00:30/01:15: the full [00:30+5,
-    # 01:15) cycle covers closes 00:35..01:10 = exactly 8 bars. With the
-    # until-next-mark gate the count is deterministic ONLY with this bounded
-    # fixture (a 40-bar 23:00 `_frames()` would make ~every bar qualify).
+    # 01:15) cycle covers closes 00:35..01:10 = exactly 8 bars. The
+    # until-next-mark window + once-per-mark gate produces exactly ONE trade
+    # (the first eligible bar of the mark), not one per qualifying bar.
     h1, m15, m5 = _frames(14)
     m5.index = pd.date_range("2024-01-05 00:00", periods=len(m5), freq="5min")
     _patch(monkeypatch, m5)
@@ -58,7 +58,7 @@ def test_run_boom_emits_in_full_postboom_cycle(monkeypatch):
 
     trades = eng.run_boom(h1, m15, m5, marks, wait_min=5, ema_cross=False)
 
-    assert len(trades) == 8
+    assert len(trades) == 1                     # once-per-mark gate
     trade = trades[0]
     assert trade.entry_time == pd.Timestamp("2024-01-05 00:35")
     assert trade.direction == "long"
@@ -81,7 +81,7 @@ def test_run_boom_sma_cross_emits_in_postboom_window(monkeypatch):
 
     trades = eng.run_boom(h1, m15, m5, marks, wait_min=5, ema_cross=True)
 
-    assert len(trades) == 8
+    assert len(trades) == 1                     # once-per-mark gate
     trade = trades[0]
     assert trade.direction == "long"
     assert trade.sl == 100.35
@@ -114,8 +114,8 @@ def test_sma_cross_requires_fresh_crossover():
 def test_run_boom_waits_after_mark(monkeypatch):
     # 10 bars closing 00:05..00:50. `_frames(6)` would be too short: the
     # engine requires window.shape[0] >= 7, so the first eligible bar is the
-    # one closing 00:35 (i=6). Closes 00:35..00:50 qualify; 00:30 is inside
-    # the +5 wait phase after the mark.
+    # one closing 00:35 (i=6). With the once-per-mark gate only the first
+    # eligible bar of the mark (00:35) yields a trade.
     h1, m15, m5 = _frames(10)
     m5.index = pd.date_range("2024-01-05 00:00", periods=len(m5), freq="5min")
     _patch(monkeypatch, m5)
@@ -125,15 +125,13 @@ def test_run_boom_waits_after_mark(monkeypatch):
 
     assert [t.entry_time for t in trades] == [
         pd.Timestamp("2024-01-05 00:35"),
-        pd.Timestamp("2024-01-05 00:40"),
-        pd.Timestamp("2024-01-05 00:45"),
-        pd.Timestamp("2024-01-05 00:50"),
     ]
 
 
 def test_run_boom_respects_bounded_window(monkeypatch):
     # Same fixture as test_run_boom_waits_after_mark, but with the approved
-    # InpBoomWindowMaxMin cap: only [mark+5, mark+15) qualifies -> 00:35/00:40.
+    # InpBoomWindowMaxMin cap: only [mark+5, mark+15) qualifies; the first
+    # eligible bar of the mark is 00:35 (once-per-mark gate keeps it singular).
     h1, m15, m5 = _frames(10)
     m5.index = pd.date_range("2024-01-05 00:00", periods=len(m5), freq="5min")
     _patch(monkeypatch, m5)
@@ -143,7 +141,6 @@ def test_run_boom_respects_bounded_window(monkeypatch):
 
     assert [t.entry_time for t in trades] == [
         pd.Timestamp("2024-01-05 00:35"),
-        pd.Timestamp("2024-01-05 00:40"),
     ]
 
 

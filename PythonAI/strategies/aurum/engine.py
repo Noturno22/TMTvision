@@ -36,20 +36,45 @@ def _h1_state_at_m5(h1_bias: pd.DataFrame, m5_index: pd.DatetimeIndex):
     return joined["direction"].fillna("neutral").to_numpy()
 
 
-def run_aurum(h1, m15, m5, marks, tolerance_minutes: int = 0, max_zone_age_bars: int = 48):
+def _in_session(close_t: pd.Timestamp, sessions: list[tuple[int, int]] | None) -> bool:
+    if not sessions:
+        return True
+    h = close_t.hour + close_t.minute / 60.0
+    for start, end in sessions:
+        if start <= end:
+            if start <= h < end:
+                return True
+        else:
+            if h >= start or h < end:
+                return True
+    return False
+
+
+def run_aurum(
+    h1,
+    m15,
+    m5,
+    marks,
+    tolerance_minutes: int = 0,
+    max_zone_age_bars: int = 48,
+    sessions: list[tuple[int, int]] | None = None,
+    min_rr: float = 1.5,
+    mom_ratio: float = 0.6,
+    min_gap_atr: float = 0.0,
+):
     h1_bias = compute_bias_series(h1)
     m5_dir = _h1_state_at_m5(h1_bias, m5.index)
     m15_zones = find_fvgs(m15)
     m15_atr = atr(m15, 14)
     m5_atr_series = atr(m5, 5)
 
-    max_gap = pd.Timedelta(minutes=M5_MINUTES * (MOMENTUM_WINDOW + 2))
-
     trades = []
     for i in range(len(m5)):
         open_t = m5.index[i]
         close_t = open_t + pd.Timedelta(minutes=M5_MINUTES)
         if not is_clock_beat(close_t, marks, tolerance_minutes):
+            continue
+        if not _in_session(close_t, sessions):
             continue
         if m5_dir[i] in ("neutral",):
             continue
@@ -60,7 +85,11 @@ def run_aurum(h1, m15, m5, marks, tolerance_minutes: int = 0, max_zone_age_bars:
         zone = choose_zone(m15_zones, "bull" if m5_dir[i] == "bull" else "bear", prev_close, now=close_t, max_age_bars=max_zone_age_bars)
         if zone is None:
             continue
-        cand = confirm_signal(window, zone)
+        if min_gap_atr > 0:
+            zone_atr = float(m15_atr.loc[m15_atr.index <= close_t].iloc[-1]) if (m15_atr.index <= close_t).any() else 0.0
+            if zone_atr <= 0 or (zone.top - zone.bottom) < min_gap_atr * zone_atr:
+                continue
+        cand = confirm_signal(window, zone, mom_ratio=mom_ratio)
         if cand is None:
             continue
         if m5_atr_series.iloc[i] <= 0:
@@ -80,6 +109,7 @@ def run_aurum(h1, m15, m5, marks, tolerance_minutes: int = 0, max_zone_age_bars:
             sl_level=zone.sl_level,
             atr5=float(m5_atr_series.iloc[i]),
             target_swings=target_swings,
+            min_rr=min_rr,
         )
         if not exit_model.accept:
             continue

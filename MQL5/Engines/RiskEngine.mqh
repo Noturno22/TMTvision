@@ -37,6 +37,67 @@ private:
    double m_maxRiskPerLegPct;
    double m_marginBuffer;
    int    m_lastResetDay;
+   bool   m_singleLegMode;
+
+   // Symbol profile (XAUUSD is the favorite instrument: slight boost + lighter box)
+   bool   m_goldProfile;
+   double m_profileRiskMult;      // 1.10 for gold, 1.0 otherwise
+   double m_profileMarginMult;    // 0.75 for gold, 1.0 otherwise
+
+   double   m_weekStartBalance;
+   int      m_weekKey;
+   int      m_maxOrdersPerMinute;
+   int      m_maxOrdersPerBar;
+   datetime m_minuteKey;
+   int      m_minuteCount;
+   datetime m_barKey;
+   int      m_barCount;
+
+   int WeekKey(const datetime t) const
+   {
+      MqlDateTime dt;
+      TimeToStruct(t, dt);
+      int day = dt.day_of_year;
+      if(day <= 0)
+      {
+         int y = dt.year - 1;
+         datetime jan1 = StringToTime(IntegerToString(y) + ".01.01 00:00");
+            MqlDateTime j;
+         TimeToStruct(jan1, j);
+         day = (int)((StringToTime("31.12." + IntegerToString(y) + " 00:00") - jan1) / 86400) + 1;
+      }
+      datetime midnight = StringToTime(TimeToString(t, TIME_DATE) + " 00:00");
+      MqlDateTime md;
+      TimeToStruct(midnight, md);
+      int jan1Dow = (md.day_of_week - (day - 1) % 7 + 7) % 7;
+      if(jan1Dow == 0) jan1Dow = 7;
+      int week = (day + jan1Dow - 2) / 7 + 1;
+      datetime endYear = StringToTime("31.12." + IntegerToString(dt.year) + " 00:00");
+      MqlDateTime ed;
+      TimeToStruct(endYear, ed);
+      int endWeek = (365 + jan1Dow - 2) / 7 + 1;
+      if(week > endWeek) week = 1;
+      return dt.year * 100 + week;
+   }
+
+   void ResetMinuteIfNeeded(const datetime now)
+   {
+      datetime key = now - (now % 60);
+      if(key != m_minuteKey)
+      {
+         m_minuteKey = key;
+         m_minuteCount = 0;
+      }
+   }
+
+   void ResetBarIfNeeded(const datetime barTime)
+   {
+      if(barTime != m_barKey)
+      {
+         m_barKey = barTime;
+         m_barCount = 0;
+      }
+   }
 
 public:
    //+------------------------------------------------------------------+
@@ -64,6 +125,18 @@ public:
       m_maxRiskPerLegPct   = 3.0;
       m_marginBuffer     = 3.0;
       m_lastResetDay       = -1;
+      m_singleLegMode      = false;
+      m_goldProfile        = IsGoldSymbol(Symbol());
+      m_profileRiskMult    = m_goldProfile ? 1.10 : 1.0;
+      m_profileMarginMult  = m_goldProfile ? 0.75 : 1.0;
+      m_weekStartBalance   = AccountInfoDouble(ACCOUNT_BALANCE);
+      m_weekKey            = 0;
+      m_maxOrdersPerMinute = 0;
+      m_maxOrdersPerBar    = 0;
+      m_minuteKey          = 0;
+      m_minuteCount        = 0;
+      m_barKey             = 0;
+      m_barCount           = 0;
    }
    
    //+------------------------------------------------------------------+
@@ -96,6 +169,20 @@ public:
    {
       m_marginBuffer = buffer;
    }
+
+   //+------------------------------------------------------------------+
+   //| Single-leg mode: todo o orcamento do setup em 1 perna            |
+   //+------------------------------------------------------------------+
+   void SetSingleLegMode(const bool enabled)
+   {
+      m_singleLegMode = enabled;
+   }
+
+   void SetLimits(const int perMinute, const int perBar)
+   {
+      m_maxOrdersPerMinute = MathMax(0, perMinute);
+      m_maxOrdersPerBar = MathMax(0, perBar);
+   }
    
    //+------------------------------------------------------------------+
    //| IRiskManager: Check circuit breakers (call every tick)           |
@@ -126,6 +213,19 @@ public:
           }
        }
 
+      int wk = WeekKey(TimeCurrent());
+      bool newWeek = (m_weekKey == 0) || (wk != m_weekKey) || (dt.day_of_week == 1 && dt.hour == 0 && dt.min >= 5 && m_weekKey != wk);
+      if(newWeek)
+      {
+         m_weekKey = wk;
+         m_weekStartBalance = AccountInfoDouble(ACCOUNT_BALANCE);
+         if(m_state == RISK_WEEKLY_BLOCKED)
+         {
+            m_state = RISK_NORMAL;
+            Print("[RiskEngine] Weekly block reset - trading resumed");
+         }
+      }
+
       if(m_shutdownFlag)
          return;
       
@@ -153,6 +253,16 @@ public:
          {
             m_state = RISK_DAILY_BLOCKED;
             Print("[RiskEngine] DAILY BLOCKED: Daily DD ", dailyDD, "% >= ", m_maxDailyDrawdownPct, "%");
+         }
+      }
+
+      if(m_weekStartBalance > 0)
+      {
+         double weeklyDD = ((m_weekStartBalance - equity) / m_weekStartBalance) * 100.0;
+         if(weeklyDD >= m_maxWeeklyDrawdownPct && m_state == RISK_NORMAL)
+         {
+            m_state = RISK_WEEKLY_BLOCKED;
+            Print("[RiskEngine] WEEKLY BLOCKED: Weekly DD ", weeklyDD, "% >= ", m_maxWeeklyDrawdownPct, "%");
          }
       }
       
@@ -191,6 +301,21 @@ public:
       if(CountOpenTrades() >= m_maxOpenTrades)
       {
          decision.blockReason = "Max open trades reached (" + IntegerToString(m_maxOpenTrades) + ")";
+         return decision;
+      }
+
+      datetime now = TimeCurrent();
+      ResetMinuteIfNeeded(now);
+      if(m_maxOrdersPerMinute > 0 && m_minuteCount >= m_maxOrdersPerMinute)
+      {
+         decision.blockReason = "Max orders per minute reached (" + IntegerToString(m_maxOrdersPerMinute) + ")";
+         return decision;
+      }
+      datetime barTime = iTime(Symbol(), PERIOD_CURRENT, 0);
+      ResetBarIfNeeded(barTime);
+      if(m_maxOrdersPerBar > 0 && m_barCount >= m_maxOrdersPerBar)
+      {
+         decision.blockReason = "Max orders per bar reached (" + IntegerToString(m_maxOrdersPerBar) + ")";
          return decision;
       }
       
@@ -243,14 +368,17 @@ public:
 
       // Adaptive legs: quantas pernas o orcamento do setup comporta (1-3).
       // Fora do box (fallback) aceita apenas 1 perna a min-lot.
-      double setupBudget = AccountInfoDouble(ACCOUNT_BALANCE) * (m_riskPerTradePct / 100.0);
+      // R5: o orcamento e escalado pela confianca do sinal (sizing, nao veto).
+      double confMult    = ConfidenceMultiplier(signal);
+      double effRiskPct  = m_riskPerTradePct * confMult;
+      double setupBudget = AccountInfoDouble(ACCOUNT_BALANCE) * (effRiskPct / 100.0);
       int n = boxExceeded ? 1 : (int)MathFloor(setupBudget / legRisk);   // legRisk > 0 (passou o box)
-      decision.adaptiveLegs = MathMax(1, MathMin(n, 3));
+      decision.adaptiveLegs = m_singleLegMode ? 1 : MathMax(1, MathMin(n, 3));
 
       // Per-leg volume: slice do orcamento (NAO o lote cheio por perna);
       // no fallback, 1 perna a volume minimo.
       decision.approvedLotSize = boxExceeded ? mL
-                                             : AdaptiveLegLotSize(decision.adaptiveLegs, legRisk);
+                                             : AdaptiveLegLotSize(decision.adaptiveLegs, legRisk, setupBudget);
       if(decision.approvedLotSize <= 0)
       {
          decision.blockReason = "adaptive lot size is zero";
@@ -259,20 +387,26 @@ public:
       lotSize = decision.approvedLotSize;
 
       // Margin guard: precisa de free margin >= buffer x margem do lote.
+      // R5: perfil de ouro usa box de margem mais leve.
+      double effBuf = MathMax(1.0, m_marginBuffer * m_profileMarginMult);
       double marginReq = 0.0;
       ENUM_ORDER_TYPE otype = (signal.type == SIGNAL_SELL) ? ORDER_TYPE_SELL : ORDER_TYPE_BUY;
       if(!OrderCalcMargin(otype, Symbol(), lotSize, signal.entryPrice, marginReq))
          marginReq = 0.0;
       double freeMargin = AccountInfoDouble(ACCOUNT_MARGIN_FREE);
-      if(marginReq > 0 && (freeMargin <= 0 || freeMargin < marginReq * m_marginBuffer))
+      if(marginReq > 0 && (freeMargin <= 0 || freeMargin < marginReq * effBuf))
       {
          decision.blockReason = "not enough free margin (" +
                                 DoubleToString(freeMargin, 2) + " < " +
-                                DoubleToString(marginReq * m_marginBuffer, 2) + ")";
+                                DoubleToString(marginReq * effBuf, 2) + ")";
          return decision;
       }
 
       decision.approved       = true;
+      ResetMinuteIfNeeded(TimeCurrent());
+      m_minuteCount++;
+      ResetBarIfNeeded(iTime(Symbol(), PERIOD_CURRENT, 0));
+      m_barCount++;
       return decision;
    }
    
@@ -299,6 +433,11 @@ public:
    {
       return m_magic;
    }
+
+   bool IsGoldProfile() const
+   {
+      return m_goldProfile;
+   }
    
    //+------------------------------------------------------------------+
    //| Get a short human text for the current risk state                 |
@@ -306,6 +445,44 @@ public:
    string RiskStateText() const
    {
       return RiskStateToString(m_state);
+   }
+
+   //+------------------------------------------------------------------+
+   //| Dashboard: cooldown deadline (0 = none)                           |
+   //+------------------------------------------------------------------+
+   datetime CooldownUntil() const
+   {
+      return m_cooldownUntil;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Dashboard: current consecutive-loss counter                       |
+   //+------------------------------------------------------------------+
+   int ConsecLosses() const
+   {
+      return m_consecLosses;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Dashboard: clear cooldown / daily block. NEVER clears the         |
+   //| emergency shutdown flag (that only resets at 00:05).              |
+   //| Returns true when a block was actually cleared.                   |
+   //+------------------------------------------------------------------+
+   bool ClearBlock()
+   {
+      if(m_shutdownFlag)
+      {
+         Print("[RiskEngine] ClearBlock ignored: EMERGENCY shutdown active (resets at 00:05)");
+         return false;
+      }
+      if(m_state == RISK_NORMAL && m_consecLosses == 0 && m_cooldownUntil == 0)
+         return false;   // nothing to clear
+
+      m_state         = RISK_NORMAL;
+      m_consecLosses  = 0;
+      m_cooldownUntil = 0;
+      Print("[RiskEngine] Block cleared by dashboard — trading resumed");
+      return true;
    }
    
    //+------------------------------------------------------------------+
@@ -373,15 +550,40 @@ public:
 
 private:
    //+------------------------------------------------------------------+
+   //| Detect a gold instrument (XAUUSD / GOLD)                         |
+   //+------------------------------------------------------------------+
+   bool IsGoldSymbol(const string s) const
+   {
+      string u = s;
+      StringToUpper(u);
+      return (StringFind(u, "XAU") >= 0 || StringFind(u, "GOLD") >= 0);
+   }
+
+   //+------------------------------------------------------------------+
+   //| Confidence -> risk multiplier (sizing only, never a veto)         |
+   //+------------------------------------------------------------------+
+   double ConfidenceMultiplier(const TradeSignal &sig) const
+   {
+      int c = sig.confidence;
+      double m = 1.0;
+      if(c >= 6)      m = 1.50;
+      else if(c == 5) m = 1.35;
+      else if(c == 4) m = 1.20;
+      else if(c == 3) m = 1.00;
+      else if(c > 0)  m = 0.85;
+      if(sig.highProb) m = MathMax(m, 1.35);
+      m *= m_profileRiskMult;
+      return MathMin(m, 1.60);   // hard ceiling
+   }
+
+   //+------------------------------------------------------------------+
    //| Adaptive per-leg volume for a BOOM split (private helper)        |
    //| Lot de CADA perna = slice do orcamento do setup dividido por N.  |
    //+------------------------------------------------------------------+
-   double AdaptiveLegLotSize(int nLegs, double legRiskCashMinLot)
+   double AdaptiveLegLotSize(int nLegs, double legRiskCashMinLot, double budget)
    {
       if(nLegs <= 0 || legRiskCashMinLot <= 0)
          return 0.0;
-      double balance  = AccountInfoDouble(ACCOUNT_BALANCE);
-      double budget   = balance * (m_riskPerTradePct / 100.0);
       double share    = budget / nLegs;
       double units    = share / legRiskCashMinLot;   // 1.0 => um lote minimo
       double minLot   = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
@@ -450,6 +652,7 @@ private:
          case RISK_DAILY_BLOCKED: return "DAILY_BLOCKED";
          case RISK_COOLDOWN:      return "COOLDOWN";
          case RISK_EMERGENCY:     return "EMERGENCY";
+         case RISK_WEEKLY_BLOCKED:return "WEEKLY_BLOCKED";
          default:                 return "UNKNOWN";
       }
    }

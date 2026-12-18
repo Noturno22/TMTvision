@@ -1,0 +1,161 @@
+# HEUR-GATES — Tabela acumulada de vereditos (B-heur · gates de confluência)
+
+> Protocolo e definições: `HANDOFF-HEUR-GATES-2026-12-17.md` +
+> `VisionMap/DECISIONS.md` **D24**. 1 gate por vez: implementar → suíte
+> verde → `sweep_gates.py --gate X --spread 0.20` → KEEP/DROP aqui →
+> próximo. Gate = filtro AND sobre a R1 (baseline intacta; nunca troca
+> de lado). Causalidade + no-look-ahead + subconjunto exigidos antes do
+> backtest (checklist §7 do handoff).
+
+## Baseline (comparação, MESMO run/harness, spread 0.20)
+
+| Métrica | R1 pura |
+|---|---|
+| N trades | 169 |
+| Win rate | 33.1% |
+| PF (R) | 1.21 |
+| netR (líquido) | +24.22 |
+| Max drawdown (R) | 21.83 |
+
+- Reproduz exatamente `BACKTEST-COMPARE-ZONEMAP-20261217.md` (B-heur:
+  169 / PF 1.21 / +24.22 / maxDD 21.83).
+- Período: 2025-07-18 → 2026-12-15 (33346 barras M15), warmup 850.
+- Nota: o run "completo" do handoff (3889 trades) era do estado anterior
+  com `grid_auto`; o working tree atual removeu essa fonte
+  (`zone_sources.py`) → full == zonemap-only. Avaliação feita no run
+  full = recorte zonemap (cobre o fim da amostra, D6).
+
+## Vereditos
+
+| # | Gate | Status | N trades | PF | netR | Evidência |
+|---|---|---|---|---|---|---|
+| 1 | `liq_sweep` | **DROP** | 42 (default, inconclusivo) → grade conclusiva 52–61 | 0.58–0.83 | −1.58 a −19.13 | `SWEEP-GATES-liq_sweep-20261218.md`, `SWEEP-GATES-liq_sweep-CALIB-20261218.md` |
+| 2 | `sr_strength` | **DROP** | 60 | 0.70 | −14.26 | `SWEEP-GATES-sr_strength-20261218.md` |
+| 3 | `ote` | **INCONCLUSIVO** | 27 | 0.59 | −8.90 | `SWEEP-GATES-ote-20261218.md` |
+| 4 | `ob_fvg` | **DROP** | 135 | 1.13 | +11.94 | `SWEEP-GATES-ob_fvg-20261218.md` |
+| 5 | `rsi_div` | **INCONCLUSIVO** | 42 | 1.87 | +21.26 | `SWEEP-GATES-rsi_div-20261218.md` |
+| 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
+| 7 | `ltf` | pendente | — | — | — | M5 fechado ≤ close M15; mapeamento só por fechamento; teste M5-futuro |
+
+## Detalhe por gate avaliado
+
+### 1. `liq_sweep` — DROP (2026-12-18)
+
+- Default (janela=3, sep=0.5): n=42 < 50 → **inconclusivo**; §8 mandou
+  calibrar (janela 2–6 × sep {0.5, 0.25}) ANTES de concluir.
+- Grade (10 configs, mesma baseline): 6 conclusivas (n ≥ 50) — **todas
+  DROP** (PF 0.60–0.83 vs 1.21; netR −1.58 a −19.13). As inconclusivas
+  também estão abaixo da baseline em PF/netR.
+- Escolha da conclusiva mais conservadora: janela=4, sep=0.25
+  (n=52, PF 0.60, netR −16.93) → DROP. Veredito robusto: nenhuma
+  configuração se aproxima do KEEP.
+- Sinal diagnóstico: o gate mantém 42–61 dos 169 trades e os mantidos
+  são piores que a média da R1 — sweep de pivot 2-2 a favor não separa
+  lucrativos nesta amostra.
+
+### 2. `sr_strength` — DROP (2026-12-18)
+
+- Definição mínima (D24): `touch_count_200 ≥ 3` ∧
+  `touch_rejected_before ≥ 0.5` ∧ `touch_broken_before ≤ 0.25`.
+- n=60 ≥ 50 (conclusivo) mas netR −14.26 < +24.22 e PF 0.70 < 1.21 →
+  DROP direto, sem calibração sancionada para este gate.
+- Sinal diagnóstico: zonas "fortes" retro-causais concentram perdas —
+  toques muitos + rejeitados = zona em range testada demais.
+
+### 3. `ote` — INCONCLUSIVO (2026-12-18)
+
+- Definição mínima (D25, registrada ANTES do código): banda OTE
+  `r ∈ [0.618, 0.79]` da perna fractal 2-2 mais recente confirmada
+  (`pos+2 ≤ i`) a favor do sinal; perna ≥ 1.0·ATR[i].
+- Default (spread 0.20, MESMO harness): **n=27 < 50 → INCONCLUSIVO**
+  (não é DROP — §2). Números do run: PF 0.59 vs 1.21, netR −8.90 vs
+  +24.22, maxDD 10.04, WR 22.2% — ruins, mas n < 50 impede concluir.
+- Diagnóstico: 591 sinais R1 → 51 passam a banda → 27 trades após
+  simulate. Gargalo = banda (504 sinais fora; 36 perna < 1·ATR).
+  Bandas mais largas dariam ~95 (`[0.5,0.79]`) a ~108 (`[0.5,0.886]`)
+  sinais — na borda de 50 trades, conclusivo só no melhor caso.
+- Decisão (usuário, 2026-12-18): **registrar INCONCLUSIVO e seguir ao
+  gate 4 sem calibrar** — ciclo do handoff (sweep → registro → próximo),
+  harness só calibra `liq_sweep` (§8) e D25 não sanou faixa calibrável.
+  Se no fim dos 7 gates o `ote` ainda importar, retomar com grade
+  banda × perna mínima (amendar D25 antes).
+
+### 4. `ob_fvg` — DROP (2026-12-18)
+
+- Definição mínima (D26, registrada ANTES do código — protocolo do D25):
+  **FVG** (3ª barra `k+2 ≤ i`, idade ≤ 48 barras) **ou** envelope do
+  **último pivô 2-2 confirmado** do lado (`pos+2 ≤ i` + close de volta),
+  a ≤ 0.25·ATR[i] de `level`, direção a favor. Port fiel de
+  `aurum/structure.py::find_fvgs:97-127` + `boom/confluence.py::_ob_zone:84-103`.
+- Default (spread 0.20, MESMO harness): **n=135 ≥ 50 → conclusivo**.
+  netR +11.94 < +24.22, PF 1.13 < 1.21, maxDD 26.93 > 1.2×21.83=26.20 →
+  **DROP** em todos os critérios de KEEP (nenhum passou).
+- Sinal diagnóstico: o gate mantém 135/169 trades (80%) — aperta pouco;
+  os 34 descartados eram acima da média da R1 e os mantidos rendem
+  menos. OB/FVG a favor da linha do mapa não separa lucrativos aqui.
+- Sem calibração sancionada (só `liq_sweep` tem grade §8; default já é
+  conclusivo).
+
+### 5. `rsi_div` — INCONCLUSIVO (2026-12-18)
+
+- Definição mínima (D27, registrada ANTES do código — §8 do handoff):
+  port do RSI-14 Wilder de `boom/decision.py::rsi:18-41`
+  (`heur_gates.rsi_series`, paridade testada) + divergência estrita no
+  **par dos dois pivôs 2-2 mais recentes do lado** (ambos `pos+2 ≤ i`,
+  RSI real `pos ≥ 14`): LONG = fundo de preço mais baixo ∧ fundo de RSI
+  mais alto; SHORT espelhado. `zone`/`level` ignorados.
+- Default (spread 0.20, MESMO harness): **n=42 < 50 → INCONCLUSIVO**
+  (não é DROP — §2). Números do run: PF 1.87 vs 1.21, netR +21.26 vs
+  +24.22, maxDD 6.58 vs 21.83, WR 42.9% vs 33.1%.
+- Diagnóstico: a div estrita segura 42/169 trades (25%) — qualidade
+  dos mantidos é alta (PF e maxDD muito melhores), mas o netR fica
+  2.96R abaixo da baseline; **mesmo com n ≥ 50 o KEEP reprovaria no
+  netR**. Gargalo = exigir divergência no par mais recente (par
+  divergente antigo não vale).
+- Sem calibração sancionada (só `liq_sweep` tem grade §8; D27 não
+  congelou parâmetro calibrável — como o D25). Se ao fim dos 7 gates
+  este gate importar: amend em D27 (parâmetro + grade) antes de rerodar.
+
+### 6. `ma_cross` — KEEP (2026-12-18)
+
+- Definição mínima (D28, registrada ANTES do código — protocolo do
+  D25–D27; precedência do "ou" confirmada pelo usuário): **(A)**
+  `ema9_21_state[i] == direction` ∧ cruzamento fresco (última mudança
+  de estado em `[i−K+1, i]`, K=6) **OU (B)** `h1_bias[i] == direction`
+  (último H1 fechado ≤ fecho da M15; neutro não passa). Sem port
+  externo — ambos os campos já são do VisionMap. `zone`/`level`
+  ignorados.
+- Default (spread 0.20, MESMO harness): **n=131 ≥ 50 → conclusivo**.
+  Números do run: PF 1.29 ≥ 1.21, netR +25.45 ≥ +24.22, maxDD 11.73
+  ≤ 26.20 (1.2× baseline), WR 35.1% vs 33.1% → **KEEP em todos os
+  critérios de KEEP** (netR +1.23R acima, maxDD quase −47%).
+- Sinal diagnóstico: o gate mantém 131/169 trades (78%) e descarta 38
+  que arrastavam o DD — o cruzamento MA a favor (fresco ou via h1_bias)
+  separa positivamente nesta amostra.
+- Default já conclusivo → nenhuma calibração necessária; K=6 congelado
+  no D28 (calibrável 1–6 se algum dia importar).
+
+## Checklist executado por gate (§7)
+
+| Item | liq_sweep | sr_strength | ote | ob_fvg | rsi_div | ma_cross |
+|---|---|---|---|---|---|---|
+| Unit sintético +/− | ✅ `test_heur_gates.py` | ✅ | ✅ banda OTE +/−, confirmação `pos+2 ≤ i`, perna mínima, direção espelhada | ✅ FVG +/−, 3ª barra ≤ i, idade 48, envelope OB, close de volta ao pivô, escala ATR | ✅ div +/− (bull/bear/nodiv), par confirmado `pos+2 ≤ i`, guard RSI placeholder, sem pivô, paridade `rsi_series == decision.rsi` | ✅ cruze fresco +/− (borda K=6), stale, h1 sozinho (state oposto/morto), zona morta, bear espelhado, direção/índice inválidos |
+| Causalidade (spike futuro) | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_liq_sweep_gate` | ✅ (só usa `touch_*` retro-causais; subset coberto) | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ote_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ob_fvg_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_rsi_div_gate` | ✅ `test_no_lookahead.py::test_future_spike_does_not_change_ma_cross_gate` |
+| `pos+2 ≤ j ≤ i` | ✅ invariante em `find_sweep_events` | n/a | ✅ confirmação do pivô final em `OteCtx.ok` | ✅ 3ª barra do FVG (`k+2 ≤ i`) + confirmação do pivô OB em `ObFvgCtx.ok` | ✅ par de pivôs com `pos+2 ≤ i` em `RsiDivCtx.ok` | n/a (sem pivôs; frescor = última troca de estado ≤ i, pré-computada) |
+| Subconjunto R1 | ✅ teste + assert no `sweep_gates.py` | ✅ | ✅ | ✅ | ✅ | ✅ teste + assert no `sweep_gates.py` |
+| Suíte verde | ✅ 132 passed | ✅ 132 passed | ✅ 141 passed (150 com testes de outras sessões) | ✅ 160 passed | ✅ 170 passed | ✅ 181 passed |
+| Sweep com custos | ✅ | ✅ | ✅ (INCONCLUSIVO, n=27 < 50) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONCLUSIVO, n=42 < 50) | ✅ (KEEP, n=131 conclusivo) |
+| Veredito registrado | ✅ (D24 + este arquivo) | ✅ | ✅ (D25 + este arquivo) | ✅ (D26 + este arquivo) | ✅ (D27 + este arquivo) | ✅ (D28 + este arquivo) |
+
+## Próxima ação
+
+Gate 7 (`ltf`): último candle M5 **fechado** ≤ fechamento da M15 i a
+favor (EMA9 M5 ou barra de reação — `dataset/XAUUSD_M5.csv` existe;
+mapeamento só por fechamento `time+5min ≤ m15_close`; teste dedicado
+M5-futuro), registrar definição mínima em DECISIONS.md antes do código
+(mesmo protocolo do D25–D28), e repetir o ciclo — último dos 7 gates.
+Placar: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
+INCONC. · 4 `ob_fvg` DROP · 5 `rsi_div` INCONC. · 6 `ma_cross` **KEEP**
+· 7 `ltf` pendente. Pendências opcionais mantidas: se ao fim dos 7
+gates importarem, grade banda × perna mínima com **D25** amendado
+(`ote`) e parâmetro + grade com **D27** amendado (`rsi_div`).

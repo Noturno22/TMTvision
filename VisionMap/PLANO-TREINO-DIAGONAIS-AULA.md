@@ -73,7 +73,8 @@ Parcial (confirmar medição completa):
 
 > `ref_levels.py` **inalterado**. Próximo passo = montar `REF_LEVELS_XUUSD_AULA`
 > + `TIME_ANCHORS_XUUSD_AULA` + dispatch e rodar os gates.
-> Recorte pendente de leitura: `%TEMP%\aula_montage.png` (resolve B/C/box4).
+> **Transcrição de preços RESOLVIDA** (montagem lida + fit de extrapolação arbitrou
+> leituras deslocadas de 1 caixa). Só falta decidir o BUG DE ROI (abaixo).
 
 ### Eixo de tempo — MEDIDO (modelo fechado)
 
@@ -111,30 +112,35 @@ Parcial (confirmar medição completa):
   imagens deles têm linhas verticais de altura total); (b) aceitar janela truncada;
   (c) override de ROI por mapa. **Perguntar ao usuário.**
 
-### Eixo de preços — h_lines (13) + rótulos (recortes exatos já feitos)
+### Eixo de preços — RESOLVIDO (montagem + fit arbitraram)
 
-| y | caixa | valor lido | nota |
-|---|---|---|---|
-| 146 | 140-153 | **3962.441** | ok |
-| 192 | 185-198 | **3909.175** | ok |
-| 262 | 256-269 | **3827.640** | ok |
-| 332.5 | 327-339 | **374x.732** | ⚠️ 3744 vs 3745 — montagem pendente |
-| 348.5 | 343-356 | **3727.363** | ok |
-| 378 | G 367-380 (bg cinza) | **3698.830** | linha passa pela caixa |
-| ? | A 381-393 | **3693.521** | ⚠️ **SEM linha** no plot (nenhuma em 381-393) |
-| 401 | B 394-407 | **?** (montagem: B/C) | linha 400-402 ✓ |
-| 418.5 | C 412-425 | **?** (montagem: B/C) | linha 418-419 ✓ |
-| 435.5 | D 430-442 | **3646.684** | ok |
-| 451.5 | E 446-461 | **3626.645** | ok |
-| 469 | F 461-475 | **3608.050** | ok |
-| 491 | H 485-498 | **3588.338** | ok |
-| — | branco 500-510 | 3546.575 | **BID (excluir dos refs)** |
-| 539 | — | sem rótulo | borda do plot (não é ref) |
+**Cadeia correta (13 refs)** — leituras "exatas" de D/E/F/H estavam **deslocadas 1 caixa**;
+montagem + extrapolação do fit top (a=-1.158917, b=4131.5025, resíduos <0.6) confirmaram:
 
-- Caixas cinza MT5 (escala 40): 4040, 4000, 3920, 3880, 3840, 3800, 3760, 3720… — serve de check.
-- Pendências: (1) ler `%TEMP%\aula_montage.png` p/ B, C e box4; (2) decidir destino da
-  caixa A `3693.521` (label órfã — linha ausente no ROI 0..843; talvez linha só em x>844? **já checado: não há**);
-  (3) fit y→preço e resíduo <10.
+| y | valor | origem/confiança |
+|---|---|---|
+| 146 | **3962.441** | exato ✓ |
+| 192 | **3909.175** | exato ✓ (plano dizia 3920.075 — ERRO do plano) |
+| 262 | **3827.640** | exato ✓ |
+| 332.5 | **3745.732** | montagem box4 (plano dizia 3744.732 — resolvido: 3745) |
+| 348.5 | **3727.363** | exato ✓ |
+| 373.5 | **3698.830** | G (caixa cinza 367-380) ↔ **linha TRACEJADA y≈373** (não detectada pelo detector — luz <200) |
+| 378 | **3693.521** | A (caixa preta 381-396) ↔ **linha SÓLIDA y=377-379**; caixa deslocada p/ baixo p/ evitar overlap com G. **NÃO é órfã** |
+| 401 | **3667.365** | exato B + montagem ✓ |
+| 418.5 | **3646.684** | montagem C (exato C lia 3667.365 — errado) |
+| 435.5 | **3626.645** | corrigido (exato D lia 3646.684 — deslocado) |
+| 451.5 | **3608.050** | corrigido (exato E lia 3626.645 — deslocado) |
+| 469 | **3588.338** | corrigido (exato F lia 3608.050 — deslocado) |
+| 491 | **3562.042** | montagem H (exato H lia 3588.338 — deslocado) |
+| — | 3546.575 | **BID (excluir)** |
+| 539 | — | borda do plot (não é ref) |
+
+- **Duas linhas na região G/A**: tracejada y≈373 (G) + sólida y=378 (A) — verificado
+  por contagem de pixels (y377-379: 293 dark; y373: só ~2 dark <100, linha clara/tracejada).
+- Fit full 12 pts (sem G): **max resíduo 4.96** (<10 ✓). Com G em373.5: resíduo ≈0.
+- Caixas pretas do rodapé de tempo: centradas ✓ (validação anterior).
+- Detector `detect_horizontal_lines` acha13 linhas (não acha a tracejada y373) →
+  match_rate refs: 12/13 ≈ 0.92 ≥ 0.7 ✓ (ref y373 fica sem match, ok).
 
 ---
 

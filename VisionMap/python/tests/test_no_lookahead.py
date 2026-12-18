@@ -142,3 +142,144 @@ def test_zonemap_outside_range_returns_no_zones():
     src = ZoneMapSource(zm, m15.index)
     assert all(z.source == "zonemap" for z in src.zones_at(50))
     assert src.zones_at(150) == []
+
+
+def test_future_spike_does_not_change_liq_sweep_gate():
+    """HANDOFF-HEUR-GATES §7: spike futuro não muda o gate na barra i.
+
+    Espelho do contrato de features: anomalia em I_ANOMALY (50 barras à
+    frente de I_REF) não altera o veredito de `liq_sweep` em nenhum
+    i <= I_REF (pivôs, eventos e ATR anteriores são causais).
+    """
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15()
+    spiked = _spike_future(m15)
+    ctx_a = build_gate_contexts(
+        m15, atr_series(m15, 14).to_numpy(float), ("liq_sweep",))
+    ctx_b = build_gate_contexts(
+        spiked, atr_series(spiked, 14).to_numpy(float), ("liq_sweep",))
+    ga, gb = ctx_a["liq_sweep"], ctx_b["liq_sweep"]
+    checked = 0
+    for i in range(0, I_REF + 1):
+        for d in (1, -1, 0):
+            assert ga.ok(i, d) == gb.ok(i, d), f"gate mudou na barra {i}"
+            checked += 1
+    assert checked > 0
+
+
+def test_future_spike_does_not_change_ote_gate():
+    """HANDOFF-HEUR-GATES §7 (gate 3 `ote`): spike futuro não muda o gate.
+
+    Pernas/ATR de i <= I_REF só dependem de dados <= i (pivôs 2-2 com
+    pos+2 <= i); anomalia em I_ANOMALY não altera o veredito do `ote`
+    em nenhuma barra até I_REF, para nenhum nível testado.
+    """
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15()
+    spiked = _spike_future(m15)
+    atr_a = atr_series(m15, 14).to_numpy(float)
+    atr_b = atr_series(spiked, 14).to_numpy(float)
+    ga = build_gate_contexts(m15, atr_a, ("ote",))["ote"]
+    gb = build_gate_contexts(spiked, atr_b, ("ote",))["ote"]
+    levels = (3600.0, 3580.0, 3650.0)   # níveis fixos p/ comparar veredito
+    checked = 0
+    for i in range(0, I_REF + 1):
+        for d in (1, -1, 0):
+            for lv in levels:
+                assert ga.ok(i, d, None, lv) == gb.ok(i, d, None, lv), \
+                    f"gate ote mudou na barra {i} (d={d}, level={lv})"
+                checked += 1
+    assert checked > 0
+
+
+def test_future_spike_does_not_change_ob_fvg_gate():
+    """HANDOFF-HEUR-GATES §7 (gate 4 `ob_fvg`): spike futuro não muda o gate.
+
+    FVGs (3ª barra `k+2 <= i` + idade ≤ 48), pivôs OB (`pos+2 <= i`),
+    close e ATR de i <= I_REF só dependem de dados <= i; anomalia em
+    I_ANOMALY não altera o veredito do `ob_fvg` em nenhuma barra até
+    I_REF, para nenhum nível testado.
+    """
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15()
+    spiked = _spike_future(m15)
+    atr_a = atr_series(m15, 14).to_numpy(float)
+    atr_b = atr_series(spiked, 14).to_numpy(float)
+    ga = build_gate_contexts(m15, atr_a, ("ob_fvg",))["ob_fvg"]
+    gb = build_gate_contexts(spiked, atr_b, ("ob_fvg",))["ob_fvg"]
+    levels = (3600.0, 3580.0, 3650.0)   # níveis fixos p/ comparar veredito
+    checked = 0
+    for i in range(0, I_REF + 1):
+        for d in (1, -1, 0):
+            for lv in levels:
+                assert ga.ok(i, d, None, lv) == gb.ok(i, d, None, lv), \
+                    f"gate ob_fvg mudou na barra {i} (d={d}, level={lv})"
+                checked += 1
+    assert checked > 0
+
+
+def test_future_spike_does_not_change_rsi_div_gate():
+    """HANDOFF-HEUR-GATES §7 (gate 5 `rsi_div`): spike futuro não muda o gate.
+
+    RSI Wilder (incremental, só closes <= t), pares de pivôs 2-2 com
+    `pos+2 <= i` e comparações nas barras dos pivôs de i <= I_REF só
+    dependem de dados <= i; anomalia em I_ANOMALY não altera o veredito
+    do `rsi_div` em nenhuma barra até I_REF (`level` é ignorado pelo
+    gate — comparação é só (i, direção)).
+    """
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15()
+    spiked = _spike_future(m15)
+    ctx_a = build_gate_contexts(
+        m15, atr_series(m15, 14).to_numpy(float), ("rsi_div",))
+    ctx_b = build_gate_contexts(
+        spiked, atr_series(spiked, 14).to_numpy(float), ("rsi_div",))
+    ga, gb = ctx_a["rsi_div"], ctx_b["rsi_div"]
+    checked = 0
+    for i in range(0, I_REF + 1):
+        for d in (1, -1, 0):
+            assert ga.ok(i, d) == gb.ok(i, d), \
+                f"gate rsi_div mudou na barra {i} (d={d})"
+            checked += 1
+    assert checked > 0
+
+
+def test_future_spike_does_not_change_ma_cross_gate():
+    """HANDOFF-HEUR-GATES §7 (gate 6 `ma_cross`): spike futuro não muda o gate.
+
+    `ema9_21_state` (EMA recursiva, só closes <= t), `h1_bias` (último
+    H1 fechado <= fecho da M15) e a última mudança de estado de i <= I_REF
+    só dependem de dados <= i; anomalia em I_ANOMALY não altera o
+    veredito do `ma_cross` em nenhuma barra até I_REF (`level` é
+    ignorado pelo gate — comparação é só (i, direção)).
+    """
+    from VisionMap.python.feature_builder import FeatureBuilder
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15()
+    h1 = _make_h1()
+    spiked = _spike_future(m15)
+    atr_a = atr_series(m15, 14).to_numpy(float)
+    atr_b = atr_series(spiked, 14).to_numpy(float)
+    b_a = FeatureBuilder(m15, h1)
+    b_b = FeatureBuilder(spiked, h1)
+    ga = build_gate_contexts(m15, atr_a, ("ma_cross",),
+                             builder=b_a)["ma_cross"]
+    gb = build_gate_contexts(spiked, atr_b, ("ma_cross",),
+                             builder=b_b)["ma_cross"]
+    checked = 0
+    for i in range(0, I_REF + 1):
+        for d in (1, -1, 0):
+            assert ga.ok(i, d) == gb.ok(i, d), \
+                f"gate ma_cross mudou na barra {i} (d={d})"
+            checked += 1
+    assert checked > 0

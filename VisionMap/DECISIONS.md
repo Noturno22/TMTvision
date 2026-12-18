@@ -323,6 +323,298 @@ Corresponde às decisões D18/D20 do `PLAN-EVOLUCAO.md`.
 
 ---
 
+## D24 — Gates de confluência da B-heur (definições + vereditos)
+
+**Data:** 2026-12-18 · **Status:** protocolo implementado; gates 1–2 avaliados
+
+**Decisão:** evoluir a B-heur (`B_heuristica`) adicionando sinais de
+confluência como **filtro AND sobre a R1** (baseline intacta; o gate só
+restringe — nunca troca de lado), 1 gate por vez, com os 3 mandamentos
+do `HANDOFF-HEUR-GATES-2026-12-17.md`: (1) regra causal só com barra
+fechada; (2) teste no-look-ahead (spike futuro não muda o passado);
+(3) backtest com custos (spread 0.20) antes de manter. KEEP exige
+`netR ≥ baseline E PF ≥ baseline`, `n_trades ≥ 50` (senão
+**inconclusivo**, não DROP) e `maxDD ≤ 1.2× baseline`, sempre no mesmo
+harness (`VisionMap/python/sweep_gates.py`). Tudo vendorado em
+`VisionMap/python/heur_gates.py` (D15). Vereditos acumulados em
+`Docs/status/HEUR-GATES-20261217.md`.
+
+**Definições congeladas dos gates:**
+- **`liq_sweep`** (mestre, §4 do handoff): pivô fractal 2-2 estrito;
+  sweep = wick além + fecho de volta (BOS fica de fora); evento nas
+  últimas 3 barras M15 (`pos+2 ≤ j ≤ i`); lado a favor (LONG varre LOW,
+  SHORT varre HIGH); pivô varrido = mais recente confirmado do lado;
+  separação ≥ 0.5·ATR do vizinho confirmado. Parâmetros calibráveis
+  (§8): janela 2–6, sep 0.5→0.25·ATR.
+- **`sr_strength`**: `touch_count_200 ≥ 3` ∧ `touch_rejected_before ≥ 0.5`
+  ∧ `touch_broken_before ≤ 0.25` — "baixo" do handoff congelado aqui como
+  ≤ 0.25 dos toques resolvidos (definição mínima; toques retro-causais de
+  `feature_builder.touch_stats/touch_fractions`).
+
+**Vereditos (spread 0.20, baseline R1 pura = 169 trades / PF 1.21 /
+netR +24.22 / maxDD 21.83):**
+- `liq_sweep` → **DROP** (default inconclusivo n=42; grade §8: todas as
+  configurações conclusivas com PF 0.58–0.83 e netR negativo)
+- `sr_strength` → **DROP** (n=60 ≥ 50, PF 0.70, netR −14.26)
+
+**Alternativas rejeitadas:**
+- ❌ gate substituir partes da R1 → violaria subconjunto e a baseline
+- ❌ concluir DROP no `liq_sweep` default sem calibrar (n=42 < 50) → §8
+  exige calibrar janela/sep antes de concluir
+
+---
+
+## D25 — Gate `ote`: definição mínima da retramação Fibonacci (OTE)
+
+**Data:** 2026-12-18 · **Status:** decidido (definição mínima
+congelada ANTES de implementar — §5/§9 do handoff exigem Fib mínimo
+registrado aqui antes do código)
+
+**Decisão:** filtro AND sobre a R1 (protocolo D24). A zona da R1 passa
+se o **preço da zona** (`level`) estiver na banda OTE da **perna de
+swing fractal mais recente confirmada até a barra `i`**, na orientação
+do sinal:
+
+- **Pivôs:** fractal 2-2 estrito (`heur_gates.pivots_2_2`, paridade de
+  lag-2 com `feature_builder.swing_*`) — **confirmados** com
+  `pos + 2 <= i` antes de formar a perna.
+- **Perna (leg):** par pivô-baixo→pivô-alto (mais recente) para LONG,
+  pivô-alto→pivô-baixo (mais recente) para SHORT; `confirm = pos do
+  pivô final + 2` (fica conhecida só quando ambos confirmados).
+- **Banda OTE (Fib mínimo congelado):** retramação `r ∈ [0.618, 0.79]`
+  da perna:
+  - LONG: `r = (swing_high − level) / (swing_high − swing_low)`
+  - SHORT: `r = (level − swing_low) / (swing_high − swing_low)`
+- **Perna mínima:** `swing_high − swing_low >= 1.0 · ATR[i]` — perna
+  minúscula não gana Fib (nível em preço seria ruído).
+- **Lado:** só a perna a favor do sinal (LONG usa perna de alta,
+  SHORT perna de baixa); sem perna confirmada → gate fechado.
+
+**Racional:** OTE (Optimal Trade Entry) é a zona 61.8–79% da
+retramação do último impulso — o padrão clássico de Fibonacci. Definir
+a banda e a perna mínima aqui mantém o gate causal (só pivôs já
+confirmados em `i`) e testável com dados sintéticos. Sem perna mínima,
+swings de 1 tick gerariam bandas triviais (qualquer zona passaria).
+
+**Alternativas rejeitadas:**
+- ❌ banda `[0.5, 0.79]` ou `[0.618, 0.886]` → mais larga, dilui a
+  seleção do OTE; 0.618–0.79 é o padrão (fibo 61.8–79)
+- ❌ usar `swing_high`/`swing_low` ffill direto do `feature_builder`
+  sem pareamento → não identifica QUÉ perna (alta/baixa) nem a ordem
+  dos dois pivôs; parar os pares é mais explícito e testável
+- ❌ perna mínima sem ATR (ex.: 50 ticks fixos) → não se adapta à
+  volatilidade do XAUUSD M15
+- ❌ checar o preço da barra na banda (não só a zona) → mistura
+  gating de zona com timing de entrada; a R1 já tem a confirmação
+  `_reaction` — o gate só restringe a ZONA
+
+**Veredito (2026-12-18, spread 0.20, baseline R1 = 169 / PF 1.21 /
+netR +24.22):** `ote` → **INCONCLUSIVO** (n=27 < 50; PF 0.59,
+netR −8.90). Gargalo: banda OTE — 51 dos 591 sinais R1 passam, viram
+27 trades. Decisão do usuário: registrar INCONCLUSIVO e seguir ao
+gate 4 sem calibrar (harness só calibra `liq_sweep`; nenhuma faixa
+calibrável foi sanada aqui). Se retomar: grade banda × perna mínima
+com D25 amendado antes. Evidência: `SWEEP-GATES-ote-20261218.md`.
+
+---
+
+## D26 — Gate `ob_fvg`: definição mínima de OB/FVG
+
+**Data:** 2026-12-18 · **Status:** decidido (definição mínima congelada
+ANTES de implementar — mesmo protocolo do D25: §5/§9 do handoff exigem o
+port registrado aqui antes do código)
+
+**Decisão:** filtro AND sobre a R1 (protocolo D24). A zona da R1 passa
+se existir uma **estrutura de direção a favor** — **OB ou FVG** (OR
+entre os dois tipos; `ob_fvg` é a união) — válida na barra `i` fechada e
+a distância ≤ `OB_FVG_MAX_DIST_ATR = 0.25 · ATR[i]` do preço da zona
+(`level`):
+
+- **FVG** (port de `aurum/structure.py::find_fvgs:97-127`): gap de 3
+  barras `k, k+1, k+2` com a **3ª barra ≤ i** (`k+2 ≤ i` — o gap só
+  existe quando a 3ª barra fecha):
+  - bull: `low[k+2] > high[k]` → zona `[high[k], low[k+2]]`;
+  - bear: `high[k+2] < low[k]` → zona `[high[k+2], low[k]]`;
+  - idade: `i − (k+2) ≤ FVG_MAX_AGE_BARS = 48` (constante
+    `MAX_ZONE_AGE_BARS` de `structure.py:6`, a mesma que `choose_zone`
+    aplica — sem ela um gap de meses atrás "conflui" com qualquer
+    revisita do preço).
+- **OB** (port de `boom/confluence.py::_ob_zone:84-103`): envelope do
+  **último pivô 2-2 confirmado** do lado (`pos + 2 ≤ i`):
+  - LONG: último pivot low com `close[i] > lvl_low` →
+    `[min(low[pos−1..pos+1]), max(high[pos−1..pos+1])]`;
+  - SHORT: último pivot high com `close[i] < lvl_high` → envelope idem;
+  - "último" = fiel ao `_ob_zone`, que devolve só o pivô mais recente
+    (sem janela de idade além da confirmação — o pivô mais recente é
+    recente por construção).
+- **Distância:** `0` se `level` dentro da zona; senão
+  `min(|level − bottom|, |level − top|)` (mesma métrica de
+  `choose_zone.dist`).
+- **Lado:** só estrutura a favor do sinal (LONG → bull, SHORT → bear);
+  sem estrutura válida → gate fechado.
+
+**Racional:** OB (bloco de ordem antes do impulso) e FVG (gap de 3
+barras) são os dois sinais de estrutura que o repo já implementa:
+`_ob_zone` é gate do BOOM, `find_fvgs` + `choose_zone` são o caminho
+clássico do AURUM. A distância 0.25·ATR congelada no handoff §5 mantém
+o gate apertado sobre a linha do mapa. Tudo causal: FVG conhecido só na
+3ª barra, pivô do OB só quando `pos+2 ≤ i`.
+
+**Alternativas rejeitadas:**
+- ❌ OB **e** FVG obrigatórios juntos (AND entre tipos) → o handoff
+  escreve "OB/FVG" (união); exigir coincidência dos dois descartaria a
+  maioria dos sinais sem base no plano
+- ❌ FVG sem janela de idade → gaps antigos confluiriam com revisitas
+  de preço; `choose_zone` já filtra 48 barras na origem
+- ❌ checar a barra de entrada na banda (não só `level`) → mesmo
+  argumento do D25: o gate restringe a ZONA, o timing é da R1
+- ❌ envolver qualquer pivô antigo (não o último) → `_ob_zone` devolve
+  só o mais recente; "último" está no handoff §5
+
+**Veredito (2026-12-18, spread 0.20, baseline R1 = 169 / PF 1.21 /
+netR +24.22):** `ob_fvg` → **DROP** (n=135 ≥ 50 = conclusivo; PF 1.13,
+netR +11.94, maxDD 26.93 > 1.2× baseline). Aperta pouco (mantém 80%
+dos trades) e os mantidos rendem menos que a média da R1 — OB/FVG a
+favor da linha do mapa não separa lucrativos nesta amostra. Sem
+calibração sancionada (só `liq_sweep` tem grade §8). Evidência:
+`SWEEP-GATES-ob_fvg-20261218.md`.
+
+---
+
+## D27 — Gate `rsi_div`: definição mínima da divergência RSI
+
+**Data:** 2026-12-18 · **Status:** decidido (definição mínima congelada
+ANTES de implementar — §5 linha 5 do handoff manda portar o RSI de
+`boom/decision.py` e §8 exige definição mínima registrada aqui antes do
+código, como D25/D26)
+
+**Decisão:** filtro AND sobre a R1 (protocolo D24). A zona da R1 passa
+se houver **divergência RSI a favor do sinal** no **par dos dois pivôs
+fractais 2-2 mais recentes do lado**, com ambos confirmados até a barra
+`i`:
+
+- **RSI:** Wilder `period=14`, port de `boom/decision.py::rsi:18-41`
+  (vendorado como `heur_gates.rsi_series`, pré-computado 1× por run;
+  paridade com a origem: `50.0` se `len < period+1`, seed = médias dos
+  primeiros `period` deltas, suavização Wilder `(avg·13 + atual)/14`,
+  `100.0` se `avg_loss == 0`).
+- **Pivôs:** fractal 2-2 estrito (`pivots_2_2`) do lado — LONG usa
+  pivot lows, SHORT pivot highs. Par = **dois mais recentes confirmados**
+  (`pos + 2 <= i`); sem par → gate fechado. Mesmo precedente do D25/D26:
+  estrutura mais recente, sem janela de idade além da confirmação.
+- **RSI real:** o pivô anterior do par precisa de `pos >= 14` (antes
+  disso a origem devolve o placeholder `50.0` — não comparável).
+- **Divergência (estrita):**
+  - LONG (+1): `low[p2] < low[p1]` (fundo de preço mais baixo) **∧**
+    `rsi[p2] > rsi[p1]` (fundo de RSI mais alto) → divergência de alta;
+  - SHORT (-1): `high[p2] > high[p1]` (topo de preço mais alto) **∧**
+    `rsi[p2] < rsi[p1]` (topo de RSI mais baixo) → divergência de baixa.
+  RSI amostrado nas **barras dos pivôs** (`p1 < p2 <= i-2 <= i` — causal).
+- **Lado:** só a divergência a favor do sinal. `zone`/`level` ignorados
+  (propriedade de mercado, como `liq_sweep`).
+
+**Racional:** divergência RSI clássica — preço faz extremo novo, o
+oscilador não confirma (momento enfraquece). O port só existe do RSI
+(`rsi` em `decision.py`); a divergência em si não tem precedente no
+repo, por isso a definição mínima vai primeiro (§8). Pivôs lag-2 são os
+mesmos do resto dos gates (paridade `feature_builder.swing_*`); par
+"dois mais recentes" mantém o gate estado-atual e causal.
+
+**Alternativas rejeitadas:**
+- ❌ janela de idade para o par → handoff §5 não pede; precedente
+  D25/D26 é só confirmação; se o default sair inconclusivo, anotar
+  pendência como ote (sem calibração sancionada p/ este gate)
+- ❌ exigir RSI em sobrecompra/sobrevenda no 2º pivô (ex. RSI < 30) →
+  não está no §5; adiciona critério extra ao gate
+- ❌ qualquer par divergente na história (não os dois mais recentes) →
+  o gate ficaria preso numa div antiga; "mais recentes" fecha no
+  estado atual da estrutura
+- ❌ igualdade nos extremos (`<=`/`>=`) → igualdade não é divergência;
+  estrito
+- ❌ amostrar RSI na barra de confirmação (`pos+2`) em vez do pivô →
+  o ponto canônico da div é o próprio pivô; ambos são ≤ i, mas o pivô
+  é o valor clássico
+
+**Veredito (2026-12-18, spread 0.20, baseline R1 = 169 / PF 1.21 /
+netR +24.22):** `rsi_div` → **INCONCLUSIVO** (n=42 < 50; PF 1.87,
+netR +21.26, maxDD 6.58, WR 42.9%). Gargalo: a div estrita nos dois
+pivôs mais recentes mantém só 42 dos 169 trades. Diagnóstico: qualidade
+dos mantidos é alta (PF 1.87 vs 1.21, maxDD 6.58 vs 21.83), mas netR
++21.26 < +24.22 — mesmo com n ≥ 50 o KEEP reprovaria no netR. Sem
+calibração sancionada (só `liq_sweep` tem grade §8; D27 não congelou
+parâmetro calibrável) — mesmo caminho do D25: registrar INCONCLUSIVO
+e seguir no ciclo. Se ao fim dos 7 gates o `rsi_div` importar,
+retomar com amend em D27 (parâmetro calibrável + grade).
+Evidência: `SWEEP-GATES-rsi_div-20261218.md`.
+
+---
+
+## D28 — Gate `ma_cross`: definição mínima do cruzamento de MAs
+
+**Data:** 2026-12-18 · **Status:** decidido (definição mínima congelada
+ANTES de implementar — §5 linha 6 do handoff, mesmo protocolo do
+D25–D27; precedência do "ou" confirmada pelo usuário em 2026-12-18)
+
+**Decisão:** filtro AND sobre a R1 (protocolo D24). A zona da R1 passa
+se **(A) `ema9_21_state` a favor ∧ cruzamento fresco** OU **(B)
+`h1_bias` alinhado**:
+
+- **Ramo A (M15):** `ema9_21_state[i] == direction` — estado já
+  computado causalmente em `feature_builder.py` (EMA9 − EMA21 contra a
+  dead-zone `0.05·ATR14` → +1/−1/0) — **∧** cruzamento fresco: a
+  **última** mudança de estado (`state[j] ≠ state[j−1]`) caiu na
+  janela `j ∈ [i−K+1, i]`, com `K = 6` default (§5: "últimos K≤6
+  barras"; calibrável 1–6). Como `state[i] == direction`, a última
+  troca da janela é necessariamente *para* `direction` (se houvesse
+  troca depois dela, `state[i]` seria outro valor).
+- **Ramo B (H1):** `h1_bias[i] == direction` — bias SMA `fast=21` /
+  `slow=210` de `market_data.bias_direction` mapeado para a M15 pelo
+  último H1 **fechado** ≤ fecho da barra i
+  (`feature_builder._map_h1_bias`, já causal); `neutral` (0) não passa.
+- **Leitura congelada:** `(A ∧ fresco) ∨ B` — o ramo B passa sozinho,
+  mesmo com `ema9_21_state` oposto ou em zona morta (a leitura literal
+  do "A **E** B **ou** C" do §5; a alternativa `state ∧ (fresco ∨ h1)`
+  foi rejeitada — ver abaixo).
+- **Sem H1:** `FeatureBuilder` construído sem `h1` zera `h1_bias` → o
+  ramo B nunca passa (só o ramo A).
+- **Lado:** os dois ramos exigem `direction` (+1 LONG / −1 SHORT);
+  `zone`/`level` ignorados (propriedade de mercado, como `liq_sweep`).
+
+**Racional:** o §5 manda cruzamento de MA a favor — `ema9_21_state`
+(M15) é o cruzamento rápido e `h1_bias` (SMA21/210 no H1) é o
+alinhamento de maior timeframe; ambos já existem, são causais e não
+têm port externo (`feature_builder.py:74-80`, `market_data.py`) — a
+origem do port citada no §5 é justamente o próprio VisionMap.
+"Fresco" evita travar no gate um estado antigo sem momentum novo.
+
+**Alternativas rejeitadas:**
+- **leitura `state ∧ (fresco ∨ h1)`** — rejeitada pelo usuário em
+  2026-12-18: sem parênteses no §5, o "ou" fica como ramo próprio e o
+  `h1_bias` continua funcional mesmo com o EMA9/21 oposto; na outra
+  leitura `h1_bias` nunca dispensaria o state M15
+- **exigir os dois ramos juntos (A ∧ B)** — mais apertado que o §5,
+  que explicita "ou"
+- **janela de frescor maior que K=6** — §5 congela "K≤6 barras"; 6 é o
+  default mais permissivo dentro do teto
+- **fresco = cruzou para o lado OPPOSTO nos últimos K** (sinal de
+  reversão) — o §5 acopla "cruzamento fresco" ao ramo "state a favor";
+  cruzamento oposto contradiz o enunciado
+- **contar `state[0]` como mudança** — `state[0]` é sempre 0 (EMA9 =
+  EMA21 na primeira barra); mudança só a partir de `j ≥ 1`
+- **zona morta (state=0) como "a favor"** — 0 é dead-zone
+  (`EMA_STATE_DEAD_ATR`), não é direção
+
+**Veredito (2026-12-18, spread 0.20, baseline R1 = 169 / PF 1.21 /
+netR +24.22):** `ma_cross` → **KEEP** (n=131 ≥ 50 — conclusivo; PF 1.29
+≥ 1.21, netR +25.45 ≥ +24.22, maxDD 11.73 ≤ 26.20 = 1.2× baseline,
+WR 35.1% vs 33.1%). Primeiro KEEP dos 7 gates: o gate mantém 131/169
+trades e melhora **todos** os critérios congelados (netR +1.23R,
+PF +0.08, maxDD cortado quase pela metade). Default já é conclusivo —
+sem calibração. 10 testes novos (suíte 181 passed) + spike em
+`test_no_lookahead.py`. Evidência: `SWEEP-GATES-ma_cross-20261218.md`.
+
+---
+
 ## Checklist de revisão antes de cada fase
 
 Antes de iniciar a fase N:

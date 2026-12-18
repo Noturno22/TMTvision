@@ -258,5 +258,30 @@ def test_report_single_source_when_filter_applies():
     }
     text = render_report([res], meta)
     assert "Filtro de fonte: zonemap" in text
-    assert "| grid_auto |" not in text
+    assert "| zonemap2 |" not in text
     assert "| zonemap |" in text
+
+
+def test_portfolio_max_open_allows_multiple_positions():
+    m15 = _make_m15(200, start=2000.0)
+    lines = [1980.0, 1990.0, 2020.0, 2040.0]
+    close = float(m15["close"].iloc[60])  # 2000
+    # duas zonas abaixo (longs) em zonas diferentes, mesma barra
+    s1 = _make_signal(60, 1, 1990.0, close, 10.0, lines, "z1")
+    s2 = _make_signal(60, 1, 1980.0, close, 10.0, lines, "z2")
+    assert s1 is not None and s2 is not None
+    one = simulate(MODE_C_MODEL, [s1, s2], m15, max_open=1)
+    many = simulate(MODE_C_MODEL, [s1, s2], m15, max_open=3)
+    assert one.n_trades == 1
+    assert many.n_trades == 2
+
+
+def test_portfolio_blocks_same_zone_direction():
+    m15 = _make_m15(200, start=2000.0)
+    lines = [1980.0, 1990.0, 2020.0, 2040.0]
+    close = float(m15["close"].iloc[60])
+    s1 = _make_signal(60, 1, 1990.0, close, 10.0, lines, "z1")
+    s2 = _make_signal(60, 1, 1990.0, close, 10.0, lines, "z1")  # same zone+dir
+    assert s1 is not None and s2 is not None
+    res = simulate(MODE_C_MODEL, [s1, s2], m15, max_open=3)
+    assert res.n_trades == 1

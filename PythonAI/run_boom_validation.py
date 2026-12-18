@@ -18,7 +18,7 @@ import pandas as pd
 from strategies.aurum.clock import default_clock_path, load_marks
 from strategies.boom.clock import server_marks_from_clock, tuple_marks, in_postboom_window_until_next_mark
 from strategies.boom.cycle_scan import scan_cycles
-from strategies.boom.engine import run_boom, verdict_rows, write_verdicts, _confluence_signals, _sma9_21_side
+from strategies.boom.engine import run_boom, verdict_rows, write_verdicts, _confluence_signals, _sma9_21_side, MIN_RR
 from backtesting.backtester import BacktestConfig, run_backtest
 from backtesting.data_loader import load_mt5_csv, synthetic_ohlc
 from backtesting.report import annual_table, compute_metrics
@@ -64,7 +64,8 @@ def load_datasets(data_dir, synthetic_bars: int = SYNTHETIC_BARS):
 
 
 def run_chunks(h1, m15, m5, marks, chunk_days, warmup_days, ema_cross=False, confluence=False,
-               min_confluence=1, min_sl_atr_mult=0.0):
+               min_confluence=1, min_sl_atr_mult=0.0, min_rr=MIN_RR,
+               ob_mitigated=True, ma_touch=True, ma_cross=True, m1_hh=True):
     positions = []
     rows = []
     meta = []
@@ -75,7 +76,9 @@ def run_chunks(h1, m15, m5, marks, chunk_days, warmup_days, ema_cross=False, con
         m15_w = m15[m15.index <= seg.index.max()]
         trades = run_boom(h1_w, m15_w, seg, marks, wait_min=5, ema_cross=ema_cross,
                           confluence=confluence, min_confluence=min_confluence,
-                          min_sl_atr_mult=min_sl_atr_mult)
+                          min_sl_atr_mult=min_sl_atr_mult, min_rr=min_rr,
+                          ob_mitigated=ob_mitigated, ma_touch=ma_touch, ma_cross=ma_cross,
+                          m1_hh=m1_hh)
         cfg = BacktestConfig()
         result = run_backtest(seg, trades, cfg)
         positions.extend(result["positions"])
@@ -104,7 +107,7 @@ def replicate_confluence_signals(m5, m15, marks, wait_min=5):
         if window.shape[0] < 7:
             continue
         side = _sma9_21_side(m5["close"].iloc[max(0, i - 60): i + 1])
-        signals = _confluence_signals(m5, m15, i, close_t)
+        signals = _confluence_signals(m15, close_t)
         out.append({
             "close": close_t,
             "side": side,
@@ -122,13 +125,20 @@ def validate(data_dir="dataset", chunk_days=CHUNK_DAYS, warmup_days=WARMUP_DAYS,
              confluence=False,
              min_confluence=1,
              min_sl_atr_mult=0.0,
-             signals_path=None) -> dict:
+             signals_path=None,
+             min_rr: float = MIN_RR,
+             ob_mitigated: bool = True,
+             ma_touch: bool = True,
+             ma_cross: bool = True,
+             m1_hh: bool = True) -> dict:
     datasets, source = load_datasets(data_dir, synthetic_bars)
     marks = server_marks_from_clock(load_marks(default_clock_path()))
 
     positions, rows, chunks = run_chunks(
         datasets["H1"], datasets["M15"], datasets["M5"], marks, chunk_days, warmup_days,
         confluence=confluence, min_confluence=min_confluence, min_sl_atr_mult=min_sl_atr_mult,
+        min_rr=min_rr, ob_mitigated=ob_mitigated, ma_touch=ma_touch, ma_cross=ma_cross,
+        m1_hh=m1_hh,
     )
     cfg = BacktestConfig()
     metrics = compute_metrics(positions, datasets["M5"].index, cfg.initial_equity)
@@ -212,8 +222,18 @@ def main() -> int:
                     help="minimum valid confluence signals required (EA default 2)")
     ap.add_argument("--min-sl-atr-mult", type=float, default=0.0,
                     help="minimum stop distance as a multiple of the ATR (EA default 1.0)")
+    ap.add_argument("--min-rr", type=float, default=MIN_RR,
+                    help="minimum reward/risk for an accepted trade (EA default 1.5)")
     ap.add_argument("--signals", default=None,
                     help="write per-bar confluence signals CSV for MQL5 cross-check")
+    ap.add_argument("--no-ob-mitigated", action="store_true",
+                    help="disable the OB-mitigated-and-side gate (EA InpBoomObMitigatedGate)")
+    ap.add_argument("--no-ma-touch", action="store_true",
+                    help="disable the SMA 50/210 touch trigger (EA InpBoomMaTouchGate)")
+    ap.add_argument("--no-ma-cross", action="store_true",
+                    help="disable the SMA21x9/21x3 cross trigger (EA InpBoomMaCrossGate)")
+    ap.add_argument("--no-m1-hh", action="store_true",
+                    help="disable the final M1 HH/LL structure gate (EA InpBoomM1HhGate)")
     args = ap.parse_args()
 
     result = validate(
@@ -222,6 +242,9 @@ def main() -> int:
         scores_dir=args.scores_dir, verdicts_path=args.verdicts,
         confluence=args.confluence, signals_path=args.signals,
         min_confluence=args.min_confluence, min_sl_atr_mult=args.min_sl_atr_mult,
+        min_rr=args.min_rr,
+        ob_mitigated=not args.no_ob_mitigated, ma_touch=not args.no_ma_touch,
+        ma_cross=not args.no_ma_cross, m1_hh=not args.no_m1_hh,
     )
     return 0 if result["decision"] == "APPROVED" else 1
 

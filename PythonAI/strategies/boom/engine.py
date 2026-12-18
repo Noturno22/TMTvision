@@ -48,6 +48,7 @@ DAY_MINUTES = 24 * 60
 
 ASSET = "XAUUSD"
 TIMEFRAME = "M5"
+MIN_RR = 1.5   # mirrors InpBoomMinRR default (MQL5/Config/RobotConfig.mqh)
 
 
 @dataclass
@@ -94,6 +95,19 @@ def _mark_for(close_t, marks) -> int:
     return min(marks, key=lambda m: (cur - m) % DAY_MINUTES)
 
 
+def _last_mark_ts(close_t, marks) -> pd.Timestamp:
+    """Datetime of the most recent mark at/before `close_t` (walk back minute
+    by minute until the minute-of-day matches a mark). Used for the
+    one-entry-per-mark gate that must not collide across calendar days."""
+    target = _mark_for(close_t, marks)
+    t = close_t.replace(second=0, microsecond=0)
+    for back in range(DAY_MINUTES):
+        mm = (t.hour * 60 + t.minute - back) % DAY_MINUTES
+        if mm == target:
+            return t - pd.Timedelta(minutes=back)
+    return close_t.replace(second=0, microsecond=0)
+
+
 def _sma(series: pd.Series, period: int) -> float:
     """Simple MA over the closed series up to the last row (MQL5 SmaValue mirror)."""
     values = series.to_numpy()
@@ -129,24 +143,95 @@ def _sma9_21_side(m5_close_win) -> str | None:
     return None
 
 
-def _confluence_signals(entry, analysis, i, close_t) -> list:
-    """List of valid confluence signals at bar i (each string aids analysis).
+def _sma_at(df, period, shift: int = 1) -> float:
+    """MQL5 SmaValue/SmaTouchBar mirror. The mirror window's last row iloc[-1]
+    is the bar that just CLOSED at the decision time (= MQL5 m5[1], the newest
+    closed bar; there is no forming bar in the window). shift=1 => SMA of
+    `period` closes ENDING AT iloc[-1], exactly like SmaValue(rates, period,
+    shift), which sums rates[shift..shift+period-1]. Returns 0.0 when the
+    window is too small (~ n-shift < period)."""
+    if len(df) < shift + period:
+        return 0.0
+    end = len(df) - shift + 1
+    return float(df["close"].iloc[end - period:end].mean())
 
-    `entry` = entry-timeframe bars (trigger), `analysis` = analysis-timeframe
-    bars (OB retracement).
+
+def _ma_touch_trigger(entry, periods, bars: int = 3) -> bool:
+    """Mirror MaTouchTrigger: price straddled SMA(P1) or SMA(P2) on any of the
+    last `bars` CLOSED entry bars (a 'toque de média')."""
+    if len(entry) < bars + 1:
+        return False
+    for s in range(1, bars + 1):
+        for p in periods:
+            sma = _sma_at(entry, p, s)
+            if sma <= 0.0:
+                continue
+            lo = float(entry["low"].iloc[-s])
+            hi = float(entry["high"].iloc[-s])
+            if lo <= sma <= hi:
+                return True
+    return False
+
+
+def _ma_fresh_cross(entry, cand_dir: str, periods) -> bool:
+    """Mirror FreshCross/MaCrossTrigger over CLOSED bars: fresh SMA(fast)xSMA(21)
+    cross at the decision bar (shift 1 vs shift 2) for any fast in `periods`."""
+    if len(entry) < 23:
+        return False
+    for fast in periods:
+        f1 = _sma_at(entry, fast, 1)
+        sf1 = _sma_at(entry, 21, 1)
+        f2 = _sma_at(entry, fast, 2)
+        sf2 = _sma_at(entry, 21, 2)
+        if f1 <= 0.0 or sf1 <= 0.0 or f2 <= 0.0 or sf2 <= 0.0:
+            continue
+        if cand_dir == "long":
+            if f2 <= sf2 and f1 > sf1:
+                return True
+        else:
+            if f2 >= sf2 and f1 < sf1:
+                return True
+    return False
+
+
+def _m1_hh_supreme(entry, cand_dir: str, bars: int = 3) -> bool:
+    """Mirror M1HhSupreme: last `bars` CLOSED entry bars print HH (long) /
+    LL (short) — 'movimentos de alo mais alto em M1 depois de tudo'."""
+    if len(entry) < bars + 1:
+        return False
+    if cand_dir == "long":
+        for s in range(0, bars - 1):
+            if float(entry["high"].iloc[-s - 1]) <= float(entry["high"].iloc[-s - 2]):
+                return False
+        return True
+    for s in range(0, bars - 1):
+        if float(entry["low"].iloc[-s - 1]) >= float(entry["low"].iloc[-s - 2]):
+            return False
+    return True
+
+
+def _confluence_signals(analysis, close_t, analysis_minutes: int = 15) -> list:
+    """List of valid confluence signals as-of `close_t` (each string aids the
+    final analysis). Top-down mirror: the whole OR-gate runs on the ANALYSIS
+    timeframe bars (H1), not on the entry timeframe — the entry TF only times
+    the trade inside the (already-bounded) post-boom window.
+
+    The sweep lookback is scaled to the analysis period so a "recent" event is
+    measured in analysis bars (M5 baseline 15 min, H1 -> 180 min), keeping the
+    same sweep detector meaningful on H1.
     """
     valid = []
-    window = entry.iloc[max(0, i - DETECT_BARS): i + 1]
-    now = close_t.to_pydatetime()
-    if sweep_recent(window, now, lookback_minutes=15):
-        valid.append("sweep")
-    if poc_mitigated(window, now):
-        valid.append("poc")
-    if volatility_moment(window, now, expansion_mult=1.5):
-        valid.append("vol")
-    ob_frame = analysis.loc[analysis.index <= close_t].iloc[-12:] \
+    abars = analysis.loc[analysis.index <= close_t].iloc[-DETECT_BARS:] \
         if (analysis.index <= close_t).any() else analysis
-    if ob_retracement(ob_frame, now):
+    now = close_t.to_pydatetime()
+    ratio = max(1, analysis_minutes // 5)
+    if sweep_recent(abars, now, lookback_minutes=15 * ratio):
+        valid.append("sweep")
+    if poc_mitigated(abars, now):
+        valid.append("poc")
+    if volatility_moment(abars, now, expansion_mult=1.5):
+        valid.append("vol")
+    if ob_retracement(abars.iloc[-12:], now):
         valid.append("ob")
     return valid
 
@@ -182,7 +267,11 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
              outcome_bars: int = DEFAULT_OUTCOME_BARS,
              entry=None, analysis=None, context=None,
              entry_minutes: int = M5_MINUTES, analysis_minutes: int = M15_MINUTES,
-             min_confluence: int = 1, min_sl_atr_mult: float = 0.0) -> list:
+             min_confluence: int = 1, min_sl_atr_mult: float = 0.0,
+             min_rr: float = MIN_RR, ob_mitigated: bool = True,
+             ma_touch: bool = True, ma_touch_periods=None, ma_touch_bars: int = 3,
+             ma_cross: bool = True, ma_cross_fast=(9, 3),
+             m1_hh: bool = True, m1_hh_bars: int = 3) -> list:
     """Generate scored BOOM trades over the given timeframes.
 
     Timeframes: ``analysis`` (default legacy ``m15``) feeds the Wyckoff/bias/
@@ -206,8 +295,8 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
     OB retracement); side from SMA9x21 on the entry TF; at least
     `min_confluence` signals must be valid; `high_prob` = signal count.
     `min_confluence` defaults to 1 and `min_sl_atr_mult` to 0.0 (both legacy /
-    no-op); the EA wiring (`InpBoomMinConfluence=2`, `InpBoomMinSlAtrMult=1.0`)
-    must be passed explicitly to mirror live behaviour.
+    no-op); the EA wiring (`InpBoomMinConfluence=2`, `InpBoomMinSlAtrMult=1.0`,
+    `InpBoomMinRR=1.5`) must be passed explicitly to mirror live behaviour.
     """
     assert not (confluence and ema_cross), "confluence and ema_cross are exclusive"
     if analysis is None:
@@ -224,6 +313,7 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
     ctx_atr_series = atr(context, 5) if context is not None else None
 
     trades = []
+    traded_marks = set()
     for i in range(len(entry)):
         open_t = entry.index[i]
         close_t = open_t + pd.Timedelta(minutes=entry_minutes)
@@ -235,6 +325,9 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
             marks_gate = in_postboom_window_until_next_mark(close_t.to_pydatetime(),
                                                             marks, wait_min)
         if not marks_gate:
+            continue
+        curr_mark_ts = _last_mark_ts(close_t, marks)
+        if curr_mark_ts in traded_marks:
             continue
 
         window = entry.iloc[max(0, i - MOMENTUM_WINDOW): i + 1]
@@ -266,15 +359,25 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
         ]
 
         if confluence:
-            # side does NOT use entry_dir / H1 bias
-            side = _sma9_21_side(entry["close"].iloc[max(0, i - 60): i + 1])
-            if side is None:
+            # top-down: side comes from the ANALYSIS-TF bias (H1), not from the
+            # entry TF; the entry TF only times the trade in the boom window.
+            if entry_dir[i] == "neutral":
                 continue
-            signals = _confluence_signals(entry, analysis, i, close_t)
+            direction = "bull" if entry_dir[i] == "bull" else "bear"
+            cand_dir = "long" if direction == "bull" else "short"
+            signals = _confluence_signals(analysis, close_t, analysis_minutes)
             if len(signals) < min_confluence:
                 continue
-            cand_dir = side
-            direction = "bull" if cand_dir == "long" else "bear"
+            if ma_cross and not _ma_fresh_cross(entry.iloc[max(0, i - 60): i + 1],
+                                                cand_dir, ma_cross_fast):
+                continue
+            if ma_touch and not _ma_touch_trigger(entry.iloc[max(0, i - 260): i + 1],
+                                                  tuple(ma_touch_periods or (50, 210)),
+                                                  ma_touch_bars):
+                continue
+            if ob_mitigated and not ob_retracement(
+                    analysis.loc[analysis.index <= close_t].iloc[-12:], close_t.to_pydatetime()) == cand_dir:
+                continue
             entry_px = float(window["close"].iloc[-1])
             if cand_dir == "long":
                 sl = min(window["low"].iloc[-2], window["low"].iloc[-1]) - sl_buffer
@@ -285,14 +388,17 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
                 continue
             if cand_dir == "long":
                 target_swings = sorted(float(x) for x in recent["high"].tolist())
-                tp_floor = entry_px + 1.5 * risk
+                tp_floor = entry_px + min_rr * risk
                 tp = next((s for s in target_swings if s > entry_px and s >= tp_floor), tp_floor)
             else:
                 target_swings = sorted(float(x) for x in recent["low"].tolist())
-                tp_floor = entry_px - 1.5 * risk
+                tp_floor = entry_px - min_rr * risk
                 tp = next((s for s in reversed(target_swings) if s < entry_px and s <= tp_floor), tp_floor)
             rr = (tp - entry_px) / risk if cand_dir == "long" else (entry_px - tp) / risk
-            if rr < 1.5:
+            if rr < min_rr:
+                continue
+            if m1_hh and not _m1_hh_supreme(entry.iloc[max(0, i - 8): i + 1],
+                                            cand_dir, m1_hh_bars):
                 continue
             exit_model = BoomExit(direction=cand_dir, entry=entry_px, sl=sl, tp=tp, rr=rr)
             high_prob = len(signals)  # count of valid signals (0..4)
@@ -327,14 +433,14 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
 
             if direction == "bull":
                 target_swings = sorted(float(x) for x in recent["high"].tolist())
-                tp_floor = entry_px + 1.5 * risk
+                tp_floor = entry_px + min_rr * risk
                 tp = next((s for s in target_swings if s > entry_px and s >= tp_floor), tp_floor)
             else:
                 target_swings = sorted(float(x) for x in recent["low"].tolist())
-                tp_floor = entry_px - 1.5 * risk
+                tp_floor = entry_px - min_rr * risk
                 tp = next((s for s in reversed(target_swings) if s < entry_px and s <= tp_floor), tp_floor)
             rr = (tp - entry_px) / risk if cand_dir == "long" else (entry_px - tp) / risk
-            if rr < 1.5:
+            if rr < min_rr:
                 continue
             exit_model = BoomExit(
                 direction=cand_dir,
@@ -417,6 +523,7 @@ def run_boom(h1, m15=None, m5=None, marks=None, wait_min: int = 5,
             pnl_r=pnl_r,
             high_prob=high_prob,
         ))
+        traded_marks.add(curr_mark_ts)
     return trades
 
 

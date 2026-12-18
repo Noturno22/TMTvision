@@ -1,0 +1,91 @@
+@import 'tailwindcss';
+
+@theme {
+  /* design system — TMT/ui/DESIGN-SYSTEM.md */
+  --color-bg: #0a0a14;
+  --color-panel: #1a1a2e;
+  --color-panel2: #1f2937;
+  --color-line: #2c2c5e;
+  --color-up: #16a43a;
+  --color-down: #ef4444;
+  --color-warn: #ffc915;
+  --color-accent: #108bb1;
+  --color-live: #0bdf19;
+  --color-muted: #9ca3af;
+  --color-body: #e5e7eb;
+
+  --font-display: 'Space Grotesk', 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .card {
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+  }
+  .pill {
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .input {
+    background-color: #0f0f1c;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    padding: 0.4rem 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: #fff;
+    outline: none;
+  }
+  .input:focus {
+    border-color: var(--color-accent);
+  }
+  .btn {
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition:
+      filter 0.15s,
+      opacity 0.15s;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn:not(:disabled):hover {
+    filter: brightness(1.15);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2c2c5e;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

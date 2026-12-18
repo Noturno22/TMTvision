@@ -44,7 +44,9 @@ enum LogEventType
    EVENT_STRUCTURE_BLOCK,
    EVENT_EMERGENCY_SHUTDOWN,
    EVENT_ERROR,
-   EVENT_HEARTBEAT
+   EVENT_HEARTBEAT,
+   EVENT_AI_GATE,
+   EVENT_AI_PAUSED
 };
 
 // Risk engine state
@@ -53,7 +55,8 @@ enum RiskState
    RISK_NORMAL,
    RISK_DAILY_BLOCKED,
    RISK_COOLDOWN,
-   RISK_EMERGENCY
+   RISK_EMERGENCY,
+   RISK_WEEKLY_BLOCKED
 };
 
 // Session flags (bitmask)
@@ -121,6 +124,7 @@ struct TradeSignal
    double     takeProfit;
    double     rrRatio;
    bool       highProb;   // all confirmation layers agree (BOOM cycle gate)
+   int        confidence; // 0..N confluence/quality score (sizing, no hard veto)
    string     reason;
 };
 
@@ -149,13 +153,30 @@ struct RiskDecision
 #define MAX_REASON_LEN    256
 #define MAX_LOG_LINE      1024
 
-// BOOM split-entry magic numbers: one setup opens two legs sharing the
-// same SL, each with its own TP. LONG is the primary/series leg; SCALP is
-// closed at ~1R and is never managed (no break-even / trailing). CYCLE is
-// the millisecond/short-cycle third leg (~0.3R) on high-probability setups.
-#define BOOM_LONG_MAGIC   123456
-#define BOOM_SCALP_MAGIC  123457
-#define BOOM_CYCLE_MAGIC  123458
+// Magic numbers por estrategia/perna (separados para medir PnL por estrategia)
+#define BOOM_LONG_MAGIC      123456
+#define BOOM_SCALP_MAGIC    123457
+#define BOOM_CYCLE_MAGIC    123458
+#define HFT_MAGIC           123459
+#define HFT_SWING_MAGIC     123465
+#define MA_CROSS_MAGIC      123460
+#define MEAN_REVERSION_MAGIC 123461
+#define AURUM_MAGIC         123462
+#define PULLBACK_MAGIC      123463
+#define GANN_MAGIC          123464
+
+inline bool IsRobotMagic(const long m)
+{
+   return (m == BOOM_LONG_MAGIC || m == BOOM_SCALP_MAGIC || m == BOOM_CYCLE_MAGIC ||
+           m == HFT_MAGIC || m == HFT_SWING_MAGIC || m == MA_CROSS_MAGIC ||
+           m == MEAN_REVERSION_MAGIC || m == AURUM_MAGIC || m == PULLBACK_MAGIC ||
+           m == GANN_MAGIC);
+}
+
+inline bool IsHftMagic(const long m)
+{
+   return (m == HFT_MAGIC || m == HFT_SWING_MAGIC);
+}
 
 // Invalid/ sentinel values
 #ifndef INVALID_HANDLE

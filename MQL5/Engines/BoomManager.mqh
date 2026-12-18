@@ -48,6 +48,7 @@ private:
    bool     m_scalpDone;        // scalp leg closed (TP or SL)
    bool     m_protectionOn;     // scalp hit TP -> manage the long leg
    int      m_addOns;
+   bool     m_entriesEnabled;   // dashboard master switch (no new opens when false)
 
    // Millisecond cycle (3rd leg on high-prob sets)
    bool     m_cycleEnabled;
@@ -56,6 +57,7 @@ private:
    bool     m_seriesHighProb;   // this series opened on a high-prob signal
    double   m_setupRisk;        // initial risk (price) of the long leg
    datetime m_lastCycleBar;     // last M5 close an open cycle was placed on
+   datetime m_lastEntryBar;     // last entry-TF bar the expensive analysis ran on
 
 public:
    CBoomManager(IMarketDataProvider *market, IRiskManager *risk,
@@ -77,12 +79,14 @@ public:
       m_scalpDone    = false;
       m_protectionOn = false;
       m_addOns       = 0;
+      m_entriesEnabled = true;
       m_cycleEnabled  = false;
       m_cycleTargetR  = 0.3;
       m_cycleLotMult  = 1.0;
       m_seriesHighProb = false;
       m_setupRisk     = 0.0;
       m_lastCycleBar  = 0;
+      m_lastEntryBar  = 0;
       m_trade.SetExpertMagicNumber(BOOM_LONG_MAGIC);
       BoomMarks(m_marks);
    }
@@ -97,6 +101,11 @@ public:
       m_windowMax   = (windowMax > windowMin) ? windowMax : windowMin;
       m_holdbackMin = holdbackMin;
       m_minRR       = minRR;
+   }
+
+   void SetEntriesEnabled(const bool enabled)
+   {
+      m_entriesEnabled = enabled;
    }
 
    //+------------------------------------------------------------------+
@@ -128,7 +137,9 @@ public:
       OnEntryInternal();
    }
 
-   // Decision loop. Call once per closed M5 bar while in BOOM mode.
+   // Decision loop. Cheap checks run per tick; the expensive analysis
+   // (2x GetRates + RSI/SMA + ManageCycle + Decide) runs once per new
+   // entry-TF bar only.
    void ManageOpenPositions()
    {
       if(!SeriesOpen())
@@ -141,6 +152,7 @@ public:
          m_addOns          = 0;
          m_seriesHighProb  = false;
          m_setupRisk       = 0.0;
+         m_lastEntryBar    = 0;
          return;
       }
 
@@ -155,6 +167,24 @@ public:
             m_zoneTop    = zt;
          }
       }
+
+      //--- Scalp leg resolution: once it closes, decide whether the long
+      //    leg gets protected (BE + wide trailing) or left to its own SL/TP.
+      //    Protection is only switched ON when the scalp closed in profit.
+      //    Cheap position scan per tick; history scan only on the close.
+      if(!m_scalpDone && !ScalpOpen())
+      {
+         m_scalpDone    = true;
+         m_protectionOn = LastScalpWin();
+         Print("[BoomManager] scalp leg closed; long protection ",
+               (m_protectionOn ? "ON (BE + wide trailing)" : "OFF"));
+      }
+
+      //--- Expensive block: one run per new entry-TF bar
+      datetime entryBar = m_market.BarOpen(m_entry.EntryTF());
+      if(entryBar == m_lastEntryBar)
+         return;
+      m_lastEntryBar = entryBar;
 
       //--- analysis TF drives the continue/retreat/reverse decision
       MqlRates analysis[];
@@ -172,17 +202,6 @@ public:
       if(!m_market.GetRates(m_entry.EntryTF(), entry, 260))
          return;
 
-      //--- Scalp leg resolution: once it closes, decide whether the long
-      //    leg gets protected (BE + wide trailing) or left to its own SL/TP.
-      //    Protection is only switched ON when the scalp closed in profit.
-      if(!m_scalpDone && !ScalpOpen())
-      {
-         m_scalpDone    = true;
-         m_protectionOn = LastScalpWin();
-         Print("[BoomManager] scalp leg closed; long protection ",
-               (m_protectionOn ? "ON (BE + wide trailing)" : "OFF"));
-      }
-
       //--- Millisecond cycle: re-enter on each new M5 bar while the
       //    high-probability main series keeps running.
       if(m_cycleEnabled && m_seriesHighProb)
@@ -198,7 +217,7 @@ public:
       if(action == "retreat" || action == "reverse")
       {
          CloseSeries();
-         if(action == "reverse")
+         if(action == "reverse" && m_entriesEnabled)
             AddOnOrReverse();       // opens opposite direction
          m_active          = false;
          m_dir             = "";
@@ -211,7 +230,7 @@ public:
       }
       else if(action == "continue")
       {
-         if(m_addOns < m_maxAddOns)
+         if(m_entriesEnabled && m_addOns < m_maxAddOns)
             AddOnOrReverse();       // add-on, same direction
       }
    }
@@ -229,12 +248,13 @@ private:
       m_dir          = d;
       m_zoneBottom   = zb;
       m_zoneTop      = zt;
-      m_scalpDone    = false;
+      m_scalpDone    = !ScalpOpen();      // no scalp leg (single-long) -> already resolved
       m_protectionOn = false;
       m_addOns       = 0;
       m_seriesHighProb = m_entry.GetLastHighProb();
       m_setupRisk    = 0.0;
       m_lastCycleBar = 0;
+      m_lastEntryBar = 0;   // evaluate the fresh series on the next tick
       for(int i = PositionsTotal() - 1; i >= 0; i--)
       {
          ulong ticket = PositionGetTicket(i);
@@ -398,6 +418,8 @@ private:
    //+------------------------------------------------------------------+
    void ManageCycle(MqlRates &m5[])
    {
+      if(!m_entriesEnabled)
+         return;
       if(!SeriesOpen() || CycleOpen())
          return;
       if(m_setupRisk <= 0.0)
@@ -530,6 +552,8 @@ private:
    //+------------------------------------------------------------------+
    bool AddOnOrReverse()
    {
+      if(!m_entriesEnabled)
+         return false;
       string dir = m_active ? m_dir : ((m_dir == "long") ? "short" : "long");
       TradeSignal sig;
       if(!m_entry.EvaluateNow(dir, sig))

@@ -16,7 +16,16 @@ class IAIDecisionLayer
 {
 public:
    virtual ~IAIDecisionLayer() {}
-   
+
+   virtual void SetEnabled(const bool enabled) = 0;
+
+   // Status (para BuildStatusJson) — defaults p/ implementacoes sem rede
+   virtual bool    GetEnabled()    const { return false; }
+   virtual string  LastError()     const { return ""; }
+   virtual double  LastLatencyMs() const { return 0.0; }
+   virtual string  LastModel()     const { return ""; }
+   virtual double  LastScore()     const { return 0.0; }
+
    // Approve or reject a trade signal
    virtual bool Approve(MarketSnapshot &snap, TrendContext &trend, TradeSignal &signal) = 0;
    

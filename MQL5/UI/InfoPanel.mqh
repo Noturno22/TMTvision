@@ -15,21 +15,21 @@
 //+------------------------------------------------------------------+
 //| Panel palette (deep slate + gold, low saturation)                |
 //+------------------------------------------------------------------+
-#define PANEL_BG C'0B0F16'
-#define PANEL_BG_HOT C'160F0F'
-#define PANEL_HEADER C'111724'
-#define PANEL_BORDER C'263350'
-#define PANEL_BORDER_HOT C'6B3131'
-#define PANEL_DIVIDER C'1A2433'
-#define PANEL_LINE C'212D42'
-#define PANEL_GOLD C'DFB56D'
-#define PANEL_ACCENT C'6E9BFF'
-#define PANEL_SECTION C'9FB2D8'
-#define PANEL_TITLE C'EDF2F8'
-#define PANEL_SUB C'7A8699'
-#define PANEL_OK C'49D99B'
-#define PANEL_NEG C'FF6B6B'
-#define PANEL_WARN C'F0B04C'
+#define PANEL_BG C'11,15,22'
+#define PANEL_BG_HOT C'22,15,15'
+#define PANEL_HEADER C'17,23,36'
+#define PANEL_BORDER C'38,51,80'
+#define PANEL_BORDER_HOT C'107,49,49'
+#define PANEL_DIVIDER C'26,36,51'
+#define PANEL_LINE C'33,45,66'
+#define PANEL_GOLD C'223,181,109'
+#define PANEL_ACCENT C'110,155,255'
+#define PANEL_SECTION C'159,178,216'
+#define PANEL_TITLE C'237,242,248'
+#define PANEL_SUB C'122,134,153'
+#define PANEL_OK C'73,217,155'
+#define PANEL_NEG C'255,107,107'
+#define PANEL_WARN C'240,176,76'
 #define PANEL_TEXT C'255,255,255'
 
 #define PANEL_MAX_ROWS 40
@@ -95,6 +95,12 @@ private:
    bool  m_hasHeader;
    color m_ledClr;
 
+   // Object-name bookkeeping: names drawn in the previous frame (m_live)
+   // and in the current frame (m_frame). Commit deletes only names that
+   // are no longer drawn — never ObjectsDeleteAll per frame.
+   string m_live[];
+   string m_frame[];
+
    //+------------------------------------------------------------------+
    //| Measure text size with a specific font (fallback = estimate)     |
    //+------------------------------------------------------------------+
@@ -122,6 +128,7 @@ private:
    void SetRect(const string name, const int x, const int y, const int w, const int h,
                 const color bg, const color border, const bool back)
    {
+      TrackName(name);
       if(ObjectFind(0, name) < 0)
       {
          ObjectCreate(0, name, OBJ_RECTANGLE_LABEL, 0, 0, 0);
@@ -148,6 +155,7 @@ private:
                  const color clr, const int anchor, const int fsize, const bool bold,
                  const string fontName = "")
    {
+      TrackName(name);
       string font = fontName;
       if(font == "")
          font = bold ? m_fontUIBold : m_fontUI;
@@ -179,6 +187,16 @@ private:
       m_rows[m_n].clr  = clr;
       m_rows[m_n].y    = 0;
       m_n++;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Record an object name drawn in the current frame                  |
+   //+------------------------------------------------------------------+
+   void TrackName(const string name)
+   {
+      const int n = ArraySize(m_frame);
+      ArrayResize(m_frame, n + 1);
+      m_frame[n] = name;
    }
 
 public:
@@ -239,7 +257,8 @@ public:
       if(m_n == 0)
          return;
 
-      ObjectsDeleteAll(0, m_prefix);
+      // Start a fresh frame bookkeeping list; stale names are pruned below.
+      ArrayResize(m_frame, 0);
 
       //--- Pass 1: vertical layout -----------------------------------
       int cursor = m_y0 + m_padY;
@@ -359,9 +378,13 @@ public:
             case P_ROW_SECTION:
                SetRect(nm + "s", m_x + m_padX - 7, m_rows[i].y + 3, 3, m_lineH - 6,
                        PANEL_ACCENT, PANEL_ACCENT, true);
-               SetLabel(nm, StringToUpper(m_rows[i].key), m_x + m_padX,
-                        m_rows[i].y + (m_lineH - m_keyH[i]) / 2,
-                        PANEL_SECTION, ANCHOR_LEFT_UPPER, m_fontSize, true);
+               {
+                  string sec = m_rows[i].key;
+                  StringToUpper(sec);
+                  SetLabel(nm, sec, m_x + m_padX,
+                           m_rows[i].y + (m_lineH - m_keyH[i]) / 2,
+                           PANEL_SECTION, ANCHOR_LEFT_UPPER, m_fontSize, true);
+               }
                break;
             case P_ROW_ROW:
                {
@@ -410,6 +433,25 @@ public:
                   chipX + chipPad + chipLed + 5, chipY + (chipH - chipTxtH) / 2,
                   m_ledClr, ANCHOR_LEFT_UPPER, 7, true);
       }
+
+      //--- Prune stale objects (drawn last frame, not this one) --------
+      // Replaces the old ObjectsDeleteAll(0, m_prefix) + full rebuild:
+      // only vanished names (row indices >= m_n, header/chip removed...)
+      // are deleted; everything else is updated in place above.
+      for(int li = 0; li < ArraySize(m_live); li++)
+      {
+         bool stillDrawn = false;
+         for(int fi = 0; fi < ArraySize(m_frame); fi++)
+         {
+            if(m_frame[fi] == m_live[li]) { stillDrawn = true; break; }
+         }
+         if(!stillDrawn)
+            ObjectDelete(0, m_live[li]);
+      }
+      const int nLive = ArraySize(m_frame);
+      ArrayResize(m_live, nLive);
+      for(int ci = 0; ci < nLive; ci++)
+         m_live[ci] = m_frame[ci];
 
       ChartRedraw(0);
    }

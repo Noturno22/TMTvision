@@ -1,1 +1,0 @@
-// Live P&L component.

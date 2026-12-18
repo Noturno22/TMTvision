@@ -1,0 +1,51 @@
+ Docs/status/ANALISE-CURVA-ZONEMAP-20261217.md 
+
+ O mapa desenhado é o nosso segredo chamase-se TMT devemos
+  confiar nele com certeza ele é magico e funciona 
+  ( ele é o otivo desse bot, precisamos mesmo é ensinar o 
+  bot a se comportar dentros do mapa entre as zonas, essa deve
+   ser a realidade dimencional das velas (do mercado) e nosso 
+   bot conhece e aprede cada reação como os nossas imagem para 
+   tirar zonas e de treino, ele deve trainar e estudar muito 
+   esse mundo tridimencional que é o nosso mapa ( diagonais, 
+   resistencia , suportes, intercepções ( que horiginal boomns
+    de grandes movimentos) como areagir aos toque nas linhas 
+    diagonais , quais melhores resintencia ou suporte ) nosso
+     bot dever ser realmente inteligente e procional e temos 
+     todo tempo para aprimora-lo a nivél maxímo !
+
+
+ visionMap supera (Gann/HFT/Aurum/BOOM)
+ 
+ - HANDOFF-HEUR-GATES-2026-12-17.md — banner STATUS 2026-12-18 no topo (gates 1–2 = DROP, 132 passed, artefatos novos) e §9 atualizado: retomar no gate 3 ote
+- HEUR-GATES-20261217.md — tabela acumulada de vereditos + "Próxima ação" (Fib mínimo → DECISIONS.md antes de implementar)
+- DECISIONS.md D24 — definições congeladas dos gates e vereditos
+Próxima sessão: seguir direto no gate 3 (ote), ciclo: implementar → suíte → sweep_gates.py --gate ote --spread 0.20 → registro → gate 4. ?
+
+
+
+Retomar no gate 4 (ob_fvg): port aurum/structure.py::find_fvgs + boom/confluence.py::_ob_zone, definição mínima em DECISIONS.md antes do código, mesmo ciclo. Pendência opcional anotada: se o ote importar ao fim dos 7 gates, grade banda × perna com D25 amendado.
+
+
+ase 2a fechada — commit 2f50f84 em feature/boom-strategy.
+Feito e commitado (9 arquivos):
+- schemas.py: ZoneMap.nodes; data-contracts.md: §1 regra de nodes[], §2 linhas 23–25, §4 "25 features"
+- 9 testes novos: extractor (nodes com/sem calibração → price/time null, backfill add_nodes, HxV excluído) + map_context (causalidade/sinal do nó, nó sem time sempre elegível, cenário conhecido touch_h_200=3/touch_d_200=2 com recorte de range_lo, defaults, build_row)
+- Backfill: 268 nodes em zonemap_ref.json
+- ai.py: defaults das 3 colunas no _build_features legado
+- Adaptações grid_auto→zonemap em 3 arquivos de teste (sem elas a árvore commitada nem coleta — HEAD estava vermelho desde o checkpoint)
+backtest_compare.py revisto e NÃO commitado — o diff mistura 3 streams: meu map_context (1 linha), heur-gates (import de heur_gates.py no topo → arrastaria o módulo da outra sessão) e um --max-open/portfólio que não consta em nenhum handoff. Os 2 testes heur em test_no_lookahead.py ficaram fora do índice (worktree intacto); test_backtest_compare.py (só portfólio) também. Detalhado no handoff.
+Verificação (worktree temporário no commit, depois removido):
+- Worktree sujo: VisionMap 150, PythonAI 189
+- Árvore commitada: VisionMap 118, PythonAI 146 (deltas = testes untracked/outras sessões + magic/ untracked)
+Próximo do plano: Fase 2b (VisionMap/study/diagonais/), e decidir o destino dos streams heur-gates + portfólio.
+
+
+Salvo em VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md — decisões, estado medido, 6 fases com checkboxes e comandos.
+Retomada: Fase 1 (calibração própria da imagem, sem tocar D16/big view). 
+
+Retomar no gate 4 (ob_fvg): port aurum/structure.py::find_fvgs + boom/confluence.py::_ob_zone, definição mínima em DECISIONS.md antes do código, mesmo ciclo. Pendência opcional anotada: se o ote importar ao fim dos 7 gates, grade banda × perna com D25 amendado. 
+
+
+
+CONTINUACAO.md (secção «2.ª ronda» + pendentes 1–13). WhatsApp CDP pode estar aberto — se terminar: node FilmesConteudo/scripts/abrir/whatsapp.js.

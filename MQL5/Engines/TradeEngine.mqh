@@ -11,6 +11,7 @@
 #include "..\Core\Types\Types.mqh"
 #include "..\Core\Interfaces\ITradeExecutor.mqh"
 #include "..\Core\Interfaces\IRiskManager.mqh"
+#include "..\Indicators\GannMap.mqh"
 #include <Trade\Trade.mqh>
 
 //+------------------------------------------------------------------+
@@ -30,7 +31,11 @@ private:
    double m_partialCloseRatio;
    double m_trailMinStepATR;
    int    m_atrHandle;
+   double m_atrNow;             // ATR cached for the current manage pass
    bool   m_manageEnabled;      // false while BOOM waits for the scalp TP
+   CGannMap *m_gannMap;         // optional: TP snap onto map lines
+   bool   m_snapTP;
+   bool   m_paperMode;
 
 public:
    //+------------------------------------------------------------------+
@@ -45,8 +50,12 @@ public:
       m_trailingATR        = 1.0;
       m_partialCloseRatio  = 0.5;
       m_trailMinStepATR    = 0.3;
-      m_atrHandle          = INVALID_HANDLE;
-      m_manageEnabled      = true;
+       m_atrHandle          = INVALID_HANDLE;
+       m_atrNow             = 0.0;
+       m_manageEnabled      = true;
+      m_gannMap            = NULL;
+      m_snapTP             = false;
+      m_paperMode          = false;
    }
    
    //+------------------------------------------------------------------+
@@ -82,6 +91,79 @@ public:
       m_manageEnabled = enabled;
    }
 
+   void SetPaperMode(const bool enabled)
+   {
+      m_paperMode = enabled;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Gann map TP snap (pull target onto the nearest map line ahead     |
+   //| that still pays at least the original 1R distance)                |
+   //+------------------------------------------------------------------+
+   void SetGannMap(CGannMap *map, const bool snapTP)
+   {
+      m_gannMap = map;
+      m_snapTP  = snapTP;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Dashboard emergency: close every BOOM position on this symbol.   |
+   //| Returns the number of positions actually closed.                  |
+   //+------------------------------------------------------------------+
+   int CloseAllPositions()
+   {
+      int closed = 0;
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket <= 0)
+            continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol)
+            continue;
+          const long magic = PositionGetInteger(POSITION_MAGIC);
+          if(!IsRobotMagic(magic))
+             continue;
+
+         if(m_trade.PositionClose(ticket))
+         {
+            closed++;
+            Print("[TradeEngine] Dashboard closeAll: #", ticket, " closed");
+         }
+         else
+         {
+            Print("[TradeEngine] Dashboard closeAll FAILED #", ticket,
+                  ": ", m_trade.ResultRetcodeDescription());
+         }
+      }
+      return closed;
+   }
+
+   int ClosePositionsByMagic(const long magic)
+   {
+      int closed = 0;
+      for(int i = PositionsTotal() - 1; i >= 0; i--)
+      {
+         ulong ticket = PositionGetTicket(i);
+         if(ticket == 0)
+            continue;
+         if(PositionGetString(POSITION_SYMBOL) != m_symbol)
+            continue;
+         if(PositionGetInteger(POSITION_MAGIC) != magic)
+            continue;
+         if(m_trade.PositionClose(ticket))
+         {
+            closed++;
+            Print("[TradeEngine] closed magic=", magic, " ticket=#", ticket);
+         }
+         else
+         {
+            Print("[TradeEngine] close FAILED magic=", magic, " ticket=#", ticket,
+                  ": ", m_trade.ResultRetcodeDescription());
+         }
+      }
+      return closed;
+   }
+
    //+------------------------------------------------------------------+
    //| ITradeExecutor: Execute a trade signal (primary/long leg)         |
    //+------------------------------------------------------------------+
@@ -104,10 +186,37 @@ public:
       double sl = NormalizeDouble(signal.stopLoss, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
       double tp = NormalizeDouble(signal.takeProfit, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
       double entry = NormalizeDouble(signal.entryPrice, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
+
+      if(m_snapTP && m_gannMap != NULL && m_gannMap.Valid() && tp > 0.0)
+      {
+         const double risk = MathAbs(entry - sl);
+         if(risk > 0.0)
+         {
+            const int    dir  = (signal.type == SIGNAL_BUY) ? +1 : -1;
+            const double need = entry + dir * risk;
+            double lv = 0.0, dd = 0.0; string nm = "";
+            m_gannMap.LineBeyond(need, m_gannMap.LastPos(), dir, lv, dd, nm);
+            const double pt = SymbolInfoDouble(m_symbol, SYMBOL_POINT);
+            if(lv > 0.0 && ((dir > 0 && lv < tp - pt) || (dir < 0 && lv > tp + pt)))
+               tp = NormalizeDouble(lv, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS));
+         }
+      }
       
       m_trade.SetExpertMagicNumber(magic);
       m_trade.SetDeviationInPoints(m_slippage);
       m_trade.SetTypeFilling(ORDER_FILLING_IOC);
+
+      if(m_paperMode)
+      {
+         Print("[TradeEngine] PAPER ", EnumToString(signal.type),
+               " Lots: ", DoubleToString(lotSize, 2),
+               " Entry: ", DoubleToString(entry, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS)),
+               " SL: ", DoubleToString(sl, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS)),
+               " TP: ", DoubleToString(tp, (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS)),
+               " Magic: ", magic,
+               " Reason: ", signal.reason);
+         return true;
+      }
       
       bool result = false;
       
@@ -137,33 +246,41 @@ public:
    //+------------------------------------------------------------------+
    //| ITradeExecutor: Manage all open positions                        |
    //+------------------------------------------------------------------+
-   void ManageOpenPositions() override
-   {
-      // BOOM: management stays off until the scalp leg reaches its TP.
-      if(!m_manageEnabled)
-         return;
+    void ManageOpenPositions() override
+    {
+       // BOOM: management stays off until the scalp leg reaches its TP.
+       if(!m_manageEnabled)
+          return;
 
-      for(int i = PositionsTotal() - 1; i >= 0; i--)
-      {
-         ulong ticket = PositionGetTicket(i);
-         if(ticket <= 0) continue;
-         
-         if(PositionGetString(POSITION_SYMBOL) != m_symbol)
-            continue;
+       // One CopyBuffer per pass, shared by every position below.
+       m_atrNow = GetATRValue();
+       if(m_atrNow <= 0)
+          return;
 
-         // The scalp and millisecond-cycle legs run untouched to their TP/SL.
-         if(PositionGetInteger(POSITION_MAGIC) == BOOM_SCALP_MAGIC)
-            continue;
-         if(PositionGetInteger(POSITION_MAGIC) == BOOM_CYCLE_MAGIC)
-            continue;
-         
-         long type = PositionGetInteger(POSITION_TYPE);
-         if(type == POSITION_TYPE_BUY)
-            ManageLongPosition(ticket);
-         else if(type == POSITION_TYPE_SELL)
-            ManageShortPosition(ticket);
-      }
-   }
+       for(int i = PositionsTotal() - 1; i >= 0; i--)
+       {
+          ulong ticket = PositionGetTicket(i);
+          if(ticket <= 0) continue;
+          
+          if(PositionGetString(POSITION_SYMBOL) != m_symbol)
+             continue;
+
+          // The scalp and millisecond-cycle legs run untouched to their TP/SL.
+          if(PositionGetInteger(POSITION_MAGIC) == BOOM_SCALP_MAGIC)
+             continue;
+          if(PositionGetInteger(POSITION_MAGIC) == BOOM_CYCLE_MAGIC)
+             continue;
+          // HFT legs run purely on their tight SL/TP (no BE/trailing churn).
+          if(PositionGetInteger(POSITION_MAGIC) == HFT_MAGIC)
+             continue;
+          
+          long type = PositionGetInteger(POSITION_TYPE);
+          if(type == POSITION_TYPE_BUY)
+             ManageLongPosition(ticket);
+          else if(type == POSITION_TYPE_SELL)
+             ManageShortPosition(ticket);
+       }
+    }
    
    //+------------------------------------------------------------------+
    //| Check and apply breakeven                                        |
@@ -193,16 +310,16 @@ private:
    //+------------------------------------------------------------------+
    //| Manage a long position                                           |
    //+------------------------------------------------------------------+
-   void ManageLongPosition(ulong ticket)
-   {
-      double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
-      double currentSL = PositionGetDouble(POSITION_SL);
-      double currentTP = PositionGetDouble(POSITION_TP);
-      double volume    = PositionGetDouble(POSITION_VOLUME);
-      double bid       = SymbolInfoDouble(m_symbol, SYMBOL_BID);
-      double atr       = GetATRValue();
-      
-      if(atr <= 0) return;
+    void ManageLongPosition(ulong ticket)
+    {
+       double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
+       double currentSL = PositionGetDouble(POSITION_SL);
+       double currentTP = PositionGetDouble(POSITION_TP);
+       double volume    = PositionGetDouble(POSITION_VOLUME);
+       double bid       = SymbolInfoDouble(m_symbol, SYMBOL_BID);
+       double atr       = m_atrNow;   // cached per pass in ManageOpenPositions
+       
+       if(atr <= 0) return;
       
       double profitPoints = bid - openPrice;
       double triggerLevel = atr * m_breakevenTriggerATR;
@@ -236,15 +353,15 @@ private:
    //+------------------------------------------------------------------+
    //| Manage a short position                                          |
    //+------------------------------------------------------------------+
-   void ManageShortPosition(ulong ticket)
-   {
-      double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
-      double currentSL = PositionGetDouble(POSITION_SL);
-      double currentTP = PositionGetDouble(POSITION_TP);
-      double ask       = SymbolInfoDouble(m_symbol, SYMBOL_ASK);
-      double atr       = GetATRValue();
-      
-      if(atr <= 0) return;
+    void ManageShortPosition(ulong ticket)
+    {
+       double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
+       double currentSL = PositionGetDouble(POSITION_SL);
+       double currentTP = PositionGetDouble(POSITION_TP);
+       double ask       = SymbolInfoDouble(m_symbol, SYMBOL_ASK);
+       double atr       = m_atrNow;   // cached per pass in ManageOpenPositions
+       
+       if(atr <= 0) return;
       
       double profitPoints = openPrice - ask;
       double triggerLevel = atr * m_breakevenTriggerATR;

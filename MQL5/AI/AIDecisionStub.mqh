@@ -19,7 +19,9 @@ class CAIDecisionStub : public IAIDecisionLayer
 public:
    CAIDecisionStub() {}
    ~CAIDecisionStub() {}
-   
+
+   void SetEnabled(const bool enabled) override {}
+
    // Always approve in v1.0
    bool Approve(MarketSnapshot &snap, TrendContext &trend, TradeSignal &signal) override
    {

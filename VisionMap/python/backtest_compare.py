@@ -37,7 +37,8 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
         sys.path.insert(0, str(_p))
 
 from VisionMap.python.market_data import atr as atr_series
-from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder
+from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder, map_context
+from VisionMap.python.heur_gates import GATES, apply_gates, build_gate_contexts
 from VisionMap.python.labels import (
     LABEL_REJECT,
     N_LABEL_BARS,
@@ -271,10 +272,20 @@ def gen_mode_oracle(m15: pd.DataFrame, source, atr: np.ndarray, *,
 
 
 def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
-                       builder: FeatureBuilder) -> list[Signal]:
+                       builder: FeatureBuilder, *,
+                       gates: tuple[str, ...] = (),
+                       gate_ctxs: dict | None = None) -> list[Signal]:
     """Causal (variante vencedora R1 do sweep 2): zona a <=1.0*ATR com
     toque recente (touch_count_50 >= 1, bars_since_touch <= 12) +
-    confirmacao de vela de reacao na linha (`_reaction`)."""
+    confirmacao de vela de reacao na linha (`_reaction`).
+
+    `gates` (HANDOFF-HEUR-GATES): filtro AND sobre a R1 — o sinal da R1
+    so entra se TODOS os gates passarem na direcao escolhida; a regra R1
+    nunca e substituida (gated ⊆ pure por construcao; o gate nao tenta o
+    outro lado). `gate_ctxs` permite reaproveitar o pre-computo.
+    """
+    if gates and gate_ctxs is None:
+        gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder)
     n = len(m15)
     closes = builder.close
     opens = m15["open"].to_numpy(float)
@@ -305,6 +316,7 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                     and stats["bars_since_touch"] <= HEUR_MAX_BARS_SINCE):
                 cands.append((d, lv, z))
         sig = None
+        sig_z = None
         below = [t for t in cands if t[0] > 0]
         if below:
             d, lv, z = max(below, key=lambda t: t[0])  # maior d = mais distante
@@ -312,6 +324,7 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                 sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
                 if sig is not None:
                     sig.source = z.source
+                    sig_z = z
         if sig is None:
             above = [t for t in cands if t[0] < 0]
             if above:
@@ -320,6 +333,11 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                     sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
                     if sig is not None:
                         sig.source = z.source
+                        sig_z = z
+        if sig is not None and gates and not apply_gates(
+                gates, gate_ctxs, i, sig.direction, zone=sig_z,
+                level=sig.level):
+            sig = None
         if sig is not None:
             sigs.append(sig)
     return sigs
@@ -363,6 +381,7 @@ def _model_candidates(m15: pd.DataFrame, source, atr: np.ndarray,
         prices = [p for _lid, p, _kind, _ratio in lines]
         close = float(closes[i])
         bar_feats = builder.bar_features(i)
+        bar_feats.update(map_context(source, builder, i))
         confluence = builder.confluence_features(i, lines)
         step = source.step_at(i)
         cands = []
@@ -450,28 +469,29 @@ def filter_source(signals: list[Signal], source: str) -> list[Signal]:
 
 #-- simulador (idêntico p/ todos os modos) -----------------------------------
 def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
-             spread: float = 0.0, commission_r: float = 0.0) -> ModeResult:
-    """Posição única por vez; saídas: SL/TP (SL vence empate) ou time-stop.
-
-    Custos por trade (em R): `spread / risk` (pagos na entrada, em preço)
-    + `commission_r`. As métricas são LÍQUIDAS; `r` bruto fica no Trade.
+             spread: float = 0.0, commission_r: float = 0.0,
+             max_open: int = 1) -> ModeResult:
+    """Simula trades. max_open=1 preserva comportamento original (1 posição por vez).
+    max_open>1 habilita portfólio: múltiplas posições simultâneas com guardrails
+    (1 por zona, sem duplicar direção na mesma zona).
     """
     n = len(m15)
     highs = m15["high"].to_numpy(float)
     lows = m15["low"].to_numpy(float)
     closes = m15["close"].to_numpy(float)
-    by_bar: dict[int, Signal] = {}
+    by_bar: dict[int, list[Signal]] = {}
     for s in signals:
-        by_bar.setdefault(s.entry_bar, s)
+        by_bar.setdefault(s.entry_bar, []).append(s)
 
     result = ModeResult(mode=mode)
-    open_sig: Signal | None = None
-    entry_bar = -1
+    open_positions: list[tuple[Signal, int]] = []  # (signal, entry_bar)
 
     def _close(pos: Signal, j: int, price: float, reason: str) -> None:
         risk = pos.entry - pos.sl if pos.direction > 0 else pos.sl - pos.entry
+        if risk <= 0:
+            return
         r = pos.direction * (price - pos.entry) / risk
-        cost = (spread / risk if risk > 0 else 0.0) + commission_r
+        cost = (spread / risk) + commission_r
         result.trades.append(Trade(
             mode=mode, direction=pos.direction, entry_bar=pos.entry_bar,
             entry=pos.entry, sl=pos.sl, tp=pos.tp, zone_id=pos.zone_id,
@@ -480,34 +500,40 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
             r_net=float(r - cost),
         ))
 
+    max_open = max(1, int(max_open))
     for i in range(n):
-        #-- saídas da posição aberta (barra posterior à entrada)
-        if open_sig is not None and i > entry_bar:
+        still_open: list[tuple[Signal, int]] = []
+        for open_sig, entry_bar in open_positions:
+            if i <= entry_bar:
+                still_open.append((open_sig, entry_bar))
+                continue
             d, sl, tp = open_sig.direction, open_sig.sl, open_sig.tp
             hit_sl = lows[i] <= sl if d > 0 else highs[i] >= sl
             hit_tp = highs[i] >= tp if d > 0 else lows[i] <= tp
             if hit_sl:
                 _close(open_sig, i, sl, "sl")
-                open_sig = None
             elif hit_tp:
                 _close(open_sig, i, tp, "tp")
-                open_sig = None
             elif i - entry_bar >= MAX_HOLD_BARS:
                 _close(open_sig, i, float(closes[i]), "time")
-                open_sig = None
+            else:
+                still_open.append((open_sig, entry_bar))
+        open_positions = still_open
 
-        #-- nova entrada (fechamento da barra i)
-        if open_sig is None and i in by_bar:
-            s = by_bar[i]
-            if i < n - 1:
-                open_sig = s
-                entry_bar = i
+        if i in by_bar and len(open_positions) < max_open and i < n - 1:
+            open_keys = {(p.zone_id, p.direction) for p, _ in open_positions}
+            for s in by_bar[i]:
+                if len(open_positions) >= max_open:
+                    break
+                key = (s.zone_id, s.direction)
+                if key in open_keys:
+                    continue
+                open_positions.append((s, i))
+                open_keys.add(key)
 
-    # marcação a mercado do que sobrou
-    if open_sig is not None:
+    for open_sig, _entry_bar in open_positions:
         _close(open_sig, n - 1, float(closes[-1]), "eod")
 
-    #-- métricas (líquidas de custos)
     rs = [t.r_net for t in result.trades]
     result.total_r_gross = float(sum(t.r for t in result.trades))
     result.cost_total_r = float(sum(t.cost_r for t in result.trades))
@@ -606,6 +632,8 @@ def render_report(results: list[ModeResult], meta: dict,
         f"- Confluencia minima (A): {meta['min_confluence']}",
         f"- Score minimo (C): {meta.get('model_min_score')}",
         f"- Reacao de vela exigida (C): {meta.get('model_reaction', False)}",
+        "- Gates heur (AND na R1): "
+        + (", ".join(meta.get("heur_gates") or []) or "nenhum (R1 pura)"),
     ]
 
     if sweep:
@@ -685,9 +713,20 @@ def main(argv=None) -> int:
     ap.add_argument("--source", choices=("zonemap", "all"),
                     default="all",
                     help="restringe sinais/trades a uma fonte de zonas")
+    ap.add_argument("--heur-gate", default="",
+                    help="gates AND sobre a R1 (ex.: liq_sweep); "
+                         "vazio = R1 pura (default)")
+    ap.add_argument("--max-open", type=int, default=1,
+                    help="portfólio: max posições simultâneas (1=desligado/original)")
     ap.add_argument("--report", default=None,
                     help="caminho do .md do relatorio (default: Docs/status/BACKTEST-COMPARE-<data>.md)")
     args = ap.parse_args(argv)
+
+    gates = tuple(g.strip() for g in args.heur_gate.split(",") if g.strip())
+    bad = [g for g in gates if g not in GATES]
+    if bad:
+        ap.error(f"gate desconhecido: {','.join(bad)} "
+                 f"(disponiveis: {','.join(sorted(GATES))})")
 
     if args.refresh:
         import MetaTrader5 as mt5
@@ -708,11 +747,13 @@ def main(argv=None) -> int:
     print(f"M15: {len(m15)} barras {m15.index[0]} -> {m15.index[-1]}",
           file=sys.stderr)
     cost = dict(spread=args.spread, commission_r=args.commission_r)
+    gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder)
     signals = {
         MODE_A: gen_mode_a(m15, source, atr,
                           min_confluence=args.min_confluence),
         MODE_B_ORACLE: gen_mode_oracle(m15, source, atr, n_label=args.n_label),
-        MODE_B_HEUR: gen_mode_heuristic(m15, source, atr, builder),
+        MODE_B_HEUR: gen_mode_heuristic(m15, source, atr, builder,
+                                        gates=gates, gate_ctxs=gate_ctxs),
     }
     cand_by_bar = None
     if not args.no_model:
@@ -726,7 +767,8 @@ def main(argv=None) -> int:
     mode_order = [MODE_A, MODE_B_ORACLE, MODE_B_HEUR] + ([MODE_C_MODEL] if MODE_C_MODEL in signals else [])
     if args.source != "all":
         signals = {m: filter_source(s, args.source) for m, s in signals.items()}
-    results = [simulate(m, signals[m], m15, **cost) for m in mode_order]
+    max_open = max(1, int(args.max_open))
+    results = [simulate(m, signals[m], m15, max_open=max_open, **cost) for m in mode_order]
 
     sweep: list[tuple[float, ModeResult]] = []
     if cand_by_bar is not None and args.sweep.strip():
@@ -766,6 +808,7 @@ def main(argv=None) -> int:
         "source_counts": src_counts,
         "source_filter": args.source,
         "n_label_bars": args.n_label,
+        "heur_gates": list(gates),
     }
 
     report = render_report(results, meta, sweep=sweep)

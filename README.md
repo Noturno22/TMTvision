@@ -185,13 +185,17 @@ Quan5/
 ├── Docs/                              # Documentação
 │   ├── Architecture.md
 │   ├── ModuleContracts.md
-│   └── RiskRules.md
+│   ├── RiskRules.md
+│   ├── notes/                         # Notas de pesquisa / scratch
+│   └── status/                        # STATUS, HANDOFF e checklist operacional
 │
 ├── Backtests/                         # Resultados de backtest
 │   ├── Reports/                       # Relatórios HTML/PDF gerados
 │   └── Data/                          # Exportações de dados tick/barra históricos
 │
+├── William/                           # Pesquisa WD-GANN (Gann, BOOM)
 ├── MT5_Robot_Architecture.md          # Referência de arquitetura autoritativa
+├── CLOCK.md                           # Marks do relógio BOOM (dado de runtime)
 └── README.md                          # Este arquivo
 ```
 

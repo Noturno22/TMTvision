@@ -1,1 +1,127 @@
-# FastAPI application entry.
+﻿"""FastAPI application �?" Quan5 dashboard backend.
+
+Run (from the PythonAI folder):
+    .venv\\Scripts\\python.exe -m uvicorn api.app:app --host 127.0.0.1 --port 8000
+"""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from api.config import load_config, resolve_path
+from api.context import ctx
+from api.events import EventRing, tcp_event_server
+from api.routes import ai as ai_routes
+from api.routes import config as config_routes
+from api.routes import control, history, logs, status
+from api.routes import source as source_routes
+
+_STATUS_INTERVAL = 1.0
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    cfg = load_config()
+    ctx.init_from_config(cfg)
+    ctx.events = EventRing()
+    ai_routes.warmup()
+
+    port = int(cfg.get("dbSocketPort", 9876))
+    listener = asyncio.create_task(_safely_tcp(port))
+    yield
+    listener.cancel()
+    try:
+        await listener
+    except asyncio.CancelledError:
+        pass
+
+
+async def _safely_tcp(port: int) -> None:
+    try:
+        await tcp_event_server(port, ctx.events)
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:  # noqa: BLE001 �?" port busy must not kill the API
+        print(f"[events] TCP listener failed on {port}: {exc}")
+
+
+app = FastAPI(title="Quan5 Dashboard API", version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(ai_routes.router)
+app.include_router(status.router)
+app.include_router(control.router)
+app.include_router(config_routes.router)
+app.include_router(history.router)
+app.include_router(logs.router)
+app.include_router(source_routes.router)
+
+
+# ----------------------------------------------------------------------
+# WebSocket: status every second + live EA events
+# ----------------------------------------------------------------------
+@app.websocket("/ws")
+async def ws_endpoint(websocket: WebSocket) -> None:
+    await websocket.accept()
+    queue = ctx.events.subscribe()
+
+    async def push_status() -> None:
+        while True:
+            try:
+                await websocket.send_json({"type": "status", "data": status.build_status()})
+            except Exception:  # noqa: BLE001 �?" connection gone
+                return
+            await asyncio.sleep(_STATUS_INTERVAL)
+
+    async def push_events() -> None:
+        while True:
+            try:
+                event = await queue.get()
+            except asyncio.CancelledError:
+                return
+            try:
+                await websocket.send_json({"type": "event", "data": event})
+            except Exception:  # noqa: BLE001
+                return
+
+    status_task = asyncio.create_task(push_status())
+    event_task = asyncio.create_task(push_events())
+    try:
+        while True:
+            await websocket.receive_text()   # keep read-side open (pings/close)
+    except WebSocketDisconnect:
+        pass
+    except Exception:  # noqa: BLE001
+        pass
+    finally:
+        status_task.cancel()
+        event_task.cancel()
+        ctx.events.unsubscribe(queue)
+
+
+# ----------------------------------------------------------------------
+# Static frontend (mounted last so /api and /ws win)
+# ----------------------------------------------------------------------
+def _mount_frontend() -> None:
+    cfg = load_config()
+    dist: Path = resolve_path(cfg.get("frontendDist", "Dashboard/dist"))
+    if dist.is_dir():
+        app.mount("/", StaticFiles(directory=str(dist), html=True), name="spa")
+        print(f"[spa] serving {dist}")
+    else:
+        print(f"[spa] frontend build not found at {dist} (API-only mode)")
+
+
+_mount_frontend()

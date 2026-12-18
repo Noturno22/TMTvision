@@ -36,6 +36,11 @@ private:
    bool Chronological(const MqlRates &rates[], const int total,
                       const int count, MqlRates &out[]) const;
 
+   // Single-side sweep test: highSide=true -> high pivot swept downward,
+   // highSide=false -> low pivot swept upward.
+   bool SweepSide(const MqlRates &rates[], const int total, const datetime now,
+                  const int lookbackMinutes, const bool highSide) const;
+
 public:
    //+------------------------------------------------------------------+
    //| Constructor                                                      |
@@ -49,7 +54,25 @@ public:
    //| `now` is the decision-bar close time (mirror of engine close_t). |
    //+------------------------------------------------------------------+
    bool SweepRecent(const MqlRates &rates[], const int total,
-                    const datetime now, const int lookbackMinutes) const;
+                    const datetime now, const int lookbackMinutes) const
+   {
+      return SweepSide(rates, total, now, lookbackMinutes, true)
+          || SweepSide(rates, total, now, lookbackMinutes, false);
+   }
+
+   // Buy-side liquidity taken (high pivot swept downward) -> short fuel.
+   bool SweepHighRecent(const MqlRates &rates[], const int total,
+                        const datetime now, const int lookbackMinutes) const
+   {
+      return SweepSide(rates, total, now, lookbackMinutes, true);
+   }
+
+   // Sell-side liquidity taken (low pivot swept upward) -> long fuel.
+   bool SweepLowRecent(const MqlRates &rates[], const int total,
+                       const datetime now, const int lookbackMinutes) const
+   {
+      return SweepSide(rates, total, now, lookbackMinutes, false);
+   }
 };
 
 //+------------------------------------------------------------------+
@@ -68,10 +91,11 @@ bool CSweepDetector::Chronological(const MqlRates &rates[], const int total,
 }
 
 //+------------------------------------------------------------------+
-//| Liquidity sweep within the lookback window                        |
+//| Liquidity sweep within the lookback window (single side)          |
 //+------------------------------------------------------------------+
-bool CSweepDetector::SweepRecent(const MqlRates &rates[], const int total,
-                                 const datetime now, const int lookbackMinutes) const
+bool CSweepDetector::SweepSide(const MqlRates &rates[], const int total,
+                               const datetime now, const int lookbackMinutes,
+                               const bool highSide) const
 {
    MqlRates bars[];
    if(!Chronological(rates, total, m_detectBars, bars))
@@ -80,66 +104,44 @@ bool CSweepDetector::SweepRecent(const MqlRates &rates[], const int total,
    int n = ArraySize(bars);
    datetime windowStart = now - (datetime)(lookbackMinutes * 60);
 
-   //--- candidate pivots (mirror _pivots: 2-2 windows, strict neighbors)
-   int    pivotHiPos[], pivotLoPos[];
-   double pivotHiLevel[], pivotLoLevel[];
+   //--- candidate pivots of the requested side (2-2 windows, strict neighbors)
+   int    pivotPos[];
+   double pivotLevel[];
    for(int i = m_pivotLeft; i < n - m_pivotRight; i++)
    {
-      bool hi = (bars[i].high >= bars[i - 2].high && bars[i].high >= bars[i - 1].high
-              && bars[i].high >= bars[i + 1].high && bars[i].high >= bars[i + 2].high
-              && bars[i - 1].high < bars[i].high && bars[i + 1].high < bars[i].high);
-      if(hi)
+      bool hit = highSide
+         ? (bars[i].high >= bars[i - 2].high && bars[i].high >= bars[i - 1].high
+         && bars[i].high >= bars[i + 1].high && bars[i].high >= bars[i + 2].high
+         && bars[i - 1].high < bars[i].high && bars[i + 1].high < bars[i].high)
+         : (bars[i].low <= bars[i - 2].low && bars[i].low <= bars[i - 1].low
+         && bars[i].low <= bars[i + 1].low && bars[i].low <= bars[i + 2].low
+         && bars[i - 1].low > bars[i].low && bars[i + 1].low > bars[i].low);
+      if(hit)
       {
-         int c = ArraySize(pivotHiPos);
-         ArrayResize(pivotHiPos, c + 1);
-         ArrayResize(pivotHiLevel, c + 1);
-         pivotHiPos[c]   = i;
-         pivotHiLevel[c] = bars[i].high;
-      }
-      bool lo = (bars[i].low <= bars[i - 2].low && bars[i].low <= bars[i - 1].low
-              && bars[i].low <= bars[i + 1].low && bars[i].low <= bars[i + 2].low
-              && bars[i - 1].low > bars[i].low && bars[i + 1].low > bars[i].low);
-      if(lo)
-      {
-         int c = ArraySize(pivotLoPos);
-         ArrayResize(pivotLoPos, c + 1);
-         ArrayResize(pivotLoLevel, c + 1);
-         pivotLoPos[c]   = i;
-         pivotLoLevel[c] = bars[i].low;
+         int c = ArraySize(pivotPos);
+         ArrayResize(pivotPos, c + 1);
+         ArrayResize(pivotLevel, c + 1);
+         pivotPos[c]   = i;
+         pivotLevel[c] = highSide ? bars[i].high : bars[i].low;
       }
    }
 
    int minPos = n - m_detectBars;
    if(minPos < 0) minPos = 0;
 
-   //--- high pivot swept downward (offset low wick) -> buy-side cleaned -> long fuel
-   for(int p = 0; p < ArraySize(pivotHiPos); p++)
+   //--- high pivot swept downward (offset low wick) -> buy-side cleaned -> short fuel
+   //--- low pivot swept upward (offset high wick) -> sell-side cleaned -> long fuel
+   for(int p = 0; p < ArraySize(pivotPos); p++)
    {
-      int pos = pivotHiPos[p];
+      int pos = pivotPos[p];
       if(pos < minPos)
          continue;
-      double level = pivotHiLevel[p];
+      double level = pivotLevel[p];
       for(int j = pos + 1; j < n; j++)
       {
-         if(bars[j].high > level && bars[j].close < level)
-         {
-            datetime evt = bars[j].time;
-            if(evt >= windowStart && evt <= now)
-               return true;
-            break;
-         }
-      }
-   }
-   //--- low pivot swept upward -> sell-side cleaned -> short fuel
-   for(int p = 0; p < ArraySize(pivotLoPos); p++)
-   {
-      int pos = pivotLoPos[p];
-      if(pos < minPos)
-         continue;
-      double level = pivotLoLevel[p];
-      for(int j = pos + 1; j < n; j++)
-      {
-         if(bars[j].low < level && bars[j].close > level)
+         bool swept = highSide ? (bars[j].high > level && bars[j].close < level)
+                               : (bars[j].low  < level && bars[j].close > level);
+         if(swept)
          {
             datetime evt = bars[j].time;
             if(evt >= windowStart && evt <= now)

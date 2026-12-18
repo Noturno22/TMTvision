@@ -77,6 +77,8 @@ public:
       signal.stopLoss   = 0;
       signal.takeProfit = 0;
       signal.rrRatio    = 0;
+      signal.highProb   = false;
+      signal.confidence = 0;
       signal.reason     = "";
       
       // 1. Analyze trend
@@ -129,6 +131,8 @@ private:
       TradeSignal signal;
       signal.type       = SIGNAL_BUY;
       signal.entryPrice = m_market.Ask();
+      signal.highProb   = false;
+      signal.confidence = 3;
       
       double atr = m_market.GetATR(14);
       signal.stopLoss   = signal.entryPrice - atr * 1.5;
@@ -156,6 +160,8 @@ private:
       TradeSignal signal;
       signal.type       = SIGNAL_SELL;
       signal.entryPrice = m_market.Bid();
+      signal.highProb   = false;
+      signal.confidence = 3;
       
       double atr = m_market.GetATR(14);
       signal.stopLoss   = signal.entryPrice + atr * 1.5;

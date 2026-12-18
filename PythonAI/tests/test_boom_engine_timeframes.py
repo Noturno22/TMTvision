@@ -22,11 +22,20 @@ def test_min_confluence_requires_n_signals(monkeypatch):
     h1 = _frame("1h", [{"high": 102.0, "low": 100.0, "close": 101.0, "volume": 100}] * 3)
     m15 = _frame("15min", [{"high": 102.0, "low": 100.0, "close": 101.0, "volume": 100}] * 3)
     m5 = _climb("5min", 60)
-    monkeypatch.setattr(eng, "_confluence_signals", lambda *a, **k: ["poc"])
+    monkeypatch.setattr(eng, "_confluence_signals",
+                        lambda analysis, close_t, analysis_minutes=15: ["poc"])
+    monkeypatch.setattr(eng, "compute_bias_series",
+                        lambda h1, **u: pd.DataFrame({"direction": ["bull"] * len(h1)},
+                                                     index=h1.index))
+    monkeypatch.setattr(eng, "_h1_state_at_m5",
+                        lambda bias, idx: np.array(["bull"] * len(idx)))
     marks = tuple_marks(((0, 0),))
 
-    one = eng.run_boom(h1, m15, m5, marks, wait_min=5, confluence=True)
-    two = eng.run_boom(h1, m15, m5, marks, wait_min=5, confluence=True, min_confluence=2)
+    # isolate min_confluence: strict-confirmation gates are a separate layer.
+    strict_off = dict(ob_mitigated=False, ma_touch=False, ma_cross=False, m1_hh=False)
+    one = eng.run_boom(h1, m15, m5, marks, wait_min=5, confluence=True, **strict_off)
+    two = eng.run_boom(h1, m15, m5, marks, wait_min=5, confluence=True, min_confluence=2,
+                       **strict_off)
 
     assert len(one) >= 1
     assert two == []
@@ -86,11 +95,18 @@ def test_analysis_frame_feeds_zones(monkeypatch):
 def test_entry_minutes_drives_clock_resolution(monkeypatch):
     h1 = _climb("1h", 4)
     m1 = _climb("1min", 60)
-    monkeypatch.setattr(eng, "_confluence_signals", lambda *a, **k: ["poc"])
+    monkeypatch.setattr(eng, "_confluence_signals",
+                        lambda analysis, close_t, analysis_minutes=15: ["poc"])
+    monkeypatch.setattr(eng, "compute_bias_series",
+                        lambda h1, **u: pd.DataFrame({"direction": ["bull"] * len(h1)},
+                                                     index=h1.index))
+    monkeypatch.setattr(eng, "_h1_state_at_m5",
+                        lambda bias, idx: np.array(["bull"] * len(idx)))
     marks = tuple_marks(((0, 0),))
 
     trades = eng.run_boom(h1, marks=marks, analysis=h1, entry=m1, entry_minutes=1,
-                          wait_min=5, confluence=True)
+                          wait_min=5, confluence=True,
+                          ob_mitigated=False, ma_touch=False, ma_cross=False, m1_hh=False)
 
     assert trades
     # 1-minute closes qualify: some entry is off the 5-minute grid

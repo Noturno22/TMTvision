@@ -29,6 +29,7 @@ class BacktestConfig:
     gold_oz: float = 100.0
     risk_percent: float = 0.005
     initial_equity: float = 10000.0
+    breakeven_at_r: float = 0.0
 
 
 def run_backtest(m5: pd.DataFrame, trades: list, cfg: BacktestConfig | None = None) -> dict:
@@ -61,6 +62,18 @@ def run_backtest(m5: pd.DataFrame, trades: list, cfg: BacktestConfig | None = No
 
         if open_pos is None:
             continue
+
+        if cfg.breakeven_at_r > 0:
+            risk = abs(open_pos.entry_price - open_pos.sl)
+            if risk > 0:
+                if open_pos.direction == "long":
+                    be_level = open_pos.entry_price + cfg.breakeven_at_r * risk
+                    if row["high"] >= be_level and open_pos.sl < open_pos.entry_price:
+                        open_pos.sl = open_pos.entry_price
+                else:
+                    be_level = open_pos.entry_price - cfg.breakeven_at_r * risk
+                    if row["low"] <= be_level and open_pos.sl > open_pos.entry_price:
+                        open_pos.sl = open_pos.entry_price
 
         exit_price = None
         if open_pos.direction == "long":

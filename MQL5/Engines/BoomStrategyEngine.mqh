@@ -20,11 +20,12 @@
 #include "..\Core\Types\Types.mqh"
 #include "..\Core\Interfaces\IEntryStrategy.mqh"
 #include "..\Core\Interfaces\IMarketDataProvider.mqh"
-#include "..\Filters\BoomClock.mqh"
 #include "..\Indicators\SweepDetector.mqh"
 #include "..\Indicators\VolumeProfile.mqh"
 #include "..\Indicators\OrderBlock.mqh"
 #include "..\Indicators\StructureContext.mqh"
+#include "..\Filters\BoomClock.mqh"
+#include "MACrossStrategyEngine.mqh"
 
 // When both engines are included in MT5Robot.mq5, AURUM is included
 // first and defines AURUM_M5_SECONDS. Keying off that symbol skips
@@ -94,6 +95,21 @@ private:
    double   m_minSlAtrMult;      // minimum stop distance (x context ATR), default 1.0
    int      m_minConfluence;     // minimum valid confluence signals to accept (default 2)
 
+   //--- R1/R4: CLOCK gate + quality score
+   bool     m_requireClock;      // L1 CLOCK only required when BOOM is the active strategy
+   int      m_minQuality;        // minimum confidence floor (replaces confluence hard veto)
+   int      m_lastConfidence;    // last published confidence score (telemetry)
+
+   //--- strict post-boom confirmation (user: "respeitar totalmente")
+   bool     m_obMitigatedGate;   // OB must be mitigated and on the trade side (gate)
+   bool     m_maTouchGate;       // trigger: price touches SMA (P1 or P2) on entry TF
+   int      m_maTouchP1;         // first SMA touch period, default 50
+   int      m_maTouchP2;         // second SMA touch period, default 210
+   int      m_maTouchBars;       // bars to look back for the touch, default 3
+   bool     m_maCrossGate;       // trigger: fresh SMA21x9 or SMA21x3 cross on entry TF
+   bool     m_m1HhGate;          // final M1 structure: HH (long) / LL (short) sequence
+   int      m_m1HhBars;          // M1 bars used by the HH/LL sequence check, default 3
+
    //--- timeframes (analise / entrada / contexto)
    ENUM_TIMEFRAMES m_analysisTF;  // H1: Wyckoff/bias/zonas/alvos
    ENUM_TIMEFRAMES m_entryTF;     // M1: gatilho + clock (barras de decisao)
@@ -107,7 +123,16 @@ private:
    bool              m_structureBlockedLast;
    string            m_structureBlockReason;
 
+   CMACrossStrategyEngine *m_maCross;
+   bool                    m_maCrossAsConfluence;
+
    int      m_marks[BOOM_MARKS_COUNT];
+
+   // Once-per-mark gate (mirror run_boom traded_marks): the main Evaluate
+   // path publishes at most one signal per CLOCK.md mark. EvaluateNow
+   // (add-ons / reversals) does not consume the gate.
+   datetime m_pendingMarkTs;   // mark timestamp of the current decision bar
+   datetime m_lastEntryMarkTs; // mark timestamp of the last published signal
 
    // Last produced setup, consumed by CBoomManager
    string   m_lastDir;
@@ -139,18 +164,33 @@ public:
       m_volExpansionMult = 1.5;
       m_minConfluence    = 2;
       m_minSlAtrMult     = 1.0;
+      m_requireClock     = true;
+      m_minQuality       = 2;
+      m_lastConfidence   = 0;
+      m_obMitigatedGate  = true;
+      m_maTouchGate      = true;
+      m_maTouchP1        = 50;
+      m_maTouchP2        = 210;
+      m_maTouchBars      = 3;
+      m_maCrossGate      = true;
+      m_m1HhGate         = true;
+      m_m1HhBars         = 3;
       m_analysisTF       = PERIOD_H1;
       m_entryTF          = PERIOD_M1;
       m_contextTF        = PERIOD_M5;
       m_structureGate        = false;
       m_structureBlockedLast = false;
       m_structureBlockReason = "";
+      m_maCross              = NULL;
+      m_maCrossAsConfluence  = false;
       m_lastDir          = "";
       m_lastZoneBottom   = 0.0;
       m_lastZoneTop      = 0.0;
       m_lastHighProb     = false;
       m_lastDiag         = "";
       m_lastDiagTime     = 0;
+      m_pendingMarkTs    = 0;
+      m_lastEntryMarkTs  = 0;
       int boomMarks[];
       ArrayResize(boomMarks, BOOM_MARKS_COUNT);
       BoomMarks(boomMarks);
@@ -175,6 +215,28 @@ public:
       m_maxZoneAgeBars   = maxZoneAgeBars;
       m_slBufferATR      = slBufferATR;
       m_useEmaCross      = useEmaCross;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Strict post-boom confirmation ("respeitar totalmente"):           |
+   //| 1) OB must be mitigated and on the trade side;                    |
+   //| 2) trigger = price touches SMA(P1) or SMA(P2) on the entry TF     |
+   //|    AND a fresh SMA21x9 or SMA21x3 cross in the trade direction;   |
+   //| 3) final M1 structure = higher highs (long) / lower lows (short). |
+   //+------------------------------------------------------------------+
+   void SetStrictConfirmation(const bool obMitigatedGates, const bool maTouchGates,
+                              const int maTouchP1, const int maTouchP2,
+                              const int maTouchBars, const bool maCrossGates,
+                              const bool m1HhGates, const int m1HhBars)
+   {
+      m_obMitigatedGate = obMitigatedGates;
+      m_maTouchGate     = maTouchGates;
+      m_maTouchP1       = (maTouchP1 < 2) ? 2 : maTouchP1;
+      m_maTouchP2       = (maTouchP2 < m_maTouchP1) ? m_maTouchP1 : maTouchP2;
+      m_maTouchBars     = (maTouchBars < 1) ? 1 : maTouchBars;
+      m_maCrossGate     = maCrossGates;
+      m_m1HhGate        = m1HhGates;
+      m_m1HhBars        = (m1HhBars < 2) ? 2 : m1HhBars;
    }
 
    //+------------------------------------------------------------------+
@@ -230,6 +292,16 @@ public:
       m_structureGate        = gate;
       m_structureBlockedLast = false;
    }
+
+   void SetMACrossConfluence(CMACrossStrategyEngine *engine, const bool enabled)
+   {
+      m_maCross = engine;
+      m_maCrossAsConfluence = enabled;
+   }
+
+   void SetClockRequired(const bool required) { m_requireClock = required; }
+   void SetQualityFloor(const int floor)      { m_minQuality = (floor < 1) ? 1 : floor; }
+   int  LastConfidence(void) const            { return m_lastConfidence; }
 
    bool   IsStructureBlockedLast(void) const { return m_structureBlockedLast; }
    string StructureBlockReason(void)   const { return m_structureBlockReason; }
@@ -298,7 +370,9 @@ public:
       signal.takeProfit = 0.0;
       signal.rrRatio    = 0.0;
       signal.reason     = "";
-      EvaluateInternal(true, "", signal);
+      EvaluateInternal(m_requireClock, "", signal);
+      if(signal.type != SIGNAL_NONE)
+         m_lastEntryMarkTs = m_pendingMarkTs;   // main path consumed the mark
       return signal;
    }
 
@@ -349,11 +423,28 @@ private:
                                  TimeToString(decisionClose, TIME_MINUTES)));
             return false;
          }
-         Print("[BOOM-DIAG] L1 post-boom window +", m_boomWindowMin, "-",
-               m_boomWindowMax, "min @", TimeToString(decisionClose, TIME_MINUTES));
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] L1 post-boom window +", m_boomWindowMin, "-",
+                  m_boomWindowMax, "min @", TimeToString(decisionClose, TIME_MINUTES));
          SetDiag(StringFormat("post-boom +%d-%d min @%s", m_boomWindowMin, m_boomWindowMax,
                               TimeToString(decisionClose, TIME_MINUTES)));
+
+         //--- L1 ONCE-PER-MARK gate: one main signal per CLOCK.md mark
+         m_pendingMarkTs = LastMarkTs(decisionClose);
+         if(m_lastEntryMarkTs != 0 && m_pendingMarkTs == m_lastEntryMarkTs)
+         {
+            if(InpBoomDiag)
+               Print("[BOOM-DIAG] L1 already traded mark @",
+                     TimeToString(decisionClose, TIME_MINUTES));
+            SetDiag(StringFormat("already traded this mark @%s",
+                                 TimeToString(decisionClose, TIME_MINUTES)));
+            return false;
+         }
       }
+
+      if(!requirePreBoom)
+         SetDiag(StringFormat("L1 clock not required (BOOM inactive) @%s",
+                              TimeToString(decisionClose, TIME_MINUTES)));
 
       datetime decisionOpen = decisionClose - (datetime)PeriodSeconds(m_entryTF);
 
@@ -373,7 +464,7 @@ private:
       }
 
       MqlRates entryRates[]; // entry TF: trigger + clock
-      if(!m_market.GetRates(m_entryTF, entryRates, 80))
+      if(!m_market.GetRates(m_entryTF, entryRates, 260))
       {
          SetDiag("no entry rates");
          return false;
@@ -418,7 +509,8 @@ private:
       string dir = BiasDirection(analysis, h1Shift);
       if(dir == "neutral")
       {
-         Print("[BOOM-DIAG] L2 bias neutral @", TimeToString(decisionClose, TIME_MINUTES));
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] L2 bias neutral @", TimeToString(decisionClose, TIME_MINUTES));
          SetDiag(StringFormat("L2 bias neutral @%s",
                               TimeToString(decisionClose, TIME_MINUTES)));
          return false;
@@ -457,7 +549,8 @@ private:
       bool hasZone = ChooseZone(zones, zoneCount, dir, prevClose, decisionClose, zone, m_analysisTF);
       if(!hasZone)
       {
-         Print("[BOOM-DIAG] L3 no FVG zone (", dir, ") @", TimeToString(decisionClose, TIME_MINUTES));
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] L3 no FVG zone (", dir, ") @", TimeToString(decisionClose, TIME_MINUTES));
          SetDiag(StringFormat("L3 no analysis FVG zone (%s) @%s", dir,
                               TimeToString(decisionClose, TIME_MINUTES)));
          return false;
@@ -480,7 +573,8 @@ private:
       string candDir = (dir == "bull") ? "long" : "short";
       if(!(IsPin(entryRates[1], candDir) || IsEngulfing(entryRates[1], entryRates[2], candDir)))
       {
-         Print("[BOOM-DIAG] L4 no candlestick ", candDir, " @", TimeToString(decisionClose, TIME_MINUTES));
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] L4 no candlestick ", candDir, " @", TimeToString(decisionClose, TIME_MINUTES));
          SetDiag(StringFormat("L4 no %s candlestick @%s", candDir,
                               TimeToString(decisionClose, TIME_MINUTES)));
          return false;
@@ -495,8 +589,9 @@ private:
       AurumExit ex = BuildExit(candDir, entry, zone, atr5, swings, nsw);
       if(!ex.accept)
       {
-         Print("[BOOM-DIAG] order rejected rr=", DoubleToString(ex.rr, 2),
-               " @", TimeToString(decisionClose, TIME_MINUTES));
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] order rejected rr=", DoubleToString(ex.rr, 2),
+                  " @", TimeToString(decisionClose, TIME_MINUTES));
          SetDiag(StringFormat("order rejected rr=%.2f @%s", ex.rr,
                               TimeToString(decisionClose, TIME_MINUTES)));
          return false;
@@ -522,6 +617,8 @@ private:
       signal.takeProfit = ex.tp;
       signal.rrRatio    = rrLive;
       signal.highProb   = false;   // high-prob cycle gate is an EMA-cross path feature
+      signal.confidence = 3;       // classic FVG baseline quality
+      m_lastConfidence  = 3;
       signal.reason     = StringFormat(
          "BOOM %s @%s %s bias %s FVG %s confirm RR %.2f",
          (candDir == "long") ? "LONG" : "SHORT",
@@ -536,8 +633,9 @@ private:
       m_lastZoneTop      = zone.top;
       m_lastHighProb     = false;
 
-      Print("[BOOM-DIAG] SIGNAL ", candDir, " rr=", DoubleToString(rrLive, 2),
-            " @", TimeToString(decisionClose, TIME_MINUTES));
+      if(InpBoomDiag)
+         Print("[BOOM-DIAG] SIGNAL ", candDir, " rr=", DoubleToString(rrLive, 2),
+               " @", TimeToString(decisionClose, TIME_MINUTES));
       SetDiag(StringFormat("SIGNAL %s rr=%.2f @%s", candDir, rrLive,
                            TimeToString(decisionClose, TIME_MINUTES)));
       return true;
@@ -556,6 +654,28 @@ private:
             return s;
       }
       return -1;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Datetime of the most recent mark at/before `closeTime` (mirror     |
+   //| engine._last_mark_ts): walks the minute-of-day grid back without   |
+   //| colliding across calendar days.                                    |
+   //+------------------------------------------------------------------+
+   datetime LastMarkTs(const datetime closeTime)
+   {
+      int cur = MinuteOfDay(closeTime);
+      int bestBack = BOOM_MINUTES_DAY;
+      for(int i = 0; i < BOOM_MARKS_COUNT; i++)
+      {
+         int back = (cur - m_marks[i]) % BOOM_MINUTES_DAY;
+         if(back < 0)
+            back += BOOM_MINUTES_DAY;
+         if(back < bestBack)
+            bestBack = back;
+      }
+      if(bestBack >= BOOM_MINUTES_DAY)
+         return closeTime;
+      return closeTime - (datetime)(bestBack * 60);
    }
 
    //+------------------------------------------------------------------+
@@ -734,6 +854,89 @@ private:
    }
 
    //+------------------------------------------------------------------+
+   //| Price touched the SMA(period) level: the bar at `shift` straddles |
+   //| the SMA value (mirror of a "toque de média").                     |
+   //+------------------------------------------------------------------+
+   bool SmaTouchBar(MqlRates &rates[], const int period, const int shift, const string candDir)
+   {
+      int n = ArraySize(rates);
+      if(n - shift < period)
+         return false;
+      double sma = SmaValue(rates, period, shift);
+      if(sma <= 0.0)
+         return false;
+      double lo = rates[shift].low;
+      double hi = rates[shift].high;
+      return (lo <= sma && sma <= hi);
+   }
+
+   //+------------------------------------------------------------------+
+   //| STRICT TRIGGER #1: price touched SMA(P1) OR SMA(P2) within the    |
+   //| last m_maTouchBars closed entry bars.                             |
+   //+------------------------------------------------------------------+
+   bool MaTouchTrigger(MqlRates &m5[])
+   {
+      int maxShift = m_maTouchBars;
+      int n = ArraySize(m5);
+      for(int s = 1; s <= maxShift; s++)
+      {
+         if(s >= n)
+            break;
+         if(SmaTouchBar(m5, m_maTouchP1, s, "long") ||
+            SmaTouchBar(m5, m_maTouchP2, s, "long"))
+            return true;
+      }
+      return false;
+   }
+
+   //+------------------------------------------------------------------+
+   //| Fresh cross of SMA(fast) over SMA(slow) at the decision bar.      |
+   //+------------------------------------------------------------------+
+   bool FreshCross(MqlRates &rates[], const int fast, const int slow, const string candDir)
+   {
+      double fs1 = SmaValue(rates, fast, 1);
+      double fs2 = SmaValue(rates, fast, 2);
+      double sl1 = SmaValue(rates, slow, 1);
+      double sl2 = SmaValue(rates, slow, 2);
+      if(fs1 <= 0.0 || fs2 <= 0.0 || sl1 <= 0.0 || sl2 <= 0.0)
+         return false;
+      if(candDir == "long")
+         return (fs2 <= sl2 && fs1 > sl1);
+      return (fs2 >= sl2 && fs1 < sl1);
+   }
+
+   //+------------------------------------------------------------------+
+   //| STRICT TRIGGER #2: fresh SMA21x9 OR SMA21x3 cross in direction.   |
+   //+------------------------------------------------------------------+
+   bool MaCrossTrigger(MqlRates &m5[], const string candDir)
+   {
+      return (FreshCross(m5, 9, 21, candDir) || FreshCross(m5, 3, 21, candDir));
+   }
+
+   //+------------------------------------------------------------------+
+   //| STRICT FINAL GATE: the last m_m1HhBars closed ENTRY (M1) bars     |
+   //| print higher highs (long) / lower lows (short) — "movimentos de   |
+   //| alo mais alto em M1 depois de tudo".                              |
+   //+------------------------------------------------------------------+
+   bool M1HhSupreme(MqlRates &m5[], const string candDir)
+   {
+      int n = ArraySize(m5);
+      if(n < m_m1HhBars + 1)
+         return false;
+      if(candDir == "long")
+      {
+         for(int s = 1; s < m_m1HhBars; s++)
+            if(m5[s].high <= m5[s + 1].high)
+               return false;
+         return true;
+      }
+      for(int s = 1; s < m_m1HhBars; s++)
+         if(m5[s].low >= m5[s + 1].low)
+            return false;
+      return true;
+   }
+
+   //+------------------------------------------------------------------+
    //| SMA-cross entry: direction from the analysis-TF bias, trigger from |
    //| a FRESH SMA9/SMA21 crossover on the entry TF (M1) decision bar.   |
    //| Marker/BoomManager series exposure preserved via synthetic zone.  |
@@ -757,8 +960,9 @@ private:
                    : (sma9p >= sma21p && sma9 < sma21 && close1 < sma9);
       if(!crossed)
       {
-         Print("[BOOM-DIAG] L3 no fresh SMA9/21 cross ", candDir, " @",
-               TimeToString(m5[1].time + (datetime)PeriodSeconds(m_entryTF), TIME_MINUTES));
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] L3 no fresh SMA9/21 cross ", candDir, " @",
+                  TimeToString(m5[1].time + (datetime)PeriodSeconds(m_entryTF), TIME_MINUTES));
          SetDiag(StringFormat("L3 no fresh SMA9/21 %s cross @%s", candDir,
                               TimeToString(m5[1].time + (datetime)PeriodSeconds(m_entryTF), TIME_MINUTES)));
          return false;
@@ -876,6 +1080,8 @@ private:
       signal.takeProfit = tp;
       signal.rrRatio    = rrLive;
       signal.highProb   = highProb;
+      signal.confidence = highProb ? 4 : 3;
+      m_lastConfidence  = signal.confidence;
       signal.reason     = StringFormat(
          "BOOM %s @%s %s bias %s SMA9/21 %s cross RR %.2f%s",
          (candDir == "long") ? "LONG" : "SHORT",
@@ -890,8 +1096,9 @@ private:
       m_lastZoneBottom   = MathMin(sl, entry);
       m_lastZoneTop      = MathMax(sl, entry);
 
-      Print("[BOOM-DIAG] SIGNAL ", candDir, " rr=", DoubleToString(rrLive, 2),
-            " @", TimeToString(m5[1].time + (datetime)PeriodSeconds(m_entryTF), TIME_MINUTES));
+      if(InpBoomDiag)
+         Print("[BOOM-DIAG] SIGNAL ", candDir, " rr=", DoubleToString(rrLive, 2),
+               " @", TimeToString(m5[1].time + (datetime)PeriodSeconds(m_entryTF), TIME_MINUTES));
       SetDiag(StringFormat("SIGNAL %s rr=%.2f @%s", candDir, rrLive,
                            TimeToString(m5[1].time + (datetime)PeriodSeconds(m_entryTF), TIME_MINUTES)));
       return true;
@@ -1068,28 +1275,31 @@ r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
 
    //+------------------------------------------------------------------+
    //| Confluence gate entry (mirror run_boom confluence=True).         |
-   //| Side from SMA9/21 on the ENTRY TF (M1); signal = count of        |
-   //| sweep / POC / vol / OB (analysis TF) >= m_minConfluence.         |
+   //| Side from the ANALYSIS-TF (H1) bias; the entry TF (M1) only times |
+   //| the trade inside the (bound) post-boom window. OR-gate of the 4   |
+   //| confluence signals (sweep / POC / vol / OB) runs on the ANALYSIS TF. |
    //+------------------------------------------------------------------+
    bool EvaluateConfluence(MqlRates &m5[], MqlRates &m15[], MqlRates &context[],
                            const datetime decisionClose, TradeSignal &signal)
    {
-      int n5 = ArraySize(m5);
-      if(n5 < 22)
+      //--- L2 analysis-TF bias drives the side (mirror run_boom entry_dir[i])
+      datetime decisionOpen = decisionClose - (datetime)PeriodSeconds(m_entryTF);
+      int h1Shift = LastClosedBarShift(m15, decisionOpen, m_analysisTF);
+      if(h1Shift < 0)
       {
-         SetDiag(StringFormat("L3 SMA9/21 warmup %d/22 bars", n5));
+         SetDiag("no closed analysis bar for bias");
          return false;
       }
-
-      string candDir = Sma921Side(m5);
-      if(candDir == "")
+      string dir = BiasDirection(m15, h1Shift);
+      if(dir == "neutral")
       {
-         Print("[BOOM-DIAG] L3 SMA9/21 flat @", TimeToString(decisionClose, TIME_MINUTES));
-         SetDiag(StringFormat("L3 SMA9/21 flat @%s",
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] L2 bias neutral @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("L2 bias neutral @%s",
                               TimeToString(decisionClose, TIME_MINUTES)));
          return false;
       }
-      string dir = (candDir == "long") ? "bull" : "bear";
+      string candDir = (dir == "bull") ? "long" : "short";
 
       //--- post-boom window (L1 already full-cycle; optional cap here)
       bool inWindow = (m_confluenceWindowMax > 0)
@@ -1103,32 +1313,98 @@ r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
          return false;
       }
 
-      //--- OR-gate of the 4 confluence signals
+      //--- OR-gate of the 4 confluence signals, all on the ANALYSIS TF (m15[]).
+      //    Sweep lookback scaled by the analysis timeframe so a "recent" event
+      //    on H1 means the same analysis-bars span as the M5 baseline (15 min).
+      int n15 = ArraySize(m15);
+      int ratio = (int)(PeriodSeconds(m_analysisTF) / AURUM_M5_SECONDS);
+      if(ratio < 1)
+         ratio = 1;
+      int sweepMinutes = m_sweepMinutes * ratio;
       int signals = 0;
 
-      if(SweepSignal(m5, n5, decisionClose))
+      if(SweepSignal(m15, n15, decisionClose, sweepMinutes))
          signals++;
 
-      if(PocSignal(m5, n5, decisionClose))
+      if(PocSignal(m15, n15, decisionClose))
          signals++;
 
-      if(VolatilityMoment(m5))
+      if(VolatilityMoment(m15))
          signals++;
 
       double obLo, obHi;
-      int obDir;
-      if(m_orderBlock.Zone(m15, ArraySize(m15), obLo, obHi, obDir))
+      int obDir = 0;
+      bool obZone = m_orderBlock.Zone(m15, n15, obLo, obHi, obDir);
+      if(obZone)
       {
          double obClose = m15[0].close;
-         if(obClose >= obLo && obClose <= obHi)
+         bool mitigated = (obClose >= obLo && obClose <= obHi);
+         if(m_obMitigatedGate)
+            mitigated = mitigated && ((candDir == "long" && obDir == 1) ||
+                                      (candDir == "short" && obDir == -1));
+         if(mitigated)
             signals++;
       }
-
-      if(signals < m_minConfluence)
+      if(m_obMitigatedGate)
       {
-         Print("[BOOM-DIAG] confluence ", signals, "/", m_minConfluence, " signals @",
-               TimeToString(decisionClose, TIME_MINUTES));
-         SetDiag(StringFormat("confluence %d/%d signals @%s", signals, m_minConfluence,
+         bool obOk = obZone
+                  && (((candDir == "long"  && obDir ==  1)) ||
+                      ((candDir == "short" && obDir == -1)))
+                  && (m15[0].close >= obLo && m15[0].close <= obHi);
+         if(!obOk)
+         {
+            if(InpBoomDiag)
+               Print("[BOOM-DIAG] L3' OB não-mitigado/contra-side @",
+                     TimeToString(decisionClose, TIME_MINUTES));
+            SetDiag(StringFormat("L3' OB não-mitigado/contra-side @%s",
+                                 TimeToString(decisionClose, TIME_MINUTES)));
+            return false;
+         }
+      }
+
+      //--- R4: liquidity analysed on BOTH sides every evaluation.
+      //    high pivot swept downward = buy-side taken -> short fuel;
+      //    low pivot swept upward   = sell-side taken -> long fuel.
+      bool liqHigh = SweepSignalHigh(m15, n15, decisionClose, sweepMinutes);
+      bool liqLow  = SweepSignalLow(m15, n15, decisionClose, sweepMinutes);
+      int liqAligned = 0;
+      if(candDir == "long"  && liqLow)  liqAligned = 1;
+      if(candDir == "short" && liqHigh) liqAligned = 1;
+
+      //--- Optional MA-cross confluence: weight, not veto (counted once)
+      int maAlign = 0;
+      if(m_maCrossAsConfluence && m_maCross != NULL && m_maCross.IsEnabled())
+      {
+         int maDir = m_maCross.DirectionSignal();
+         if((candDir == "long" && maDir == 1) || (candDir == "short" && maDir == -1))
+            maAlign = 1;
+      }
+
+      //--- R4: confluence becomes a confidence score (0..6), never a hard veto.
+      //    `signals` counts sweep/POC/vol/OB; +MA alignment +liquidity alignment.
+      int confidence = signals + maAlign + liqAligned;
+      m_lastConfidence = confidence;
+
+      if(confidence < m_minQuality)
+      {
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] quality ", confidence, "/", m_minQuality, " @",
+                  TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("quality %d/%d (confluence floor) @%s", confidence, m_minQuality,
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
+      //--- L4' strict trigger: touch SMA(50/210) + fresh cross 21x9 or 21x3
+      if(m_maCrossGate && !MaCrossTrigger(m5, candDir))
+      {
+         SetDiag(StringFormat("L4' no fresh 21x9/21x3 %s cross @%s", candDir,
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+      if(m_maTouchGate && !MaTouchTrigger(m5))
+      {
+         SetDiag(StringFormat("L4' no SMA %d/%d touch @%s", m_maTouchP1, m_maTouchP2,
                               TimeToString(decisionClose, TIME_MINUTES)));
          return false;
       }
@@ -1199,6 +1475,18 @@ r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
          return false;
       }
 
+      //--- L5' FINAL M1 structure: HH (long) / LL (short) "depois de tudo"
+      if(m_m1HhGate && !M1HhSupreme(m5, candDir))
+      {
+         if(InpBoomDiag)
+            Print("[BOOM-DIAG] M1 ", (candDir == "long") ? "HH" : "LL",
+                  " structure fail @", TimeToString(decisionClose, TIME_MINUTES));
+         SetDiag(StringFormat("L5' M1 %s structure fail @%s",
+                              (candDir == "long") ? "HH" : "LL",
+                              TimeToString(decisionClose, TIME_MINUTES)));
+         return false;
+      }
+
       //--- Publish signal with live quotes
       double liveEntry = (candDir == "long") ? m_market.Ask() : m_market.Bid();
       double rrLive = 0.0;
@@ -1218,26 +1506,30 @@ r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
       signal.stopLoss   = sl;
       signal.takeProfit = tp;
       signal.rrRatio    = rrLive;
-      signal.highProb   = true;
+      signal.highProb   = (confidence >= 5);   // high-confidence setup -> split/cycle legs
+      signal.confidence = confidence;
       signal.reason     = StringFormat(
-         "BOOM %s @%s %s/%s CONFLUENCE x%d RR %.2f",
+         "BOOM %s @%s %s/%s CONFLUENCE conf=%d RR %.2f liqH=%d liqL=%d [OB+MA+HH]",
          (candDir == "long") ? "LONG" : "SHORT",
          TimeToString(decisionClose, TIME_MINUTES),
          EnumToString(m_analysisTF),
          EnumToString(m_entryTF),
-         signals,
-         rrLive);
+         confidence,
+         rrLive,
+         (int)liqHigh,
+         (int)liqLow);
 
       m_lastDir          = candDir;
       m_lastZoneBottom   = MathMin(sl, entry);
       m_lastZoneTop      = MathMax(sl, entry);
-      m_lastHighProb     = true;
+      m_lastHighProb     = (confidence >= 5);
 
-      Print("[BOOM-DIAG] SIGNAL ", candDir, " conflu=", signals,
-            " rr=", DoubleToString(rrLive, 2),
-            " @", TimeToString(decisionClose, TIME_MINUTES));
-      SetDiag(StringFormat("SIGNAL %s conflu=%d rr=%.2f @%s", candDir,
-                           signals, rrLive,
+      if(InpBoomDiag)
+         Print("[BOOM-DIAG] SIGNAL ", candDir, " conf=", confidence,
+               " rr=", DoubleToString(rrLive, 2),
+               " @", TimeToString(decisionClose, TIME_MINUTES));
+      SetDiag(StringFormat("SIGNAL %s conf=%d rr=%.2f @%s", candDir,
+                           confidence, rrLive,
                            TimeToString(decisionClose, TIME_MINUTES)));
       return true;
    }
@@ -1260,16 +1552,31 @@ r.sl = sl; r.tp = tp; r.rr = (entry - tp) / risk;
       return "";
    }
 
+//+------------------------------------------------------------------+
+   //| Sweep OR-signal (mirror confluence.sweep_recent); window minutes |
+   //| pre-scaled by the calling timeframe so the detector sees the same |
+   //| analysis-bars span on H1 as on the M5 baseline.                  |
    //+------------------------------------------------------------------+
-   //| Sweep OR-signal (mirror confluence.sweep_recent)                |
-   //+------------------------------------------------------------------+
-   bool SweepSignal(MqlRates &m5[], int n5, datetime decisionClose)
-   {
-      return m_sweep.SweepRecent(m5, n5, decisionClose, m_sweepMinutes);
-   }
+    bool SweepSignal(MqlRates &m5[], int n5, datetime decisionClose, int sweepMinutes)
+    {
+       return m_sweep.SweepRecent(m5, n5, decisionClose, sweepMinutes);
+    }
+
+    //+------------------------------------------------------------------+
+    //| Buy-side liquidity taken (high pivot) / sell-side (low pivot)    |
+    //+------------------------------------------------------------------+
+    bool SweepSignalHigh(MqlRates &rates[], int n, datetime t, int mins)
+    {
+       return m_sweep.SweepHighRecent(rates, n, t, mins);
+    }
+
+    bool SweepSignalLow(MqlRates &rates[], int n, datetime t, int mins)
+    {
+       return m_sweep.SweepLowRecent(rates, n, t, mins);
+    }
 
    //+------------------------------------------------------------------+
-   //| POC OR-signal (mirror confluence.poc_mitigated): close vs POC   |
+   //| POC OR-signal (mirror confluence.poc_mitigated): close vs POC    |
    //+------------------------------------------------------------------+
    bool PocSignal(MqlRates &m5[], int n5, datetime decisionClose)
    {

@@ -53,7 +53,7 @@ def _in_zone(bar, zone: Zone) -> bool:
     return bar["low"] <= zone.top and bar["high"] >= zone.bottom
 
 
-def confirm_signal(df: pd.DataFrame, zone: Zone):
+def confirm_signal(df: pd.DataFrame, zone: Zone, mom_ratio: float = 0.6):
     if len(df) < MIN_BARS:
         return None
     last = df.iloc[-1]
@@ -61,7 +61,7 @@ def confirm_signal(df: pd.DataFrame, zone: Zone):
         return None
     mom_last = abs(last["close"] - df.iloc[-4]["close"])
     mom_prev = abs(df.iloc[-4]["close"] - df.iloc[-7]["close"])
-    if mom_prev <= 0 or mom_last >= 0.6 * mom_prev:
+    if mom_prev <= 0 or mom_last >= mom_ratio * mom_prev:
         return None
     direction = "long" if zone.direction == "bull" else "short"
     if not (_is_pin(last, direction) or _is_engulfing(df.iloc[-2:], direction)):

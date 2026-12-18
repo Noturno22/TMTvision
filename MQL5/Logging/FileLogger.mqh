@@ -173,6 +173,8 @@ private:
          case EVENT_EMERGENCY_SHUTDOWN: return "EMERGENCY_SHUTDOWN";
          case EVENT_ERROR:              return "ERROR";
          case EVENT_HEARTBEAT:          return "HEARTBEAT";
+         case EVENT_AI_GATE:            return "AI_GATE";
+         case EVENT_AI_PAUSED:          return "AI_PAUSED";
          default:                       return "UNKNOWN";
       }
    }

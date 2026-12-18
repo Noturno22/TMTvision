@@ -182,7 +182,7 @@ export default function StrategyScreen() {
           </label>
           {comboMode === 3 && (
             <label className="text-[11px] text-muted">Minimo (N)
-              <input type="number" min={1} max={6} className="ml-2 w-20 rounded border border-line bg-panel2 px-2 py-1 text-white" value={comboMin} onChange={(e) => setFlag('comboMin', Number(e.target.value))} disabled={busy} />
+              <input type="number" min={1} max={8} className="ml-2 w-20 rounded border border-line bg-panel2 px-2 py-1 text-white" value={comboMin} onChange={(e) => setFlag('comboMin', Number(e.target.value))} disabled={busy} />
             </label>
           )}
           <span className="text-[11px] text-muted">No combo, so entra quando as estrategias marcadas em &quot;Confluencia&quot; concordam na direcao.</span>

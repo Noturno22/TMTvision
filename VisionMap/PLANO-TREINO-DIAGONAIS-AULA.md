@@ -1,6 +1,6 @@
 # PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
 
-> **Status: 2026-12-18 — Fases 1 e 2 CONCLUÍDAS (zonemap da aula gerado e válido). Próxima: Fase 3 (dataset).**
+> **Status: 2026-12-18 — Fases 1, 2 e 3 CONCLUÍDAS (zonemap válido + dataset da janela gerado). Próxima: Fase 4 (touch_audit).**
 > Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
 > Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
 > nas diagonais: cada reação, números de toque e manipulações.
@@ -190,20 +190,55 @@ montagem + extrapolação do fit top (a=-1.158917, b=4131.5025, resíduos <0.6) 
 - [x] `ZoneMapSource.active(i)` verdadeiro nas barras M15 da janela
       (**1110/1196 = 92.8%**; 86 inativas = 25 nov 01:30+ = fim do gráfico)
 
-### Fase 3 — Dataset da janela (opção A)
+### Fase 3 — Dataset da janela (opção A) — CONCLUÍDA (2026-12-18)
 
 ```powershell
 .\PythonAI\.venv\Scripts\python.exe -m VisionMap.python.zone_walker `
   --zonemap VisionMap\python\zones\zonemap_xuusd_aula.json `
   --m15 dataset\XAUUSD_M15.csv --h1 dataset\XAUUSD_H1.csv `
-  --since 2026-11-09 `
+  --since 2026-10-20 `
   --out VisionMap\python\datasets\aula_xuusd
 ```
 
+**Resultado:** `zone_dataset_20261218.csv` — **4353 linhas**, período
+**2026-11-08T23:00 → 2026-11-25T01:15** (janela inteira do gráfico),
+labels REJECT 33,5% · BREAK 16,9% · NONE 49,6%, `source_counts =
+{zonemap: 4353}`, **12 horizontais + 11 diagonais (D0–D10)**, sem NaN.
+
 **Aceite:**
-- [ ] Linhas > 0; labels REJECT/BREAK/NONE em [5%, 80%]
-- [ ] `source_counts` = só zonemap da aula
-- [ ] Saída em **pasta separada** (não sobrescreve dataset principal)
+- [x] Linhas > 0; labels REJECT/BREAK/NONE em [5%, 80%]
+- [x] `source_counts` = só zonemap da aula
+- [x] Saída em **pasta separada** (não sobrescreve dataset principal)
+
+**Desvio do comando do plano (`--since 2026-11-09` → `2026-10-20`), decidido
+com o usuário:** `DEFAULT_WARMUP=850` (parâmetro congelado da Fase 1) pula as
+primeiras 850 barras do M15 **recortado** — com `--since 11-09` as linhas só
+começavam em **20 nov** (perdia 09→20 nov = 11 dos 16 dias do gráfico). O
+recorte mais cedo só dá histórico pré-janela p/ aquecer as features (H1 cheio
+cobre o `h1_bias`; máx. janela M15 = `touch_count_200` = 200 barras); as
+linhas continuam gateadas pelo `time_range` do zonemap (08→25 nov) — nenhuma
+linha fora da janela é emitida. Warmup 850 mantido intacto.
+
+### 🐛 BUG corrigido nesta fase — diagonais do zonemap invisíveis
+
+- **Sintoma:** dataset saía só com `zone_kind=horizontal` (0 linhas D0–D10);
+  min. distância das diagonais ao preço = **3476 ATR** (preços tipo −322522).
+- **Causa:** `zone_sources.py:_ts_ns = bar_times.astype("int64")` assumia
+  índice em **ns**, mas pandas 3.1.2 (no venv desde 12/12) devolve
+  `datetime64[us]` em toda construção (`to_datetime`, `date_range`,
+  `DatetimeIndex`). `_t_left/_t_right` vêm de `Timestamp.value` (sempre ns) →
+  mistura de unidades na reta `m*ts+b` da diagonal → preço lixo → filtro
+  `max_dist_atr=6` descartava todas.
+- **Por que a suíte estava verde:** nenhum teste construía diagonal real
+  (`"diagonals": []` nos fixtures); o dataset principal de 17/12 não mostrou
+  o bug porque **95,7% das linhas eram `grid_auto`** (fallback removido em
+  92a59b1) — as diagonais de lá usam índice de barra, não timestamp. As
+  8820 linhas `zonemap` do principal são **só horizontais** (mesmo bug, não
+  notado). **Impacto em vivo:** `nearest_line_dist`/`diagonal_nearby`/
+  `touch_d_200` do score estavam errados p/ diagonais — corrigido pelo fix.
+- **Fix:** normalizar `bar_times` p/ `datetime64[ns]` antes de `astype("int64")`
+  (`zone_sources.py`). **Regressão nova:** `test_diagonal_price_sane_for_us_and_ns_index`
+  (preço exato da reta p/ índice us E ns). Suite: **195 passed**.
 
 ### Fase 4 — Treino aprofundado: reações, toques, manipulações
 

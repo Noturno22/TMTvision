@@ -69,3 +69,32 @@ def test_wall_clock_digits_preserved_without_tz_conversion():
     assert src.in_range(96)           # 2026-11-21 00:00: início do range
     assert src.in_range(100)          # 2026-11-21 01:00: dentro
     assert not src.in_range(200)      # 2026-11-22: fora
+
+
+def test_diagonal_price_sane_for_us_and_ns_index():
+    """Regressão: pandas >= 3 traz o índice em datetime64[us].
+
+    `_ts_ns` convertia `astype("int64")` direto (µs) e misturava com
+    `_t_left/_t_right` em ns (`Timestamp.value`) — a reta da diagonal
+    extrapolava para centenas de milhares e o filtro `max_dist_atr` do
+    walker descartava TODAS as diagonais do zonemap.
+    """
+    for unit in ("us", "ns"):
+        m15 = _bars(n=300, start="2026-11-20")
+        idx = m15.index.astype(f"datetime64[{unit}]")
+        zm = _zonemap_aware("2026-11-21T00:00:00Z", "2026-11-24T00:00:00Z")
+        zm["diagonals"] = [{
+            "id": "D0",
+            "from": {"x": 0.0, "y": 0.0},
+            "to": {"x": 1000.0, "y": 400.0},
+            "ratio": 1.0,
+        }]
+        src = ZoneMapSource(zm, idx)
+        i = 100  # 2026-11-21 01:00 — dentro do time_range (72h de range)
+        diags = [z for z in src.zones_at(i) if z.kind == "diagonal"]
+        assert diags, f"unit={unit}: diagonal ativa esperada na barra {i}"
+        # price_scale a=-0.5, b=4000: y 0→400 ⇒ preço 4000→3800 no tempo.
+        # barra i = 1h após t0 = 1/72 do range ⇒ 4000 − 200/72.
+        esperado = 4000.0 - 200.0 / 72.0
+        got = diags[0].price_at(i)
+        assert abs(got - esperado) < 0.5, f"unit={unit}: price_at={got}"

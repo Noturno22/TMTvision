@@ -83,8 +83,14 @@ class ZoneMapSource:
         else:
             self._has_time = False
 
-        # timestamps em ns por barra p/ interpolação de diagonais
-        self._ts_ns = self.bar_times.astype("int64").to_numpy()
+        # timestamps em ns por barra p/ interpolação de diagonais.
+        # pandas >= 3 devolve o índice em datetime64[us]/[ms]; Timestamp.value
+        # é ns — sem normalizar, a reta da diagonal misturava unidades e o
+        # preço extrapolava para centenas de milhares (diagonais invisíveis
+        # p/ o filtro max_dist_atr do walker). Regressão: test_diagonal_price_*.
+        self._ts_ns = (
+            self.bar_times.astype("datetime64[ns]").astype("int64").to_numpy()
+        )
 
         self._horizontals = [
             (h["id"], float(h["price"]))

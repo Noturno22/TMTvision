@@ -8,6 +8,39 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-19 (sessão «fazer tudo» pt2 — **Fase 4 COMPLETA, SALVA, continuar
+  em outro chat**): sweep conjunto `sweep_gates --gate ma_cross,ltf --spread
+  0.20` → **KEEP** (n=133 ≥ 50, PF 1.45 vs 1.17, netR +37.29 vs +19.58,
+  maxDD 8.95 ≤ 1.2×19.51, WR 39.1% vs 34.1%) — relatório
+  `Docs/status/SWEEP-GATES-ma_cross_ltf-20261219.md` + `HEUR-GATES`
+  §próxima ação atualizados. **D36** no `DECISIONS.md` (**AVISO: D36 tomado
+  — sessão overlay/promoção de diagonais usa D37+**) + **wiring**:
+  `DEFAULT_HEUR_GATES = ("ma_cross","ltf")` em `heur_gates.py` (default do
+  `--heur-gate` no `backtest_compare`), gates portados p/
+  `signal_r1.heuristic_signal_at` (`gates`/`gate_ctxs`, AND idêntico ao
+  backtest) + `LiveFeatureService.r1_signal` com **contextos incrementais**
+  (`_r1_gate_contexts`: ctxs 1× por barra nova via cache_key; m5 1×/janela
+  via `provider.m5()` Mt5+CSV; sem M5 → gate fechado, D29). Paridade
+  parametrizada (puro + gated, mesmos ctxs nos dois lados) + 6 testes
+  novos. Suítes **VisionMap 282 + PythonAI 203 = 485 passed**.
+  **Próximo exato (Fase 5 do PLANO-VISIONMAP-TUDO):** 1) qualidade do
+  bigmap — conferência visual do overlay com o usuário + `line_quality`/
+  `support_px`, marcar STATUS no `VisionMap/PLAN-LACO-APRENDIZADO.md`;
+  2) regressão v3 — investigar acc −2,14pp vs F1 +3,77pp (ruído de fold ×
+  regressão real); 3) handoff `HANDOFF-VALIDACAO-R1-20261218.md` §6/§7
+  stale (os 4 testes e os 3 commits já existem). Runs A/B GUI + auditoria
+  4.3 = usuário. Detalhe do retomar: bloco final do `dica.txt`.
+- 2026-12-19 (sessão overlay diagonais — **SALVA, continuar em outro chat**):
+  x do overlay corrigido por `bar_index` (`fit_x_by_bar`/`touch_point` em
+  `touch_audit.py`, fit **0,73 px** vs **60,8 px** do relógio), PNG novo
+  **confirmado pelo usuário («ficou perfeito»)**, 6 testes, suíte VisionMap
+  **276 passed**, **nada commitado**. Nova direção do usuário gravada em
+  `Docs/status/ANALISE-DIAGONAIS-QUALQUER-GRAFICO-20261219.md` — toques em
+  **qualquer** gráfico (print/TradingView) + aprender "até onde vai" para
+  entrar. **Próximo exato:** escala de episódios (`touch_audit` +
+  `diag_leg_study` na janela inteira, n=38 → ≥~500) → distribuição
+  MFE/MAE → alvo/stop no sinal R1 (**D36+**); commit só com pedido.
+  Detalhe: handoff `HANDOFF-VISIONMAP-DIAGONAIS-20261219.md` §2–§4.
 - 2026-12-19 (sessão «fazer tudo» — **SALVA, continuar em outro chat**):
   plano `Docs/status/PLANO-VISIONMAP-TUDO-20261219.md`. **Fases 0–3
   concluídas + Fase 4 parcial**, tudo commitado:
@@ -385,3 +418,36 @@ wiring/sweep `ma_cross ∧ ltf`.
   4) pytest VisionMap/python/tests; 5) zone_extractor nas 3 imagens
   (passed=true) -> 	ouch_audit --since 2026-10-20 --warmup 850;
   6) atualizar handoff/README. Nao commitar magic/** e arquivos de outras streams.
+
+---
+
+## Sessão overlay x por bar_index — CONCLUÍDA (2026-12-19, «minha vez»)
+
+> Detalhe: `Docs/status/HANDOFF-VISIONMAP-DIAGONAIS-20261219.md` §2 (correção
+> + validação) · §3 (próximos) · §4 (git).
+
+- **Feito:** `sync.ps1` (pull OK; push `HTTP 408` — repetir). `touch_audit.py`
+  agora mapeia o x do overlay por **índice de barra**: `fit_x_by_bar`
+  (âncoras `TIME_ANCHORS` → posição fracionária no M15) + `XFit` +
+  `touch_xy(bar_index, ...)` + `touch_point` (não desenha fora do ROI;
+  legenda `toques=<desenhados>/<total>`); `touch_xy_time` vira só fallback.
+  Fit real **`x = 0.977895712*bar_index − 1207.26324`** (10 âncoras, resíduo
+  **0,73 px**) vs fit de relógio **errando até 60,8 px** (rms 31,1) nas
+  mesmas âncoras. PNG novo `VisionMap/output/aula/touch_overlay.png`
+  (1191×576, **38/38** no ROI). Validação: y na banda da barra 38/38;
+  pixel de vela sob o marcador 38/38; banda high/low coberta **37/38 vs
+  20/38** do antigo (única falha = `high` da barra 1416 imagem×CSV);
+  contagens **BUY17/SELL14/NONE7 = 38** linhas do catálogo. 6 testes novos
+  (`test_touch_audit.py` **13 passed**); suíte VisionMap **275 passed + 1
+  falha alheia** (`test_apply_gates_combined_and_is_intersection` — WIP de
+  `sweep_gates.py`/`test_heur_gates.py` de outra sessão).
+- **Parou em:** nada commitado (pedido pendente). **Usuário confirmou o
+  PNG: «ficou perfeito».** Nova direção do usuário gravada em
+  `Docs/status/ANALISE-DIAGONAIS-QUALQUER-GRAFICO-20261219.md`.
+- **Próximo passo exato:** 1) **escala de episódios** — `touch_audit` +
+  `diag_leg_study` na janela inteira do M15 (12 meses) para sair de n=38 e
+  virar distribuição MFE/MAE (critério n ≥ ~500); 2) distribuição →
+  alvo/stop/RR como campo do sinal R1 + `backtest_compare`; 3) pendências
+  de commit: acentos D33/D34 em `DECISIONS.md` (só Edit/UTF8) e promoção
+  **D36+** (reler o FIM) — commit só mediante pedido. Não mexer no sujo
+  das outras streams.

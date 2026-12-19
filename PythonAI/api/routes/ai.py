@@ -331,8 +331,26 @@ def _live_signal(request: ScoreRequest) -> TradeSignal | None:
         return None
 
 
+def _resolve_gate(decisions: list[ZoneDecision],
+                  signal: TradeSignal | None) -> tuple[ZoneDecision, bool]:
+    """D35: o gate aprova pela ZONA DO SINAL R1, não pela 1ª do mapa.
+
+    O EA manda `zones:[]` e lia `decisions[0]` (ordem do mapa) — 99% dos
+    REJECTs eram ruído de zona errada (pass@0,5: 1,2% vs 100% na zona do
+    sinal; handoff Paridade §3). Com sinal, a zona do sinal é o gate;
+    sem sinal (ou zona ausente das decisões) fallback = `global_approve`
+    (qualquer zona passa) — nunca mais `decisions[0]` arbitrário.
+    """
+    if signal is not None:
+        for item in decisions:
+            if item.zone_id == signal.zone_id:
+                return item, item.approve
+    return decisions[0], any(item.approve for item in decisions)
+
+
 def _empty_response(request: ScoreRequest, meta: dict, stem: str,
-                    started: float) -> ScoreResponse:
+                    started: float,
+                    signal: TradeSignal | None = None) -> ScoreResponse:
     return ScoreResponse(
         symbol=request.symbol,
         timeframe=request.timeframe,
@@ -347,7 +365,7 @@ def _empty_response(request: ScoreRequest, meta: dict, stem: str,
         p_none=None,
         score_setup=None,
         approve=False,
-        signal=_live_signal(request),
+        signal=signal,
     )
 
 
@@ -427,6 +445,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
 
     bar_time = request.bar_time or datetime.now(timezone.utc)
     now = datetime.now(timezone.utc).isoformat()
+    signal = _live_signal(request)          # D35: 1× por request
 
     #-- caminho vivo (Opção A): 25 features reais no servidor ----------------
     live_rows: list[dict] | None = None
@@ -442,7 +461,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
     if live_rows is not None:
         if not live_rows:
             # mapa ativo, sem zonas acionáveis nesta barra
-            return _empty_response(request, meta, stem, started)
+            return _empty_response(request, meta, stem, started, signal)
         decisions: list[ZoneDecision] = []
         log_rows: list[dict] = []
         best_score = 0.0
@@ -456,7 +475,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
             decisions.append(decision)
             best_score = max(best_score, decision.p_reject)
         _flush_decisions(log_rows, request.source)
-        top = decisions[0]
+        top, approve = _resolve_gate(decisions, signal)
         return ScoreResponse(
             symbol=request.symbol,
             timeframe=request.timeframe,
@@ -470,8 +489,8 @@ def score(request: ScoreRequest) -> ScoreResponse:
             p_reject=top.p_reject,
             p_none=top.p_none,
             score_setup=top.score_setup,
-            approve=top.approve,
-            signal=_live_signal(request),
+            approve=approve,
+            signal=signal,
         )
 
     #-- fallback legado (servidor sem dados): snapshot do request --------------
@@ -500,7 +519,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
         best_score = max(best_score, decision.p_reject)
 
     _flush_decisions(log_rows, request.source)
-    top = decisions[0]
+    top, approve = _resolve_gate(decisions, signal)
     return ScoreResponse(
         symbol=request.symbol,
         timeframe=request.timeframe,
@@ -514,6 +533,6 @@ def score(request: ScoreRequest) -> ScoreResponse:
         p_reject=top.p_reject,
         p_none=top.p_none,
         score_setup=top.score_setup,
-        approve=top.approve,
-        signal=_live_signal(request),
+        approve=approve,
+        signal=signal,
     )

@@ -226,7 +226,7 @@ def test_score_includes_signal_from_live_service(monkeypatch, tmp_path: Path):
     assert response.signal.side == "buy"
     assert response.signal.zone_id == "H0"
     assert response.signal.tp > response.signal.entry > response.signal.sl
-    # gate continua independente do gerador
+    # D35: gate decide pela zona do sinal (H0 = decisions[0] aqui)
     assert response.approve is True
 
 
@@ -269,6 +269,91 @@ def test_score_signal_survives_live_failure(monkeypatch, tmp_path: Path):
     response = ai.score(ScoreRequest(price=2041.0, atr14=5.0))
     assert response.signal is None
     assert response.approve is True
+
+
+# --------------------------------------------------- D35 (gate = zona R1)
+
+class _SeqBooster:
+    """predict devolve os scores na ordem das chamadas (1 por zona)."""
+
+    def __init__(self, scores):
+        self._scores = list(scores)
+
+    def predict(self, frame):
+        return [self._scores.pop(0) if self._scores else 0.0]
+
+
+def _gate_env(monkeypatch, tmp_path, rows, payload, scores):
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_SeqBooster(scores),
+                                           {"version": "2"}, "zone_model_v2"))
+    stub = _SignalLive(rows, payload)
+    monkeypatch.setattr(ai, "_live", stub)
+    return stub
+
+
+def test_d35_gate_uses_signal_zone_not_first_map_zone(monkeypatch,
+                                                      tmp_path: Path):
+    """Sinal na H1 (2ª zona): approve sai da H1, não de decisions[0]=H0."""
+    rows = [_live_row("H0"), _live_row("H1")]
+    payload = dict(_R1_PAYLOAD, zone_id="H1")
+    _gate_env(monkeypatch, tmp_path, rows, payload, scores=[0.2, 0.9])
+
+    response = ai.score(ScoreRequest(symbol="XAUUSDm", price=2041.0,
+                                     atr14=5.0,
+                                     bar_time="2026.12.17 20:40:00"))
+    assert [d.zone_id for d in response.decisions] == ["H0", "H1"]
+    assert response.decisions[0].approve is False   # H0 reprovada
+    assert response.approve is True                 # H1 (zona do sinal) passa
+    assert response.p_reject == pytest.approx(0.9, abs=1e-6)  # score da H1
+
+
+def test_d35_gate_rejects_when_signal_zone_fails(monkeypatch,
+                                                 tmp_path: Path):
+    """Sinal na H1 reprovada => approve False mesmo com H0 aprovada."""
+    rows = [_live_row("H0"), _live_row("H1")]
+    payload = dict(_R1_PAYLOAD, zone_id="H1")
+    _gate_env(monkeypatch, tmp_path, rows, payload, scores=[0.9, 0.2])
+
+    response = ai.score(ScoreRequest(symbol="XAUUSDm", price=2041.0,
+                                     atr14=5.0,
+                                     bar_time="2026.12.17 20:40:00"))
+    assert response.decisions[0].approve is True    # H0 passaria...
+    assert response.approve is False                # ...mas o gate é a H1
+    assert response.global_approve is True          # audit: alguma passou
+
+
+def test_d35_no_signal_falls_back_to_global_approve(monkeypatch,
+                                                    tmp_path: Path):
+    """Sem sinal: approve = global_approve (qualquer zona), não decisions[0]."""
+    rows = [_live_row("H0"), _live_row("H1")]
+    _gate_env(monkeypatch, tmp_path, rows, None, scores=[0.2, 0.9])
+
+    response = ai.score(ScoreRequest(symbol="XAUUSDm", price=2041.0,
+                                     atr14=5.0,
+                                     bar_time="2026.12.17 20:40:00"))
+    assert response.signal is None
+    assert response.decisions[0].approve is False   # H0 reprovada
+    assert response.approve is True                 # H1 passou -> global
+    assert response.global_approve is True
+
+
+def test_d35_signal_zone_missing_falls_back_to_global(monkeypatch,
+                                                      tmp_path: Path):
+    """Sinal numa zona fora das decisões => fallback global_approve."""
+    rows = [_live_row("H0")]
+    payload = dict(_R1_PAYLOAD, zone_id="H9")
+    _gate_env(monkeypatch, tmp_path, rows, payload, scores=[0.2])
+
+    response = ai.score(ScoreRequest(symbol="XAUUSDm", price=2041.0,
+                                     atr14=5.0,
+                                     bar_time="2026.12.17 20:40:00"))
+    assert response.signal is not None
+    assert response.signal.zone_id == "H9"
+    assert response.approve is False                # só H0, reprovada
+    assert response.global_approve is False
 
 
 # ---------------------------------------------------------------- guard (A6)

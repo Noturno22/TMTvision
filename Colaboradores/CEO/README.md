@@ -8,6 +8,23 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-19 (sessão «fazer tudo» — **SALVA, continuar em outro chat**):
+  plano `Docs/status/PLANO-VISIONMAP-TUDO-20261219.md`. **Fases 0–3
+  concluídas + Fase 4 parcial**, tudo commitado:
+  `fce0336` payoff Fase 5 · `b6b4ef1` audits retrain · `ed974be` fix
+  lookahead B (decisão do usuário) · `5bef344` D33/D34+handoff ·
+  `21d9aa8` proveniência/guard · `55e7bfc` docs · `d3a87b3` WinError5
+  `replace_with_retry` · `ab9aa6d`+`02b6001` **D35** gate de score =
+  zona do sinal R1 (fallback `global_approve`; cuidado: `Set-Content`
+  PS5.1 corrompeu encoding do DECISIONS — usar só Edit tool) ·
+  `e306994` **sweep_gates aceita `--gate a,b`** (AND conjunto).
+  **Próximo exato:** rodar `sweep_gates --gate ma_cross,ltf --spread
+  0.20` → relatório → `HEUR-GATES`; se KEEP → **D36** (reler FIM do
+  DECISIONS) + wiring default + portar gates p/ `signal_r1` (paridade);
+  depois Fase 5 (D qualidade bigmap com o usuário, acc −2,14pp do v3,
+  handoff VALIDACAO §6/7 stale). Suíte: meus arquivos verdes; **falha
+  alheia** `test_touch_audit.py::test_fit_x_by_bar` (WIP da sessão de
+  overlay — não mexer). Detalhe do retomar: bloco final do `dica.txt`.
 - 2026-12-19 (sessão «fazer tudo» / PLANO-VISIONMAP-TUDO): **Fase 0+1
   concluídas** — plano em `Docs/status/PLANO-VISIONMAP-TUDO-20261219.md`.
   Suíte baseline verde (263+203=466). **6 commits** (pedido do usuário,
@@ -346,3 +363,25 @@ wiring/sweep `ma_cross ∧ ltf`.
   validar com `touch_catalog.csv`; 4) corrigir acentos corrompidos em
   `DECISIONS.md` D33/D34; 5) decidir promoção D33/D34 para baseline
   (`DECISIONS.md` D35+, reler FIM). Não mexer no sujo das outras streams.
+
+---
+
+## Sessao calibracao 3 diagonais (salva 2026-12-19, continuar em outro chat)
+
+> Tarefa dica.txt:245; detalhe no dica.txt (linha STREAM A ... SESSAO SALVA)
+> e no handoff Docs/status/HANDOFF-VISIONMAP-DIAGONAIS-20261219.md.
+
+- **Feito:** handoff ja existe com medicoes M5/M15/M30 (refs, escalas, ROI).
+  Novo: bordas direitas reais das linhas (M5 x=1206, M15 x=1223, M30 x=1230);
+  rodape M30 (borda plot y=495..498, faixa tempo y=529..547); clusters x dos
+  rotulos de tempo das 3 imagens (Temp\opencode\measure_final.py, probe_bottom.py);
+  recortes lidos (c_m15_time, c_m30_time, c_m15_price - 5 refs M15 confirmadas,
+  3668.910 cinza/excluida; M15 tempo mostra ate 18dez mas dataset M15 so ate 15dez).
+- **Nada commitado**; sujo das outras streams intocado.
+- **Proximo passo exato:** 1) sync.ps1; 2) transformar clusters de tempo em
+  TIME_ANCHORS_* (reler handoff sec. 0); 3) gravar REF_LEVELS_*/TIME_ANCHORS_*/
+  ROI_OVERRIDES/_MAP_DISPATCH em VisionMap/python/ref_levels.py (needle
+  **'continue' ANTES de 'mapa estudi'**) + testes em 	est_zone_extractor.py;
+  4) pytest VisionMap/python/tests; 5) zone_extractor nas 3 imagens
+  (passed=true) -> 	ouch_audit --since 2026-10-20 --warmup 850;
+  6) atualizar handoff/README. Nao commitar magic/** e arquivos de outras streams.

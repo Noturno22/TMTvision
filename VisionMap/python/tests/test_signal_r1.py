@@ -10,6 +10,10 @@ import pytest
 
 from VisionMap.python.backtest_compare import gen_mode_heuristic
 from VisionMap.python.feature_builder import FeatureBuilder
+from VisionMap.python.heur_gates import (
+    DEFAULT_HEUR_GATES,
+    build_gate_contexts,
+)
 from VisionMap.python.live_features import (
     LiveFeatureService,
     StaticBarsProvider,
@@ -88,24 +92,121 @@ def _key(sig) -> tuple:
             sig.zone_id, sig.source)
 
 
+def _h1_rising(m15: pd.DataFrame) -> pd.DataFrame:
+    """H1 em alta (>= 210 barras) -> h1_bias +1 nas barras recentes (D28)."""
+    span_h = int((m15.index[-1] - m15.index[0]).total_seconds() // 3600) + 3
+    n = max(span_h, 240)
+    close = 3600.0 + np.arange(n) * 1.0
+    return pd.DataFrame(
+        {"open": close - 1.0, "high": close + 0.5, "low": close - 1.5,
+         "close": close, "volume": np.full(n, 5000.0)},
+        index=pd.date_range(m15.index[0], periods=n, freq="h"),
+    )
+
+
+def _m5_series(m15: pd.DataFrame, kind: str) -> pd.DataFrame:
+    """M5 sintetico na escala 100 (longe de LEVEL/3605 -> o ramo B do
+    ltf nunca dispara; so o ramo A decide — D29).
+
+    kind: "up" passa long (close > ema9), "down" bloqueia long,
+    "sine" alterna (filtra parte dos sinais na paridade).
+    """
+    n = len(m15) * 3
+    idx = pd.date_range(m15.index[0], periods=n, freq="5min")
+    t = np.arange(n)
+    if kind == "up":
+        close = 100.0 + t * 0.05
+    elif kind == "down":
+        close = 200.0 - t * 0.05
+    elif kind == "sine":
+        close = 100.0 + 2.0 * np.sin(t * 0.35 / 3.0)
+    else:
+        raise ValueError(kind)
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    return pd.DataFrame(
+        {"open": open_, "high": np.maximum(open_, close) + 1.0,
+         "low": np.minimum(open_, close) - 1.0, "close": close,
+         "volume": np.full(n, 100.0)},
+        index=idx,
+    )
+
+
 #-- paridade ------------------------------------------------------------------
-def test_parity_with_backtest():
-    """heuristic_signal_at barra a barra == gen_mode_heuristic (sem gates)."""
+@pytest.mark.parametrize("gates", [(), DEFAULT_HEUR_GATES])
+def test_parity_with_backtest(gates):
+    """heuristic_signal_at barra a barra == gen_mode_heuristic.
+
+    Parametrizado puro (R1 sem gates) e com os gates padrao D36 — os DOIS
+    lados recebem os MESMOS `gates`/`gate_ctxs`; sem isso o vivo
+    dessincroniza do backtest.
+    """
     m15 = _m15_touch()
+    h1 = _h1_rising(m15)
     source = _Source([_Zone("H0", LEVEL), _Zone("H1", TARGET)])
     atr = atr_series(m15, 14).to_numpy(float)
-    builder = FeatureBuilder(m15, None)
+    builder = FeatureBuilder(m15, h1)
+    ctxs = build_gate_contexts(m15, atr, gates, builder=builder,
+                               m5=_m5_series(m15, "sine"))
 
-    expected = gen_mode_heuristic(m15, source, atr, builder)
+    expected = gen_mode_heuristic(m15, source, atr, builder,
+                                  gates=gates, gate_ctxs=ctxs)
     assert expected, "cenario sem sinal — teste fraco"
 
     got = []
     for i in range(DEFAULT_WARMUP, len(m15)):
-        sig = heuristic_signal_at(builder, source, atr, i)
+        sig = heuristic_signal_at(builder, source, atr, i,
+                                  gates=gates, gate_ctxs=ctxs)
         if sig is not None:
             got.append(sig)
 
     assert [_key(s) for s in got] == [_key(s) for s in expected]
+    if gates:
+        # gating de fato filtra algo neste cenario (senao o teste e cego)
+        pure = gen_mode_heuristic(m15, source, atr, builder)
+        assert len(got) < len(pure)
+
+
+class _StubCtx:
+    """Ctx de teste: força o veredito do gate (sem depender dos dados)."""
+
+    def __init__(self, result: bool):
+        self._r = result
+
+    def ok(self, i, direction, *args):
+        return self._r
+
+
+def test_signal_at_gates_require_precomputed_ctxs():
+    """gates sem gate_ctxs = erro do chamador (pre-computo 1x, D36)."""
+    m15 = _m15_touch()
+    source = _Source([_Zone("H0", LEVEL), _Zone("H1", TARGET)])
+    atr = atr_series(m15, 14).to_numpy(float)
+    builder = FeatureBuilder(m15, None)
+    with pytest.raises(ValueError):
+        heuristic_signal_at(builder, source, atr, len(m15) - 1,
+                            gates=DEFAULT_HEUR_GATES)
+
+
+def test_signal_at_gate_blocks_or_passes():
+    """D36: AND dos gates no sinal vivo — ctx False zera, True mantem."""
+    m15 = _m15_touch()
+    source = _Source([_Zone("H0", LEVEL), _Zone("H1", TARGET)])
+    atr = atr_series(m15, 14).to_numpy(float)
+    builder = FeatureBuilder(m15, None)
+    i = len(m15) - 1
+    # sem gates: R1 pura continua ativa
+    assert heuristic_signal_at(builder, source, atr, i) is not None
+
+    blocked = heuristic_signal_at(
+        builder, source, atr, i, gates=("ma_cross", "ltf"),
+        gate_ctxs={"ma_cross": _StubCtx(True), "ltf": _StubCtx(False)})
+    assert blocked is None
+
+    passed = heuristic_signal_at(
+        builder, source, atr, i, gates=("ma_cross", "ltf"),
+        gate_ctxs={"ma_cross": _StubCtx(True), "ltf": _StubCtx(True)})
+    assert passed is not None
 
 
 def test_signal_at_returns_none_without_setup():
@@ -199,11 +300,14 @@ def _zonemap(n: int) -> dict:
     }
 
 
-def _service(tmp_path: Path, m15: pd.DataFrame) -> LiveFeatureService:
+def _service(tmp_path: Path, m15: pd.DataFrame, *,
+             m5_kind: str = "up") -> LiveFeatureService:
     path = tmp_path / "zonemap_ref.json"
     path.write_text(json.dumps(_zonemap(len(m15))), encoding="utf-8")
-    return LiveFeatureService(path, StaticBarsProvider(m15),
-                              max_dist_atr=6.0)
+    # h1 em alta + m5 em alta: os gates padrao D36 passam para o long da R1
+    provider = StaticBarsProvider(m15, h1=_h1_rising(m15),
+                                  m5=_m5_series(m15, m5_kind))
+    return LiveFeatureService(path, provider, max_dist_atr=6.0)
 
 
 def test_live_service_r1_signal_on_closed_bar(tmp_path: Path):
@@ -240,6 +344,36 @@ def test_live_service_r1_signal_none_cases(tmp_path: Path):
     broken = LiveFeatureService(tmp_path / "nao_existe.json",
                                 StaticBarsProvider(m15))
     assert broken.r1_signal(symbol="XAUUSD", bar_time=m15.index[-1]) is None
+
+
+def test_live_service_r1_signal_gated_by_default_gates(tmp_path: Path):
+    """D36 no vivo: m5 que bloqueia ltf -> None; m5 que passa -> sinal."""
+    m15 = _m15_touch()
+    bt = m15.index[-1] + pd.Timedelta(minutes=15)
+
+    blocked = _service(tmp_path, m15, m5_kind="down")
+    assert blocked.r1_signal(symbol="XAUUSD", bar_time=bt) is None
+
+    passing = _service(tmp_path, m15, m5_kind="up")
+    payload = passing.r1_signal(symbol="XAUUSD", bar_time=bt)
+    assert payload and payload["zone_id"] == "H0"
+    TradeSignal(**payload)
+
+
+def test_live_service_gate_contexts_cached_per_bar(tmp_path: Path):
+    """Contextos incrementais: 1 fetch de m5 por barra nova, nao por request."""
+    m15 = _m15_touch()
+    path = tmp_path / "zonemap_ref.json"
+    path.write_text(json.dumps(_zonemap(len(m15))), encoding="utf-8")
+    provider = StaticBarsProvider(m15, h1=_h1_rising(m15),
+                                  m5=_m5_series(m15, "up"))
+    service = LiveFeatureService(path, provider, max_dist_atr=6.0)
+    bt = m15.index[-1] + pd.Timedelta(minutes=15)
+
+    assert service.r1_signal(symbol="XAUUSD", bar_time=bt) is not None
+    assert provider.m5_calls == 1
+    assert service.r1_signal(symbol="XAUUSD", bar_time=bt) is not None
+    assert provider.m5_calls == 1        # mesma barra -> cache dos ctxs
 
 
 def test_diagonal_activates_without_recent_touch():

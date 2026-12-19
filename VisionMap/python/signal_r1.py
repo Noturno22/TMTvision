@@ -7,8 +7,10 @@ versão de UMA barra, reusando os mesmos primitivos do backtest
 alterado, então os streams de trabalho continuam separados.
 
 Paridade é garantida por teste (`tests/test_signal_r1.py::test_parity_with_backtest`):
-`heuristic_signal_at` barra a barra == `gen_mode_heuristic` (sem gates).
-Se a R1 mudar num dos lados, a suite quebra.
+`heuristic_signal_at` barra a barra == `gen_mode_heuristic` — parametrizado
+puro (sem gates) e com `DEFAULT_HEUR_GATES` (D36), sempre com os MESMOS
+`gates`/`gate_ctxs` nos dois lados. Se a R1 ou os gates mudarem num dos
+lados, a suite quebra.
 
 Contrato de saída (`signal_payload`) é o que vira `ScoreResponse.signal`
 e o que o `CVisionMapStrategyEngine` consome.
@@ -22,16 +24,29 @@ from VisionMap.python.backtest_compare import (
     _make_signal,
     _reaction,
 )
+from VisionMap.python.heur_gates import apply_gates
 from VisionMap.python.labels import TOL_ATR_MULT
 from VisionMap.python.diag_confluence import confluence_score
 
 
-def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
+def heuristic_signal_at(builder, source, atr, i: int, *,
+                        gates: tuple[str, ...] = (),
+                        gate_ctxs: dict | None = None) -> Signal | None:
     """Sinal R1 da barra FECHADA `i`; `None` se nao ha setup nesta barra.
 
     `builder`/`source`/`atr` sao os mesmos objetos do backtest
     (`FeatureBuilder`, `ZoneMapSource`, `atr(m15, 14)`).
+
+    `gates`/`gate_ctxs` (D36): filtro AND sobre a R1, identico ao
+    `gen_mode_heuristic` (mesmo `apply_gates`; o gate so restringe, nunca
+    troca lado). Os contextos sao pre-computados (`build_gate_contexts`,
+    1x por run/barra nova — ver `LiveFeatureService._r1_gate_contexts`);
+    sem `gate_ctxs` com `gates` nao-vazio e erro do chamador.
     """
+    if gates and gate_ctxs is None:
+        raise ValueError(
+            "gates exigem gate_ctxs pre-computado (build_gate_contexts, "
+            "1x por run)")
     atr_i = float(atr[i])
     if not (atr_i > 0):
         return None
@@ -68,6 +83,7 @@ def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
         cands.append((d, lv, z, conf))
 
     sig = None
+    sig_z = None
     below = [t for t in cands if t[0] > 0]
     if below:
         # mais distante (|d|) como R1; confluencia desempata
@@ -76,6 +92,7 @@ def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
             sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
             if sig is not None:
                 sig.source = z.source
+                sig_z = z
     if sig is None:
         above = [t for t in cands if t[0] < 0]
         if above:
@@ -84,6 +101,12 @@ def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
                 sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
                 if sig is not None:
                     sig.source = z.source
+                    sig_z = z
+    # D36: AND dos gates sobre a R1 (identico a gen_mode_heuristic)
+    if sig is not None and gates and not apply_gates(
+            gates, gate_ctxs, i, sig.direction, zone=sig_z,
+            level=sig.level):
+        sig = None
     return sig
 
 

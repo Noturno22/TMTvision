@@ -276,6 +276,9 @@ class _CountingProvider:
     def h1(self, symbol, count):
         return self._inner.h1(symbol, count)
 
+    def m5(self, symbol, count):
+        return self._inner.m5(symbol, count)
+
 
 def _service_with_counter(env):
     counting = _CountingProvider(env["provider"])

@@ -25,6 +25,10 @@ from VisionMap.python.feature_builder import (
     FeatureBuilder,
     map_context,
 )
+from VisionMap.python.heur_gates import (
+    DEFAULT_HEUR_GATES,
+    build_gate_contexts,
+)
 from VisionMap.python.labels import N_LABEL_BARS
 from VisionMap.python.zone_sources import ZoneMapSource
 from VisionMap.python.zone_walker import MAX_DIST_ATR
@@ -32,6 +36,8 @@ from VisionMap.python.zone_walker import MAX_DIST_ATR
 M15_MIN_BARS = 30
 DEFAULT_M15_COUNT = 1500
 DEFAULT_H1_COUNT = 600
+# M5 para o gate ltf (D29/D36): 3 barras de 5min por M15
+DEFAULT_M5_COUNT = DEFAULT_M15_COUNT * 3
 # TTL dos frames cacheados (ver LiveFeatureService._fetch_frames): no
 # Strategy Tester cada copy_rates contends com a simulacao (~300ms/barra);
 # com cache o fetch acontece 1x/TTL para barras historicas.
@@ -41,6 +47,7 @@ FRAMES_TTL_SEC = 300.0
 class BarsProvider(Protocol):
     def m15(self, symbol: str, count: int) -> pd.DataFrame: ...
     def h1(self, symbol: str, count: int) -> pd.DataFrame: ...
+    def m5(self, symbol: str, count: int) -> pd.DataFrame: ...
 
 
 def _naive(ts) -> pd.Timestamp:
@@ -82,10 +89,13 @@ class StaticBarsProvider:
     """Provider em memória (testes / CSV já carregado)."""
 
     def __init__(self, m15: pd.DataFrame, h1: pd.DataFrame | None = None,
-                 *, drop_forming: bool = False):
+                 *, drop_forming: bool = False,
+                 m5: pd.DataFrame | None = None):
         self._m15 = m15
         self._h1 = h1
+        self._m5 = m5
         self._drop = drop_forming
+        self.m5_calls = 0                # observabilidade p/ teste de cache
 
     def m15(self, symbol: str, count: int) -> pd.DataFrame:
         df = self._m15
@@ -101,16 +111,27 @@ class StaticBarsProvider:
             )
         return self._h1.tail(count).copy()
 
+    def m5(self, symbol: str, count: int) -> pd.DataFrame:
+        self.m5_calls += 1
+        if self._m5 is None:
+            return pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+                index=pd.DatetimeIndex([]),
+            )
+        return self._m5.tail(count).copy()
+
 
 class Mt5BarsProvider:
     """Barras do MT5 terminal local; fallback opcional para CSVs do dataset."""
 
     def __init__(self, terminal_path: str | None = None,
                  csv_m15: str | Path | None = None,
-                 csv_h1: str | Path | None = None):
+                 csv_h1: str | Path | None = None,
+                 csv_m5: str | Path | None = None):
         self._terminal_path = terminal_path
         self._csv_m15 = Path(csv_m15) if csv_m15 else None
         self._csv_h1 = Path(csv_h1) if csv_h1 else None
+        self._csv_m5 = Path(csv_m5) if csv_m5 else None
         self._mt5 = None
 
     def _api(self):
@@ -155,7 +176,8 @@ class Mt5BarsProvider:
         )
         df = df[~df.index.duplicated(keep="last")].sort_index()
         # copy_rates inclui a barra em formação (última) — walker só usa fechadas
-        minutes = {mt5.TIMEFRAME_M15: 15, mt5.TIMEFRAME_H1: 60}.get(timeframe, 15)
+        minutes = {mt5.TIMEFRAME_M15: 15, mt5.TIMEFRAME_H1: 60,
+                   mt5.TIMEFRAME_M5: 5}.get(timeframe, 15)
         return drop_forming_bar(df, minutes=minutes)
 
     def _csv(self, path: Path | None, count: int) -> pd.DataFrame | None:
@@ -180,6 +202,19 @@ class Mt5BarsProvider:
         except Exception:
             df = self._csv(self._csv_h1, count)
             if df is not None and len(df) >= M15_MIN_BARS:
+                return df
+            return pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+                index=pd.DatetimeIndex([]),
+            )
+
+    def m5(self, symbol: str, count: int) -> pd.DataFrame:
+        """M5 do gate ltf (D29/D36); CSV fallback; vazio = gate fechado."""
+        try:
+            return self._fetch(symbol, self._api().TIMEFRAME_M5, count)
+        except Exception:
+            df = self._csv(self._csv_m5, count)
+            if df is not None and len(df) > 0:
                 return df
             return pd.DataFrame(
                 columns=["open", "high", "low", "close", "volume"],
@@ -214,6 +249,7 @@ class LiveFeatureService:
         self._provider = provider or Mt5BarsProvider(
             csv_m15=(dataset_dir / "XAUUSD_M15.csv") if dataset_dir else None,
             csv_h1=(dataset_dir / "XAUUSD_H1.csv") if dataset_dir else None,
+            csv_m5=(dataset_dir / "XAUUSD_M5.csv") if dataset_dir else None,
         )
         self._cache_key: tuple | None = None
         self._m15: pd.DataFrame | None = None
@@ -223,6 +259,9 @@ class LiveFeatureService:
         self._label_cache: dict = {}
         # frames M15/H1 por símbolo: (monotonic_ts, m15, h1) — ver _fetch_frames
         self._frames: dict[str, tuple[float, pd.DataFrame, pd.DataFrame | None]] = {}
+        # contextos dos gates da R1 (D36): 1x por barra nova (incremental)
+        self._gate_ctxs: dict | None = None
+        self._gate_key: tuple | None = None
 
     #-- cache por barra nova --------------------------------------------------
     def _zonemap_mtime(self) -> float:
@@ -287,6 +326,8 @@ class LiveFeatureService:
         self._source, self._builder = source, builder
         self._label_cache = {}
         self._cache_key = key
+        self._gate_ctxs = None          # builder novo -> contextos invalidos
+        self._gate_key = None
         return True
 
     def prewarm(self, symbol: str = "XAUUSDm") -> bool:
@@ -373,6 +414,32 @@ class LiveFeatureService:
         return rows
 
     #-- sinal R1 (gerador, Fase 3) -------------------------------------------
+    def _r1_gate_contexts(self, symbol: str) -> dict:
+        """Contextos dos gates da R1 (D36) — incremental: 1x por barra nova.
+
+        Reconstroi só quando o `cache_key` do builder muda (barra nova /
+        zonemap novo): barras M5 adicionadas depois da última M15 fechada
+        não alteram `ok(i)` para nenhum `i` já existente (mapeamento e EMA
+        são causais), então o fetch de M5 fica 1x por janela. Sem M5
+        disponível → `DataFrame()` vazio → `LtfCtx.has_m5=False` → gate
+        fechado (D29).
+        """
+        key = (self._cache_key, str(symbol))
+        if self._gate_ctxs is not None and self._gate_key == key:
+            return self._gate_ctxs
+        assert self._m15 is not None and self._builder is not None
+        try:
+            m5 = self._provider.m5(symbol, self.m15_count * 3)
+        except Exception:
+            m5 = None
+        if m5 is None or len(m5) == 0:
+            m5 = pd.DataFrame()
+        ctxs = build_gate_contexts(
+            self._m15, self._builder.atr14, DEFAULT_HEUR_GATES,
+            builder=self._builder, m5=m5)
+        self._gate_ctxs, self._gate_key = ctxs, key
+        return ctxs
+
     def r1_signal(self, *, symbol: str, bar_time) -> dict | None:
         """Sinal R1 da última barra FECHADA <= `bar_time`.
 
@@ -380,7 +447,8 @@ class LiveFeatureService:
         ou `None` quando não há (serviço indisponível, `bar_time` fora do
         range do mapa, barra ainda em formação, `source.active()` falso ou
         simplesmente sem setup nesta barra). Mesma regra do backtest
-        (`gen_mode_heuristic`), garantida por teste de paridade.
+        (`gen_mode_heuristic`) COM os gates padrão D36 (`ma_cross,ltf`),
+        garantida por teste de paridade.
         """
         from VisionMap.python.signal_r1 import (
             heuristic_signal_at,
@@ -404,8 +472,14 @@ class LiveFeatureService:
         i = resolve_closed_index(self._m15.index, bar_time)
         if i is None or not source.active(i):
             return None
-        sig = heuristic_signal_at(self._builder, source,
-                                  self._builder.atr14, i)
+        try:
+            gate_ctxs = self._r1_gate_contexts(symbol)
+            sig = heuristic_signal_at(self._builder, source,
+                                      self._builder.atr14, i,
+                                      gates=DEFAULT_HEUR_GATES,
+                                      gate_ctxs=gate_ctxs)
+        except Exception:
+            return None                    # gate indisponivel = sem sinal
         return signal_payload(sig)
 
 

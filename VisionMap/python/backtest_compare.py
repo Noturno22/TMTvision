@@ -38,7 +38,12 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
 
 from VisionMap.python.market_data import atr as atr_series
 from VisionMap.python.feature_builder import FEATURE_COLUMNS, FeatureBuilder, map_context
-from VisionMap.python.heur_gates import GATES, apply_gates, build_gate_contexts
+from VisionMap.python.heur_gates import (
+    GATES,
+    DEFAULT_HEUR_GATES,
+    apply_gates,
+    build_gate_contexts,
+)
 from VisionMap.python.diag_confluence import confluence_score
 from VisionMap.python.labels import (
     LABEL_REJECT,
@@ -843,9 +848,9 @@ def main(argv=None) -> int:
     ap.add_argument("--source", choices=("zonemap", "all"),
                     default="all",
                     help="restringe sinais/trades a uma fonte de zonas")
-    ap.add_argument("--heur-gate", default="",
-                    help="gates AND sobre a R1 (ex.: liq_sweep); "
-                         "vazio = R1 pura (default)")
+    ap.add_argument("--heur-gate", default=",".join(DEFAULT_HEUR_GATES),
+                    help="gates AND sobre a R1 (default D36: ma_cross,ltf); "
+                         "vazio = R1 pura")
     ap.add_argument("--max-open", type=int, default=1,
                     help="portfólio: max posições simultâneas (1=desligado/original)")
     ap.add_argument("--max-trades-per-day", type=int, default=0,

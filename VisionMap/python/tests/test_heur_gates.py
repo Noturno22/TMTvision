@@ -18,6 +18,7 @@ from VisionMap.python.backtest_compare import (
 )
 from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.heur_gates import (
+    DEFAULT_HEUR_GATES,
     GATES,
     LiqSweepCtx,
     LtfCtx,
@@ -239,6 +240,12 @@ def test_gates_registry_and_unknown_gate():
     assert build_gate_contexts(df, atr, ()) == {}
     with pytest.raises(KeyError):
         build_gate_contexts(df, atr, ("nope",))
+
+
+def test_default_heur_gates_are_registered_keeps():
+    """D36: DEFAULT_HEUR_GATES = o par KEEP do sweep conjunto (D28+D29)."""
+    assert DEFAULT_HEUR_GATES == ("ma_cross", "ltf")
+    assert all(name in GATES for name in DEFAULT_HEUR_GATES)
 
 
 def test_apply_gates_and_semantics():

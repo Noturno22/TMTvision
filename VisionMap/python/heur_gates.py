@@ -697,6 +697,12 @@ GATES: dict = {
     "ltf": _gate_ltf,
 }
 
+#: Gates padrao da R1 (D36): sweep conjunto 2026-12-19 KEEP
+#: (n=133, PF 1.45 vs 1.17, netR +37.29 vs +19.58, maxDD 8.95).
+#: Backtest (`--heur-gate`) e sinal vivo (`signal_r1`/`r1_signal`)
+#: usam esta mesma tupla — trocar aqui muda os DOIS lados juntos.
+DEFAULT_HEUR_GATES: tuple[str, ...] = ("ma_cross", "ltf")
+
 
 def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         gates=(), *,

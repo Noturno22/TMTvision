@@ -1,7 +1,9 @@
 """Varredura de gates de confluência: R1 pura vs R1+gate, MESMO harness
 com custos (HANDOFF-HEUR-GATES-2026-12-17 §5–§7).
 
-1 gate por vez (protocolo congelado). Veredito com spread:
+Protocolo: 1 gate por vez na avaliação individual; **fase 2** (liberada
+após os 7 avaliados isolados) aceita lista `--gate a,b` para o AND
+combinado (ex.: `ma_cross,ltf` — HEUR-GATES §próxima ação). Veredito:
 
 - **KEEP**: `netR >= baseline` E `PF >= baseline`, `n_trades >= 50` e
   `maxDD <= 1.2 x baseline`;
@@ -14,6 +16,7 @@ comparação com custos contra a baseline R1 no mesmo run.
 
 Uso:
     python -m VisionMap.python.sweep_gates --gate liq_sweep --spread 0.20
+    python -m VisionMap.python.sweep_gates --gate ma_cross,ltf --spread 0.20
     python -m VisionMap.python.sweep_gates --gate liq_sweep --source zonemap
 """
 from __future__ import annotations
@@ -159,9 +162,10 @@ def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(
-        description="R1 pura vs R1+gate com custos (1 gate por vez)")
-    ap.add_argument("--gate", required=True, choices=sorted(GATES),
-                    help="gate a avaliar (ex.: liq_sweep)")
+        description="R1 pura vs R1+gate com custos (1 gate ou lista AND)")
+    ap.add_argument("--gate", required=True,
+                    help="gate(s): nome único (liq_sweep) ou lista AND "
+                         "separada por vírgula (ma_cross,ltf)")
     ap.add_argument("--spread", type=float, default=SPREAD_DEFAULT,
                     help="spread em preco (default 0.20, congelado no plano)")
     ap.add_argument("--commission-r", type=float, default=0.0)
@@ -185,7 +189,16 @@ def main(argv=None) -> int:
                     help="caminho do .md (default: "
                          "Docs/status/SWEEP-GATES-<gate>-<data>.md)")
     args = ap.parse_args(argv)
-    if args.calibrate and args.gate != "liq_sweep":
+
+    gates = tuple(g.strip() for g in args.gate.split(",") if g.strip())
+    if not gates:
+        ap.error("--gate vazio")
+    unknown = [g for g in gates if g not in GATES]
+    if unknown:
+        ap.error(f"gate desconhecido: {', '.join(unknown)} "
+                 f"(disponíveis: {', '.join(sorted(GATES))})")
+    gate_label = "_".join(gates)          # nome p/ relatório/arquivo
+    if args.calibrate and gates != ("liq_sweep",):
         ap.error("--calibrate só existe p/ liq_sweep "
                  "(grade janela×sep do §8); avalie os demais gates no default")
 
@@ -193,7 +206,7 @@ def main(argv=None) -> int:
 
     m15 = _load_ohlcv(args.m15)
     h1 = _load_ohlcv(args.h1) if args.h1 else None
-    m5 = _load_ohlcv(args.m5) if args.gate == "ltf" and args.m5 else None
+    m5 = _load_ohlcv(args.m5) if "ltf" in gates and args.m5 else None
     if args.since:
         m15 = m15[m15.index >= pd.Timestamp(args.since)]
 
@@ -213,13 +226,13 @@ def main(argv=None) -> int:
     base_res = simulate(MODE_B_HEUR, pure, m15, **cost)
 
     def _gated(window: int, sep: float):
-        ctxs = build_gate_contexts(m15, atr, (args.gate,),
+        ctxs = build_gate_contexts(m15, atr, gates,
                                    builder=builder,
                                    m5=m5,
                                    liq_window=window,
                                    liq_min_sep_atr=sep)
         sigs = gen_mode_heuristic(m15, source, atr, builder,
-                                  gates=(args.gate,), gate_ctxs=ctxs)
+                                  gates=gates, gate_ctxs=ctxs)
         if args.source != "all":
             sigs = filter_source(sigs, args.source)
         # subconjunto obrigatório (gated ⊆ pure — guarda extra)
@@ -285,25 +298,25 @@ def main(argv=None) -> int:
                 f"n_trades >= {MIN_TRADES_GATE} "
                 f"(default n={default_row['n_trades']})"]
 
-        report = render_calibration(args.gate, base_res, rows, final,
+        report = render_calibration(gate_label, base_res, rows, final,
                                    final_reasons, meta)
         day = datetime.now(tz=timezone.utc).strftime("%Y%m%d")
         out = (Path(args.report) if args.report else
                _ROOT / "Docs" / "status"
-               / f"SWEEP-GATES-{args.gate}-CALIB-{day}.md")
+               / f"SWEEP-GATES-{gate_label}-CALIB-{day}.md")
     else:
         _sigs, gated_res, verdict, reasons = _gated(args.window,
                                                     args.min_sep)
         meta["signals_pure"] = len(pure)
         meta["signals_gated"] = len(_sigs)
-        report = render_report(args.gate, base_res, gated_res, verdict,
+        report = render_report(gate_label, base_res, gated_res, verdict,
                                reasons, meta)
         if args.report:
             out = Path(args.report)
         else:
             day = datetime.now(tz=timezone.utc).strftime("%Y%m%d")
             out = (_ROOT / "Docs" / "status"
-                   / f"SWEEP-GATES-{args.gate}-{day}.md")
+                   / f"SWEEP-GATES-{gate_label}-{day}.md")
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")

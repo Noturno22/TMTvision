@@ -248,6 +248,19 @@ def test_apply_gates_and_semantics():
     assert apply_gates((), ctxs, 7, -1) is True   # sem gate = R1 pura
 
 
+def test_apply_gates_combined_and_is_intersection():
+    """Fase 2: dois gates = AND (só restringe; subconjunto dos isolados)."""
+    both = {"ma_cross": _StubCtx(True), "ltf": _StubCtx(True)}
+    assert apply_gates(("ma_cross", "ltf"), both, 7, +1) is True
+    both["ltf"] = _StubCtx(False)
+    assert apply_gates(("ma_cross", "ltf"), both, 7, +1) is False  # um falha
+    both["ma_cross"] = _StubCtx(False)
+    both["ltf"] = _StubCtx(True)
+    assert apply_gates(("ma_cross", "ltf"), both, 7, +1) is False
+    assert apply_gates(("ma_cross",), {"ma_cross": _StubCtx(True)},
+                       7, +1) is True
+
+
 #-- integração: R1 + gate ⊆ R1 pura -------------------------------------------
 class _StaticSource:
     def __init__(self, zones):
@@ -266,7 +279,7 @@ class _StubCtx:
     def __init__(self, result: bool):
         self._r = result
 
-    def ok(self, i, direction):
+    def ok(self, i, direction, *args):
         return self._r
 
 

@@ -112,3 +112,89 @@ def test_refresh_dataset_uses_zone_walker(monkeypatch, tmp_path):
     out = wr._refresh_dataset(type("A", (), {"since": "2025-01-01"})())
     assert out == ds
     assert called["argv"] == ["--refresh", "--since", "2025-01-01"]
+
+
+def _write_req(path, **extra):
+    payload = {"created_at": "2026-12-19T00:00:00+00:00", "reason": "ai_drift"}
+    payload.update(extra)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_consume_request_absent(tmp_path):
+    out = wr.consume_request(tmp_path / "nope.json", audit_path=tmp_path / "a.jsonl")
+    assert out == {"consumed": False, "reason": "no_request"}
+
+
+def test_consume_request_gate_fail_acks(monkeypatch, tmp_path):
+    req = _write_req(tmp_path / "retrain_request.json")
+    audit = tmp_path / "audit.jsonl"
+
+    def fake_main(argv):
+        wr.r.write_audit({"promoted": False, "reason": "gate_failed", "check": {"promote": False}}, audit)
+        return 1
+
+    out = wr.consume_request(req, audit_path=audit, dataset="ds.csv", no_perm=True, main_fn=fake_main)
+    assert out["consumed"] is True, out
+    assert out["result"] == "gate_failed"
+    assert out["attempts"] == 0
+    assert not req.exists()
+
+
+def test_consume_request_dry_run_candidate_acks(monkeypatch, tmp_path):
+    req = _write_req(tmp_path / "retrain_request.json")
+    audit = tmp_path / "audit.jsonl"
+
+    def fake_main(argv):
+        wr.r.write_audit({"promoted": False, "reason": "dry_run", "check": {"promote": True}}, audit)
+        return 0
+
+    out = wr.consume_request(req, audit_path=audit, dataset="ds.csv", dry_run=True, no_perm=True, main_fn=fake_main)
+    assert out["consumed"] is True, out
+    assert out["result"] == "dry_run"
+    assert not req.exists()
+
+
+def test_consume_request_retry_then_abandon(monkeypatch, tmp_path):
+    req = _write_req(tmp_path / "retrain_request.json")
+    audit = tmp_path / "audit.jsonl"
+
+    def boom(argv):
+        raise SystemExit("walkforward sem folds")
+
+    out1 = wr.consume_request(req, audit_path=audit, dataset="ds.csv", main_fn=boom)
+    assert out1["consumed"] is False
+    assert out1["result"] == "error"
+    assert out1["attempts"] == 1
+    assert req.exists()
+    saved = json.loads(req.read_text(encoding="utf-8"))
+    assert saved["attempts"] == 1
+    assert "walkforward sem folds" in saved["last_error"]
+
+    out2 = wr.consume_request(req, audit_path=audit, dataset="ds.csv", main_fn=boom)
+    assert out2["attempts"] == 2 and req.exists()
+    out3 = wr.consume_request(req, audit_path=audit, dataset="ds.csv", main_fn=boom)
+    assert out3["consumed"] is True
+    assert out3["result"] == "abandoned"
+    assert out3["attempts"] == 3
+    assert not req.exists()
+
+
+def test_main_consume_request_flag(monkeypatch, tmp_path):
+    req = _write_req(tmp_path / "retrain_request.json")
+    audit = tmp_path / "audit.jsonl"
+    called = {}
+
+    def fake_consume(request_path, **kwargs):
+        called["request_path"] = request_path
+        called.update(kwargs)
+        return {"consumed": False, "reason": "no_request", "result": "no_request"}
+
+    monkeypatch.setattr(wr, "consume_request", fake_consume)
+    rc = wr.main(["--consume-request", "--request-path", str(req), "--audit", str(audit),
+                  "--dataset", "ds.csv", "--dry-run", "--no-perm"])
+    assert rc == 0
+    assert called["request_path"] == req
+    assert called["dataset"] == "ds.csv"
+    assert called["dry_run"] is True
+    assert called["no_perm"] is True

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -13,6 +13,11 @@ from VisionMap.python import retrain as r
 _ROOT = Path(__file__).resolve().parents[2]
 DATASETS_DIR = _ROOT / "VisionMap" / "python" / "datasets"
 DEFAULT_AUDIT = _ROOT / "VisionMap" / "python" / "artifacts" / "weekly_retrain_audit.jsonl"
+DEFAULT_REQUEST = _ROOT / "VisionMap" / "python" / "artifacts" / "retrain_request.json"
+# fase5: schema completo (25 features, inclui Fase 2a) e historico >=6m.
+# zone_dataset_20261217.csv falta node_dist_atr/touch_h_200/touch_d_200.
+RETRAIN_DATASET = DATASETS_DIR / "fase5" / "zone_dataset_20261219.csv"
+MAX_REQUEST_ATTEMPTS = 3
 
 
 def find_latest_dataset(datasets_dir: Path = DATASETS_DIR) -> Path:
@@ -111,6 +116,87 @@ def _refresh_dataset(args) -> Path:
     return find_latest_dataset()
 
 
+def _read_request(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"_corrupt": True}
+
+
+def _write_request(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _drop_request(path: Path) -> None:
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        return
+
+
+def consume_request(
+    request_path: Path = DEFAULT_REQUEST,
+    *,
+    audit_path: Path = DEFAULT_AUDIT,
+    dataset: str | Path = RETRAIN_DATASET,
+    min_hours: int = 168,
+    dry_run: bool = False,
+    no_perm: bool = False,
+    main_fn=None,
+) -> dict:
+    req = _read_request(request_path)
+    if req is None:
+        return {"consumed": False, "reason": "no_request"}
+    attempts = int(req.get("attempts", 0) or 0)
+    run = main if main_fn is None else main_fn
+    try:
+        rc = run([
+            "--dataset", str(dataset),
+            "--audit", str(audit_path),
+            "--min-hours", str(min_hours),
+            *(["--dry-run"] if dry_run else []),
+            *(["--no-perm"] if no_perm else []),
+        ])
+        record = _load_last_record(Path(audit_path)) or {}
+        if record.get("promoted"):
+            result = "promoted"
+        elif record.get("reason") == "dry_run":
+            result = "dry_run"
+        elif rc == 0 and bool(record.get("check", {}).get("promote")):
+            result = "candidate_waiting_paper_gate"
+        else:
+            result = "gate_failed"
+        out = {
+            "consumed": True, "result": result, "rc": rc,
+            "reason": record.get("reason", result),
+            "dataset": str(dataset), "attempts": attempts,
+        }
+        _drop_request(request_path)
+        return out
+    except (SystemExit, Exception) as exc:  # noqa: BLE001 - consumidor nao pode morrer
+        attempts += 1
+        out = {
+            "consumed": False, "result": "error", "attempts": attempts,
+            "error": str(exc), "dataset": str(dataset),
+        }
+        if attempts >= MAX_REQUEST_ATTEMPTS:
+            out["consumed"] = True
+            out["result"] = "abandoned"
+            _drop_request(request_path)
+        else:
+            payload = {k: v for k, v in req.items() if not str(k).startswith("_")}
+            payload["attempts"] = attempts
+            payload["last_error"] = str(exc)
+            payload["last_attempt_at"] = datetime.now(timezone.utc).isoformat()
+            _write_request(request_path, payload)
+        return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dataset", default=None)
@@ -120,7 +206,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--min-hours", type=int, default=168)
     ap.add_argument("--audit", default=str(DEFAULT_AUDIT))
+    ap.add_argument("--consume-request", action="store_true",
+                    help="consome retrain_request.json (ack ao concluir, retry/abandona em falha)")
+    ap.add_argument("--request-path", default=str(DEFAULT_REQUEST))
     args = ap.parse_args(argv)
+
+    if args.consume_request:
+        out = consume_request(
+            Path(args.request_path), audit_path=Path(args.audit),
+            dataset=args.dataset or RETRAIN_DATASET, min_hours=args.min_hours,
+            dry_run=args.dry_run, no_perm=args.no_perm,
+        )
+        print(json.dumps(out, ensure_ascii=False))
+        return 0 if out["result"] != "gate_failed" else 1
 
     if args.refresh_dataset:
         dataset = _refresh_dataset(args)

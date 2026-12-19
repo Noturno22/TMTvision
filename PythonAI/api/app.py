@@ -22,11 +22,12 @@ from api.routes import config as config_routes
 from api.routes import control, history, logs, status
 from api.routes import source as source_routes
 from api.score_bridge import ScoreBridge
-from VisionMap.python import resolve_outcomes
+from VisionMap.python import resolve_outcomes, run_weekly_retrain
 
 _STATUS_INTERVAL = 1.0
 _SCORE_BRIDGE_INTERVAL = 0.05
 _RESOLVE_INTERVAL = 60.0
+_RETRAIN_INTERVAL = 300.0
 
 
 @asynccontextmanager
@@ -43,11 +44,14 @@ async def lifespan(app: FastAPI):
     score_task = asyncio.create_task(_score_bridge_loop(score_bridge))
     # laco de aprendizado: preenche outcome/correct elegiveis + scoreboard
     resolve_task = asyncio.create_task(_resolve_loop())
+    # Fase C: consome retrain_request.json (pause vem do guard; resume aqui)
+    retrain_task = asyncio.create_task(_retrain_loop())
     yield
+    retrain_task.cancel()
     resolve_task.cancel()
     score_task.cancel()
     listener.cancel()
-    for task in (resolve_task, score_task, listener):
+    for task in (retrain_task, resolve_task, score_task, listener):
         try:
             await task
         except asyncio.CancelledError:
@@ -72,12 +76,12 @@ async def _score_bridge_loop(bridge: ScoreBridge) -> None:
 
 
 async def _resolve_loop() -> None:
-    """Laço de aprendizado: resolve outcomes elegíveis + scoreboard + guard.
+    """La�o de aprendizado: resolve outcomes eleg�veis + scoreboard + guard.
 
-    `resolve_outcomes.run_once` roda em thread (parse do CSV não pode
+    `resolve_outcomes.run_once` roda em thread (parse do CSV n�o pode
     bloquear o event loop); erros nunca matam o loop. Depois de resolver,
     `refresh_guard(act=True)` avalia drift (pauseAI + retrain_request uma
-    vez por episódio). Idempotente: rodadas sem elegíveis são só leitura.
+    vez por epis�dio). Idempotente: rodadas sem eleg�veis s�o s� leitura.
     """
     while True:
         try:
@@ -87,9 +91,34 @@ async def _resolve_loop() -> None:
             await asyncio.to_thread(ai_routes.refresh_guard, act=True)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 — laco nao pode morrer
+        except Exception as exc:  # noqa: BLE001 - laco nao pode morrer
             print(f"[resolve] failed: {exc}")
         await asyncio.sleep(_RESOLVE_INTERVAL)
+
+
+async def _retrain_loop() -> None:
+    """Consome `retrain_request.json` (Fase C) e retoma a IA ao final.
+
+    O guard (refresh_guard/ai_drift) pausa a IA e grava o request; aqui o
+    orquestrador roda em thread (walk-forward pesado) e, quando consome o
+    request (sucesso OU abandono por tentativas), emite `resumeAI` — o EA
+    só destrava com `resumeAI` explícito. Erros nunca matam o loop.
+    """
+    while True:
+        try:
+            out = await asyncio.to_thread(run_weekly_retrain.consume_request)
+            if out.get("consumed"):
+                print(f"[retrain] {out.get('result')} reason={out.get('reason')}")
+                bridge = ctx.bridge
+                if bridge is not None:
+                    await asyncio.to_thread(
+                        bridge.write_control, "resumeAI", {"aiPaused": False}, None,
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - laco nao pode morrer
+            print(f"[retrain] failed: {exc}")
+        await asyncio.sleep(_RETRAIN_INTERVAL)
 
 
 async def _safely_tcp(port: int) -> None:

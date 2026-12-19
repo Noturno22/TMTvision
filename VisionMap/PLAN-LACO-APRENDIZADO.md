@@ -5,16 +5,16 @@
 > Estado anterior gravado em `dica.txt` (sessão 2026-12-18) e
 > `Colaboradores/CEO/README.md`.
 
-## STATUS (2026-12-19 00:45 — sessão salva)
+## STATUS (2026-12-19 — C1/C2/C4 feitos, C2 não promoveu; pendente restart+commit)
 
-- **Fase A COMPLETA (A0–A7)** — detalhes e próximos passos em
-  `Docs/status/HANDOFF-LACO-APRENDIZADO-20261219.md`.
-- Suítes verdes: **VisionMap 248 passed** (+26 novos) · **PythonAI 201**.
-- Migração real do CSV executada: 19 cols, 15.696 linhas antigas
-  `bar_time` vazio (inelegíveis), **0 resolvidas** (esperado).
-- **Nada commitado** — stage pendente listado no handoff §4.1
-  (aguardando pedido do usuário); não push.
-- Próximos: B (validar loop ao vivo) → C (retrain real) → D (bigmap).
+- **Fase A COMPLETA e COMMITADA** — `83e1dc3` (sem push).
+- **Fase B VALIDADA AO VIVO** — 21/21 resolvidas, `zone_scores.json` ok, guard `blocked=false` (handoff §2.1).
+- **Fase C (código + C2 + C4) FEITA (não commitada):**
+  - C1/C3: `consume_request()` + `--consume-request` em `VisionMap/python/run_weekly_retrain.py` (ack apaga; erro/SystemExit -> attempts+1, max 3 -> abandona; `main_fn` injetável p/ teste); `_retrain_loop` no lifespan (`PythonAI/api/app.py`, 300s, `to_thread`, `resumeAI` ao consumir). Suítes: VisionMap 253 + PythonAI 201.
+  - C2 (dry-run, sem promover): `--dataset datasets/fase5/zone_dataset_20261219.csv` (schema completo 25 feat; 20261217 falta colunas Fase 2a). Gate PASS mas `promote=False` (acc 0.7363->0.7149 = -2.14pp, tol 0.5pp FAIL; F1_REJECT 0.6806->0.7182 = +3.77pp OK) => candidato v3 NÃO promovido, v2 ativa. Rodada real desnecessária. Audit: `artifacts/weekly_retrain_audit_c2dry.jsonl`.
+  - C4: `DECISIONS.md` D32 registrado (treino=walker; scoreboard=avaliação/drift/guard; pause/resume/attempts; dataset=schema completo).
+- **Pendente operacional:** reiniciar API (porta 8000, instância única, NÃO derrubar a viva sem combinar) para carregar `_retrain_loop`; commit só quando usuário pedir.
+- Próximo: **Fase D** (validar `time_range` do `zonemap_bigmap.json` / D0) e depois commit.
 
 ## Contexto / problema constatado
 

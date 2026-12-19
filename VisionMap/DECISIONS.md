@@ -696,6 +696,106 @@ dedicado (suíte 214 passed). Evidência:
 
 ---
 
+## D30 — Multi-zonemap no walker (Fase C parte 1): N mapas na mesma R1
+
+**Data:** 2026-12-18 · **Status:** decidido + implementado (commit
+`e9c1b25`, suíte 222 passed; decisão de produto registrada ANTES do
+código no bloco de estado do dia)
+
+**Decisão:** o `zone_walker` passa a aceitar **N zonemaps**
+(`--zonemap nargs='+'`) costurados por `MultiZoneSource`, mantendo o
+contrato de 1 mapa intocado:
+
+- **Ids prefixados por fonte:** `<stem>:<id>` quando há N mapas
+  (`Zone.source = stem`); com 1 mapa, id sem prefixo (regressão zero
+  para os runs atuais).
+- **Zonas só das fontes ativas na janela:** cada mapa entra com o seu
+  próprio recorte temporal; `touch_counts_at` une as máscaras com
+  `range_lo` **por mapa** (uma diagonal do mapa A não conta toque antes
+  da própria janela do mapa A — cobre o caso das diagonais).
+- **`Zone.step` por zona:** `dist_step` usa o `step` do mapa dono da
+  zona (não o da primeira fonte) — correto no overlap de mapas com
+  escalas de tempo diferentes.
+- **Nós em união** das fontes; `build_sources` escolhe `ZoneMapSource`
+  (1 mapa, sem prefixo) ou `MultiZoneSource` (N, nome = stem);
+  `feature_builder._touch_mask` (refator de `_line_touch_count`) com
+  `map_context` preferindo `touch_counts_at`.
+- **Manifest** do walker lista `zonemaps[]` no modo multi.
+
+**Racional:** a Fase 5 (merge+retrain) estava bloqueada porque o
+`zonemap_ref` cobre só 25nov–20dez (2 meses) e o walk-forward congelado
+exige >6 (`MIN_TRAIN_MONTHS=6`). Direção do usuário em 2026-12-18: destravar
+com **"os dois"** — Fase C (multi-zonemap) + auto-zonemap dos extremos —
+e **nada de `grid_auto`**. Multi-zonemap permite somar o mapa da aula
+(ao vivo) com mapas gerados para a janela longa sem regenerar nenhum
+dos humanos.
+
+**Alternativas rejeitadas:**
+- ❌ regenerar o `zonemap_ref` humano para 12 meses → inviável: os
+  mapas humanos são imagens com janela fixa; não existe fonte humana
+  para meses anteriores
+- ❌ retomar `grid_auto` → decisão congelada do usuário revertida
+  explicitamente ("nada de grid_auto")
+- ❌ relaxar `MIN_TRAIN_MONTHS=6` → gate estatístico congelado; não
+  mexer em gate para destravar conveniência
+- ❌ merge por concatenação das zonas em um mapa só → perderia
+  `range_lo`/`step` por mapa (diagonais contariam toque fora da
+  janela; `dist_step` errado no overlap)
+
+---
+
+## D31 — Auto-zonemap por extremos (Fase C parte 2): gerador abre o "só mapa humano"
+
+**Data:** 2026-12-18 · **Status:** decidido + implementado
+(`VisionMap/python/auto_zonemap.py`, `test_auto_zonemap.py` 3 testes,
+suíte 225 passed)
+
+**Decisão:** fonte de zonemap **pode ser gerada automaticamente** desde
+que emita o **mesmo contrato `visionmap.zonemap.v1`** dos mapas humanos
+(`zonemap_ref.json` / `zonemap_xuusd_aula.json`) — o walker consome sem
+diferença (`ZoneMapSource`). Isto reabre a premissa anterior de "só
+mapa humano" como **restrição de origem**; o contrato, não a origem, é
+o gate. **Sem `grid_auto`** (mantém a decisão congelada do usuário).
+
+Algoritmo (causal, por janela `start`/`end` — **semântica de janela =
+mesma da aula**: só barras `<= end` entram, dado futuro nunca aparece):
+
+- **Pivots fractais 2-2** (`heur_gates.pivots_2_2`) na janela;
+- **Horizontais:** clusters de níveis de pivot com ≥ `min_touches`
+  toques, preço = mediana do cluster, ordenadas por preço desc;
+- **Diagonais:** pares de pivots (mesmo tipo) com separação mínima,
+  linha pontuada pela contagem de outros pivots que tocam a reta (tol em
+  ATR), top-N por toques;
+- **Nós:** interseções analíticas **DxH / DxD / DxV** (só nós
+  envolvendo diagonal), mesmo cálculo de `zone_extractor.add_nodes`
+  (dedupe 4 px);
+- **Escalas sintéticas** `price_scale`/`time_scale` coerentes com o
+  range da janela (canvas sintético 1262×696, ROI fixo) para
+  `ZoneMapSource` interpolar preço por barra; `validation.passed=true`.
+
+**Racional:** o payoff da Fase 5 exige zonemap para **12 meses** e só
+existe mapa humano para a janela da aula; gerar por extremos com o
+mesmo contrato permite rodar `zone_walker --zonemap <auto...>` (modo
+multi com a aula, D30) sem inventar formato novo. Pivots 2-2 já são a
+definição de extremos usada pelos gates (D24–D28), então o gerador
+usa a mesma base causal do resto do pipeline.
+
+**Alternativas rejeitadas:**
+- ❌ `grid_auto` (grade de níveis) → decisão do usuário: nada de
+  grid_auto; gerador tem que sair **igual aos humanos** (extremos)
+- ❌ formato novo `auto.v1` / schema separado → exigiria port em
+  `ZoneMapSource` e no walker; o contrato v1 já cobre o que o walker
+  lê
+- ❌ janela rolante sem `end` fixo (dados "até hoje") → lookahead em
+  backtest; a semântica congelada é a da aula (causal, `<= end`)
+- ❌ toques por proximidade de preço em vez de pivots → pivots 2-2 é a
+  definição de extremos já vendorada (`heur_gates`) e testada nos gates
+- ❌ extrair extremos das imagens do usuário (`magic/`, `zone_extractor`)
+  → fica para depois; imagens novas são stream B, o gerador usa a
+  série de candles
+
+---
+
 ## Checklist de revisão antes de cada fase
 
 Antes de iniciar a fase N:
@@ -703,3 +803,45 @@ Antes de iniciar a fase N:
 - [ ] Instalações da fase N em `INSTALLS.md` feitas
 - [ ] Contratos de `architecture/data-contracts.md` atualizados se mudou schema
 - [ ] Decisões novas registradas aqui com data e racional
+---
+
+## D32 — Laço de aprendizado: treino = walker; scoreboard = avaliação/drift (Fase C)
+
+**Data:** 2026-12-19  **Status:** decidido
+
+**Decisão:** separar papeis do aprendizado: (1) **treino** do modelo usa o
+dataset gerado pelo walker (`zone_dataset_*.csv`); **scoreboard/log** de
+decisões (`zone_decisions.csv` + resolver de outcomes) serve para
+**avaliação, drift/guard e gatilho**, não vira linha de treino. O guard
+em `ai_drift` grava `retrain_request.json` e pausa a IA (`pauseAI`); um
+consumidor (`run_weekly_retrain.consume_request`, disparado por CLI
+`--consume-request` ou pelo loop da API a cada ~300s) roda o retrain e
+**só então** emite `resumeAI` — o EA só destrava com `resumeAI`
+explícito. Ack = request apagado após audit gravado; falha
+(`SystemExit`/exceção) incrementa `attempts` (máx 3) e re-tenta; ao 3º
+erro abandona (apaga) e ainda assim emite `resumeAI` para não travar a
+IA. Dataset: preferir o mais recente com schema completo (25 features).
+`zone_dataset_20261217.csv` (12m, gate PASS 17/12) não tem as 3 colunas da
+Fase 2a (`node_dist_atr/touch_h_200/touch_d_200`); enquanto a Fase D não
+destrava refresh por zonemap longo, usar dataset fase5 com schema completo
+(ex.: `datasets/fase5/zone_dataset_20261219.csv`). `--refresh-dataset` segue
+bloqueado (zonemap_ref ~25 dias < `MIN_TRAIN_MONTHS=6`).
+
+**Racional:**
+- walker garante features/labels causais e reprodutíveis (fonte de
+  treino auditável); o log de produção tem distribuição/ruído diferentes
+  e sem rótulo causal equivalente — misturar vira vazamento/viés
+- pause/resume acoplado ao consumo evita IA operando em drift sem
+  pedido de retrain pendurado, e evita deadlock (resume mesmo em
+  abandono, com audit)
+- limite de tentativas evita loop infinito em falha estrutural
+  (ex.: dataset curto vs walk-forward)
+
+**Alternativas rejeitadas:**
+- ❌ Treinar direto no `zone_decisions.csv` resolvido — rótulo de
+  produção não equivale ao label causal do walker; contamina o treino
+- ❌ Retomar IA antes do retrain terminar — anula o pause do guard
+- ❌ `--refresh-dataset` agora — zonemap_ref curto (25 dias) quebra
+  walk-forward; depende da Fase D (bigmap/auto-zonemap)
+- ❌ Retry infinito — falha estrutural ficaria presa; abandono +
+  `resumeAI` + audit preserva operação e evidencia o erro

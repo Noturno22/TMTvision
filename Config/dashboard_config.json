@@ -5,14 +5,14 @@
   "sources": {
     "terminal": {
       "label": "Conta real",
-      "filesDir": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Files"
+      "filesDir": "C:\\Users\\Fortuna\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Files"
     },
     "tester": {
       "label": "Strategy Tester",
-      "filesDir": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Tester\\53785E099C927DB68A545C249CDBCE06\\Agent-127.0.0.1-3000\\MQL5\\Files"
+      "filesDir": "C:\\Users\\Fortuna\\AppData\\Roaming\\MetaQuotes\\Tester\\53785E099C927DB68A545C249CDBCE06\\Agent-127.0.0.1-3000\\MQL5\\Files"
     }
   },
-  "filesDir": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Tester\\53785E099C927DB68A545C249CDBCE06\\Agent-127.0.0.1-3000\\MQL5\\Files",
+  "filesDir": "C:\\Users\\Fortuna\\AppData\\Roaming\\MetaQuotes\\Tester\\53785E099C927DB68A545C249CDBCE06\\Agent-127.0.0.1-3000\\MQL5\\Files",
   "controlFile": "quan5_control.json",
   "statusFile": "quan5_status.json",
   "statusTimeoutSec": 5,
@@ -21,8 +21,15 @@
     123456,
     123457,
     123458,
-    123459
+    123459,
+    123460,
+    123461,
+    123462,
+    123463,
+    123464,
+    123465,
+    123466
   ],
   "frontendDist": "Dashboard/dist",
-  "terminalLogDir": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Logs"
+  "terminalLogDir": "C:\\Users\\Fortuna\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Logs"
 }

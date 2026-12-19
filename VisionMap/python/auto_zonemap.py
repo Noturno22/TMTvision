@@ -247,6 +247,46 @@ def _line_angle_deg(p0: _Pivot, p1: _Pivot, ps: dict, ts_scale: dict) -> float:
     return float(math.degrees(math.atan2(y1 - y0, x1 - x0)))
 
 
+def _extend_line_to_roi(p0x: float, p0y: float, p1x: float, p1y: float, roi: dict):
+    """Estende a reta infinita (p0->p1) ate as bordas do ROI.
+
+    Retorna ((ax,ay),(bx,by)) nos limites do ROI, ou None se degenerada.
+    Assim a diagonal alcanca os pontos de intercepcao no grafico (nao para
+    no pivot de ancora).
+    """
+    dx = p1x - p0x
+    dy = p1y - p0y
+    if abs(dx) < 1e-9 and abs(dy) < 1e-9:
+        return None
+    x0 = float(roi["x0"])
+    x1 = float(roi["x1"])
+    y0 = float(roi["y0"])
+    y1 = float(roi["y1"])
+    ts: list[float] = []
+    if abs(dx) > 1e-9:
+        for x in (x0, x1):
+            t = (x - p0x) / dx
+            y = p0y + t * dy
+            if y0 - 1.0 <= y <= y1 + 1.0:
+                ts.append(t)
+    if abs(dy) > 1e-9:
+        for y in (y0, y1):
+            t = (y - p0y) / dy
+            x = p0x + t * dx
+            if x0 - 1.0 <= x <= x1 + 1.0:
+                ts.append(t)
+    if len(ts) < 2:
+        return None
+    tmin, tmax = min(ts), max(ts)
+    if abs(tmax - tmin) < 1e-9:
+        return None
+    ax = float(np.clip(p0x + tmin * dx, x0, x1))
+    ay = float(np.clip(p0y + tmin * dy, y0, y1))
+    bx = float(np.clip(p0x + tmax * dx, x0, x1))
+    by = float(np.clip(p0y + tmax * dy, y0, y1))
+    return (ax, ay), (bx, by)
+
+
 def _build_diagonals(pivots: list[_Pivot], atr_med: float, roi: dict, ps: dict,
                      ts_scale: dict,
                      *, min_sep_bars: int = 10, min_touches: int = 2,
@@ -293,12 +333,18 @@ def _build_diagonals(pivots: list[_Pivot], atr_med: float, roi: dict, ps: dict,
         ratio = abs(p1.price - p0.price) / max(atr_med * (sep_bars / 4.0), 1e-9)
         ratio = float(np.clip(ratio, 0.05, 20.0))
         anchor = "top" if p0.kind == "high" else "bot"
+        # estende a reta ate as bordas do ROI para alcancar as intercepcoes
+        ext = _extend_line_to_roi(x0, y0, x1, y1, roi)
+        if ext is not None:
+            (fx, fy), (tx, ty) = ext
+        else:
+            fx, fy, tx, ty = x0, y0, x1, y1
         out.append({
             "id": f"D{k}",
             "anchor": anchor,
             "anchor_point": {"x": round(x0, 1), "y": round(y0, 1)},
-            "from": {"x": round(x0, 1), "y": round(y0, 1)},
-            "to": {"x": round(x1, 1), "y": round(y1, 1)},
+            "from": {"x": round(fx, 1), "y": round(fy, 1)},
+            "to": {"x": round(tx, 1), "y": round(ty, 1)},
             "ratio": round(ratio, 4),
             "ratio_estimated": True,
             "angle_deg": round(angle, 2),
@@ -511,17 +557,26 @@ def build_auto_zonemap(
     return zm
 
 
-def _render_overlay_png(zm: dict, out_path: Path) -> Path:
+def _render_overlay_png(zm: dict, out_path: Path, *, bg_path: Path | None = None) -> Path:
     import cv2
     import numpy as np
     from VisionMap.python.zone_extractor import render_overlay
 
     sz = zm.get("image_size", {"w": DEF_W, "h": DEF_H})
-    img = np.full((int(sz["h"]), int(sz["w"]), 3), 255, dtype=np.uint8)
-    for y in range(0, img.shape[0], 50):
-        cv2.line(img, (0, y), (img.shape[1] - 1, y), (235, 235, 235), 1)
-    for x in range(0, img.shape[1], 50):
-        cv2.line(img, (x, 0), (x, img.shape[0] - 1), (235, 235, 235), 1)
+    w, h = int(sz["w"]), int(sz["h"])
+    if bg_path is not None:
+        bg = cv2.imdecode(np.fromfile(str(bg_path), dtype=np.uint8), cv2.IMREAD_COLOR)
+        if bg is None:
+            raise ValueError(f"nao foi possivel ler imagem de fundo: {bg_path}")
+        if bg.shape[1] != w or bg.shape[0] != h:
+            bg = cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR)
+        img = bg
+    else:
+        img = np.full((h, w, 3), 255, dtype=np.uint8)
+        for y in range(0, img.shape[0], 50):
+            cv2.line(img, (0, y), (img.shape[1] - 1, y), (235, 235, 235), 1)
+        for x in range(0, img.shape[1], 50):
+            cv2.line(img, (x, 0), (x, img.shape[0] - 1), (235, 235, 235), 1)
     out_img = render_overlay(zm, img)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -548,7 +603,9 @@ def main(argv=None) -> int:
     ap.add_argument("--cluster-atr-mult", type=float, default=0.25)
     ap.add_argument("--touch-atr-mult", type=float, default=0.35)
     ap.add_argument("--overlay", default=None,
-                    help="gera PNG de overlay do mapa (confer?ncia visual)")
+                    help="gera PNG de overlay do mapa (conferência visual)")
+    ap.add_argument("--bg-image", default=None,
+                    help="PNG de fundo (ex.: candles limpas) para desenhar o overlay por cima")
     ap.add_argument("--render", default=None,
                     help="renderiza overlay de um zonemap JSON existente (sem --m15)")
     args = ap.parse_args(argv)
@@ -556,7 +613,7 @@ def main(argv=None) -> int:
     if args.render:
         zm = json.loads(Path(args.render).read_text(encoding="utf-8"))
         out_png = Path(args.overlay) if args.overlay else Path(args.render).with_suffix(".overlay.png")
-        overlay_path = _render_overlay_png(zm, out_png)
+        overlay_path = _render_overlay_png(zm, out_png, bg_path=Path(args.bg_image) if args.bg_image else None)
         print(f"overlay: {overlay_path} | H={len(zm.get('horizontals', []))} D={len(zm.get('diagonals', []))} N={len(zm.get('nodes', []))}")
         return 0
 
@@ -578,7 +635,8 @@ def main(argv=None) -> int:
     out.write_text(json.dumps(zm, ensure_ascii=False, indent=2), encoding="utf-8")
     overlay_path = None
     if args.overlay:
-        overlay_path = _render_overlay_png(zm, Path(args.overlay))
+        overlay_path = _render_overlay_png(zm, Path(args.overlay),
+                                           bg_path=Path(args.bg_image) if args.bg_image else None)
     print(
         f"auto_zonemap: {out} | H={len(zm['horizontals'])} D={len(zm['diagonals'])} "
         f"N={len(zm['nodes'])} pivots={zm['meta']['pivot_count']} "

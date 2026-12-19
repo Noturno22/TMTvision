@@ -43,8 +43,12 @@ class Zone:
     kind: str                       # "horizontal" | "diagonal"
     source: str                     # "zonemap" | nome do mapa (multi)
     _price_fn: Callable[[np.ndarray], np.ndarray]
-    ratio: float | None = None      # razão Gann (diagonais)
+    ratio: float | None = None      # raz�o Gann (diagonais)
     step: float = float("nan")      # price_step do mapa dono (dist_step)
+    # dominio temporal em ns (so diagonais): fora dele a linha NAO existe
+    # no desenho. None = sempre valido (horizontais / ponto degenerado).
+    t_lo: float | None = None
+    t_hi: float | None = None
 
 
     def prices_at(self, idx) -> np.ndarray:
@@ -167,11 +171,20 @@ class ZoneMapSource:
                                step=self.price_step)
         slope = (p1 - p0) / (t1 - t0)
         intercept = p0 - slope * t0
+        # dominio do DESENHO: a linha so existe entre os endpoints da
+        # diagonal. Sem isto a reta extrapolava infinitamente e gerava
+        # toques/linhas onde o mapa nao tem nada (29% dos toques eram
+        # fantasma em zonemap_xuusd_aula).
+        lo, hi = (t0, t1) if t0 <= t1 else (t1, t0)
+
+        def _fn(idx, m=slope, b=intercept, ts=self._ts_ns, lo=lo, hi=hi):
+            sel = ts[idx]
+            out = m * sel + b
+            return np.where((sel < lo) | (sel > hi), np.nan, out)
+
         return Zone(
             id=zid, kind="diagonal", source=self.source_name, ratio=ratio,
-            step=self.price_step,
-            _price_fn=lambda idx, m=slope, b=intercept, ts=self._ts_ns:
-                m * ts[idx] + b,
+            step=self.price_step, _price_fn=_fn, t_lo=lo, t_hi=hi,
         )
 
     def in_range(self, i: int) -> bool:
@@ -189,7 +202,16 @@ class ZoneMapSource:
     def zones_at(self, i: int) -> list[Zone]:
         if not self.active(i):
             return []
-        return list(self._h_lines) + list(self._d_lines)
+        # diagonal so existe na barra i se o segmento DESENHado a cobre;
+        # sem o filtro o walker/backtest/sinais recebem NaN (abs(close-nan)
+        # > x e False -> linha fantasma nao e descartada, vira zone_price=NaN)
+        t = int(self._ts_ns[i])
+        out: list[Zone] = []
+        for z in self._h_lines + self._d_lines:
+            if z.t_lo is not None and not (z.t_lo <= t <= z.t_hi):
+                continue
+            out.append(z)
+        return out
 
     def lines_at(self, i: int) -> list[tuple[str, float, str, float | None]]:
         return [(z.id, z.price_at(i), z.kind, z.ratio) for z in self.zones_at(i)]
@@ -243,6 +265,13 @@ class MultiZoneSource:
             raise ValueError("MultiZoneSource exige >= 1 ZoneMapSource")
         self.sources = list(sources)
         self.bar_times = self.sources[0].bar_times
+        if self.bar_times.tz is not None:
+            self.bar_times = self.bar_times.tz_localize(None)
+        # ns por barra p/ o filtro de dominio em zones_at (mesma convencao
+        # do ZoneMapSource: datetime64[ns] -> int64, nunca int64 cru)
+        self._ts_ns = (
+            self.bar_times.astype("datetime64[ns]").astype("int64").to_numpy()
+        )
         self.range_lo = min(s.range_lo for s in self.sources)
         self.passed = any(s.passed for s in self.sources)
         # zonas prefixadas 1× (ids já com namespace da fonte)
@@ -269,10 +298,16 @@ class MultiZoneSource:
         return float("nan")
 
     def zones_at(self, i: int) -> list[Zone]:
+        # mesmo filtro de dominio do ZoneMapSource: a diagonal pré-calculada
+        # em line_groups() só vale nas barras cobertas pelo segmento.
+        t = int(self._ts_ns[i])
         out: list[Zone] = []
         for s, zones in self._zones:
             if s.active(i):
-                out.extend(zones)
+                for z in zones:
+                    if z.t_lo is not None and not (z.t_lo <= t <= z.t_hi):
+                        continue
+                    out.append(z)
         return out
 
     def lines_at(self, i: int) -> list[tuple[str, float, str, float | None]]:

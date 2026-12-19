@@ -65,14 +65,16 @@ from VisionMap.python.zone_walker import _load_ohlcv
 AUDIT_COLUMNS = [
     "timestamp", "bar_index", "zone_id", "zone_kind", "zone_price", "close",
     "lado", "n_toque_na_zona", "bars_in_touch", "touch_end_bar",
-    "label", "label_event_bar", "latencia_bars", "reaction_atr", "atr14",
-    "source",
+    "label", "direcao", "label_event_bar", "latencia_bars", "reaction_atr",
+    "atr14", "source",
 ]
 
-LABEL_COLORS = {                 # BGR p/ cv2
-    LABEL_REJECT: (0, 200, 0),
-    LABEL_BREAK: (0, 0, 255),
-    LABEL_NONE: (170, 170, 170),
+# Cor do marcador = DIRECAO do trade (verde buy / vermelho sell / cinza sem
+# sinal); a REACAO (reject/break/toque) vai na FORMA do marcador.
+DIRECAO_COLORS = {                # BGR p/ cv2
+    "buy": (0, 200, 0),           # verde
+    "sell": (0, 0, 255),          # vermelho
+    "none": (170, 170, 170),      # cinza - toque puro, nada confirmou
 }
 
 
@@ -150,6 +152,15 @@ def iter_touches(
                 reaction = float(np.max(np.abs(close[js] - zp)) / a)
 
         n_toque[zid] = n_toque.get(zid, 0) + 1
+        # direcao do trade: REJECT segurou a linha (supportou/resistiu) ->
+        # compra se veio de cima, venda se veio de baixo; BREAK rompeu ->
+        # compra se rompeu pra cima, venda se rompeu pra baixo.
+        if label == LABEL_REJECT:
+            direcao = "buy" if side > 0 else "sell"
+        elif label == LABEL_BREAK:
+            direcao = "buy" if side < 0 else "sell"
+        else:
+            direcao = "none"
         rows.append({
             "timestamp": times[anchor].isoformat(),
             "bar_index": anchor,
@@ -162,6 +173,7 @@ def iter_touches(
             "bars_in_touch": int(ep["end"]) - anchor + 1,
             "touch_end_bar": int(ep["end"]),
             "label": label,
+            "direcao": direcao,
             "label_event_bar": int(ev),
             "latencia_bars": latencia,
             "reaction_atr": reaction,
@@ -213,28 +225,41 @@ def write_catalog(rows: list[dict], out_dir) -> Path:
 
 
 def render_touch_overlay(zm: dict, img: np.ndarray, rows: list[dict]) -> np.ndarray:
-    """Copia da imagem marcando cada toque: círculo colorido pela reação +
-    rótulo `<zona>#<nº do toque>` + legenda de contagens."""
+    """Copia da imagem marcando cada toque na LINHA exata.
+
+    Cor = direcao do trade: verde BUY, vermelho SELL, cinza toque puro.
+    Forma = reacao: cheio=REJECT, X=BREAK, vazado=NONE (toque sem desfecho).
+    Rotulo `<zona>#<nº do toque>` + legenda de contagens.
+    """
     import cv2
 
     out = img.copy()
     h, w = out.shape[:2]
-    counts = {LABEL_REJECT: 0, LABEL_BREAK: 0, LABEL_NONE: 0}
+    counts = {"buy": 0, "sell": 0, "none": 0}
     for r in rows:
         x, y = touch_xy(
             pd.Timestamp(r["timestamp"]).value, r["zone_price"], zm
         )
         if not (0 <= x < w and 0 <= y < h):
             continue
-        color = LABEL_COLORS.get(r["label"], (200, 200, 200))
-        counts[r["label"]] = counts.get(r["label"], 0) + 1
+        direcao = r.get("direcao", "none")
+        color = DIRECAO_COLORS.get(direcao, DIRECAO_COLORS["none"])
+        counts[direcao] = counts.get(direcao, 0) + 1
         cx, cy = int(round(x)), int(round(y))
-        cv2.circle(out, (cx, cy), 5, color, 2, cv2.LINE_AA)
+        lab = r["label"]
+        if lab == LABEL_REJECT:
+            cv2.circle(out, (cx, cy), 5, color, -1, cv2.LINE_AA)     # cheio
+        elif lab == LABEL_BREAK:
+            cv2.circle(out, (cx, cy), 5, color, 2, cv2.LINE_AA)      # X
+            cv2.line(out, (cx - 4, cy - 4), (cx + 4, cy + 4), color, 2, cv2.LINE_AA)
+            cv2.line(out, (cx - 4, cy + 4), (cx + 4, cy - 4), color, 2, cv2.LINE_AA)
+        else:
+            cv2.circle(out, (cx, cy), 5, color, 2, cv2.LINE_AA)      # vazado
         label = f"{r['zone_id']}#{r['n_toque_na_zona']}"
         cv2.putText(out, label, (cx + 7, cy - 6),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, color, 1, cv2.LINE_AA)
-    legend = (f"toques={len(rows)} REJECT={counts.get(LABEL_REJECT, 0)} "
-              f"BREAK={counts.get(LABEL_BREAK, 0)} NONE={counts.get(LABEL_NONE, 0)}")
+    legend = (f"toques={len(rows)} BUY={counts['buy']} SELL={counts['sell']} "
+              f"toque={counts['none']} | cheio=reject X=break vazado=toque puro")
     (tw, th), _ = cv2.getTextSize(legend, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
     cv2.rectangle(out, (4, 4), (tw + 14, th + 16), (0, 0, 0), -1)
     cv2.putText(out, legend, (10, th + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
@@ -265,7 +290,15 @@ def write_overlay(zm: dict, rows: list[dict], out_dir, image: str | None = None)
     ok, buf = cv2.imencode(".png", out)
     if not ok:
         raise ValueError(f"nao foi possivel codificar o overlay: {path}")
-    buf.tofile(str(path))
+    try:
+        buf.tofile(str(path))
+    except OSError:
+        # arquivo aberto em outro programa (visualizador) - grava ao lado
+        alt = out_dir / "touch_overlay_NOVO.png"
+        buf.tofile(str(alt))
+        print(f"overlay: {path} travado (aberto em outro programa) -> {alt}",
+              file=sys.stderr)
+        return alt
     return path
 
 
@@ -309,9 +342,11 @@ def main(argv=None) -> int:
     csv_path = write_catalog(rows, args.out)
 
     labels = {LABEL_REJECT: 0, LABEL_BREAK: 0, LABEL_NONE: 0}
+    direcoes = {"buy": 0, "sell": 0, "none": 0}
     zones: dict[str, int] = {}
     for r in rows:
         labels[r["label"]] = labels.get(r["label"], 0) + 1
+        direcoes[r.get("direcao", "none")] = direcoes.get(r.get("direcao", "none"), 0) + 1
         zones[r["zone_id"]] = zones.get(r["zone_id"], 0) + 1
     total = len(rows) or 1
     print(f"toques: {len(rows)} em {len(zones)} diagonais "
@@ -319,6 +354,9 @@ def main(argv=None) -> int:
           file=sys.stderr)
     print("reacoes: " + " ".join(
         f"{k}={v} ({v / total:.1%})" for k, v in labels.items()), file=sys.stderr)
+    print("direcao: " + " ".join(
+        f"{k.upper()}={v} ({v / total:.1%})" for k, v in direcoes.items()),
+        file=sys.stderr)
     lat = [r["latencia_bars"] for r in rows if r["latencia_bars"] is not None]
     if lat:
         print(f"latencia media: {np.mean(lat):.1f} barras "

@@ -24,7 +24,10 @@ LABEL_NONE = "NONE"
 N_LABEL_BARS = 40          # D7 ajustado na Fase 1 (gate de distribuição):
                            # N=20 dava NONE=88.9%/BREAK=3.3%; N=40 + filtro
                            # de distância (zone_walker.MAX_DIST_ATR) passa 5-80%
-TOL_ATR_MULT = 0.25        # tolerância de toque
+TOL_ATR_MULT = 0.0        # tolerancia de toque = 0: a VELA precisa
+                          # realmente intersectar a linha (low <= z <= high).
+                          # Antes 0.25*ATR: 15/39 "toques" ficavam a ate
+                          # 0.25 ATR da linha sem chegar (marcador flutuando).
 BREAK_ATR_MULT = 0.5       # permanência mínima do lado oposto p/ confirmar BREAK
 REJECT_ATR_MULT = 0.5      # movimento de afastamento p/ confirmar REJECT
 

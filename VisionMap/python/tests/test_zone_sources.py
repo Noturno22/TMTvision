@@ -98,3 +98,71 @@ def test_diagonal_price_sane_for_us_and_ns_index():
         esperado = 4000.0 - 200.0 / 72.0
         got = diags[0].price_at(i)
         assert abs(got - esperado) < 0.5, f"unit={unit}: price_at={got}"
+
+
+def _zonemap_short_diagonal() -> dict:
+    """Mapa 72h com diagonal desenhada so nos primeiros 25% do range.
+
+    x 0->250 de x_left=0..x_right=1000 => segmento cobre 0..18h do range
+    (2026-11-21 00:00..18:00). Barras alem de index 168 estao fora.
+    """
+    zm = _zonemap_aware("2026-11-21T00:00:00Z", "2026-11-24T00:00:00Z")
+    zm["diagonals"] = [{
+        "id": "D0",
+        "from": {"x": 0.0, "y": 0.0},
+        "to": {"x": 250.0, "y": 100.0},
+        "ratio": 1.0,
+    }]
+    return zm
+
+
+def test_diagonal_price_nan_outside_drawn_segment():
+    """Regress�o: price_fn extrapolava a reta INFINITAMENTE.
+
+    A diagonal so existe entre `from`->`to`. Fora do segmento o preco deve
+    ser NaN e a zona nao pode aparecer em `zones_at` - senao o walker emite
+    `zone_price=NaN` (abs(close-nan) > x e False -> linha nao descartada),
+    `dir_to_zone` vira 0 e touch_audit registra toque sem linha nenhuma
+    (29% dos toques de zonemap_xuusd_aula eram fantasma).
+    """
+    m15 = _bars(n=300, start="2026-11-20")
+    src = ZoneMapSource(_zonemap_short_diagonal(), m15.index)
+
+    i_in, i_out = 120, 250   # 03:00 (dentro) vs 2026-11-22 14:30 (fora)
+
+    # dentro: zona presente e preco finito
+    z_in = [z for z in src.zones_at(i_in) if z.kind == "diagonal"]
+    assert z_in, "diagonal esperada dentro do segmento"
+    assert np.isfinite(z_in[0].price_at(i_in))
+
+    # fora: ausente de zones_at (nao vaza p/ walker/backtest/sinais)
+    z_out = [z for z in src.zones_at(i_out) if z.kind == "diagonal"]
+    assert z_out == [], "diagonal fora do segmento nao pode estar em zones_at"
+    # a horizontal do mapa continua la (só a diagonal e recortada)
+    assert any(z.kind == "horizontal" for z in src.zones_at(i_out))
+
+    # price_fn direto (line_groups/_touch_mask usam ele): NaN fora
+    d = src.line_groups()[1][0]
+    assert np.isnan(d.price_at(i_out)), "price_at fora do segmento deve ser NaN"
+    assert np.isfinite(d.price_at(i_in))
+    assert d.t_lo is not None and d.t_hi is not None and d.t_lo < d.t_hi
+
+
+def test_touch_mask_ignores_phantom_diagonal():
+    """`touch_d_200` nao pode contar toque onde a diagonal nao foi desenhada."""
+    from VisionMap.python.feature_builder import FeatureBuilder, _touch_mask
+
+    m15 = _bars(n=300, start="2026-11-20")
+    src = ZoneMapSource(_zonemap_short_diagonal(), m15.index)
+    builder = FeatureBuilder(m15)
+    d = src.line_groups()[1][0]
+
+    # janela inteira ALEM do segmento (termina no index 168)
+    mask_fora = _touch_mask(builder, 250, 299, [d])
+    assert mask_fora.size == 50
+    assert not mask_fora.any(), "toque fora do segmento nao pode contar"
+
+    # janela coberta pelo segmento: comportamento preservado (sem NaN)
+    mask_dentro = _touch_mask(builder, 96, 168, [d])
+    assert mask_dentro.size == 73
+    assert not np.isnan(mask_dentro).any()

@@ -151,3 +151,45 @@ def test_decisions_include_source():
 
 def test_decisions_include_bar_time():
     assert "bar_time" in DECISION_FIELDS
+
+
+def test_replace_with_retry_succeeds_after_transient_failures(tmp_path: Path,
+                                                             monkeypatch):
+    src = tmp_path / "a.tmp"
+    dst = tmp_path / "a.csv"
+    src.write_text("x", encoding="utf-8")
+    real_replace = scoreboard.os.replace
+    calls = {"n": 0}
+
+    def flaky(a, b):
+        calls["n"] += 1
+        if calls["n"] <= 2:
+            raise PermissionError(5, "Access is denied", str(b))
+        return real_replace(a, b)
+
+    monkeypatch.setattr(scoreboard.os, "replace", flaky)
+    scoreboard.replace_with_retry(src, dst, attempts=3, delay=0.0)
+    assert calls["n"] == 3
+    assert dst.read_text(encoding="utf-8") == "x"
+    assert not src.exists()
+
+
+def test_replace_with_retry_raises_after_exhausting_attempts(tmp_path: Path,
+                                                            monkeypatch):
+    src = tmp_path / "a.tmp"
+    dst = tmp_path / "a.csv"
+    src.write_text("x", encoding="utf-8")
+    calls = {"n": 0}
+
+    def always_fail(a, b):
+        calls["n"] += 1
+        raise PermissionError(5, "Access is denied", str(b))
+
+    monkeypatch.setattr(scoreboard.os, "replace", always_fail)
+    try:
+        scoreboard.replace_with_retry(src, dst, attempts=3, delay=0.0)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("esperava PermissionError após esgotar tentativas")
+    assert calls["n"] == 3

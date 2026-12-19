@@ -13,7 +13,8 @@ Regras:
 - diagonal: preço da zona **congelado** no momento da decisão (aproximação
   v1 documentada — recomputar diagonal por barra é melhoria futura);
 - `correct = (action==REJECT ∧ outcome==REJECT) ∨ (action==NONE ∧ outcome!=REJECT)`;
-- idempotente; reescrita atômica (tmp + os.replace) e `update_scoreboard`
+- idempotente; reescrita atômica (tmp + `scoreboard.replace_with_retry`) e
+  `update_scoreboard`
   em seguida → `VisionMap/output/scoreboard/zone_scores.{json,csv}`.
 
 Cabeçalhos antigos (sem `bar_time`) são migrados por
@@ -31,7 +32,6 @@ import argparse
 import csv
 import json
 import math
-import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -111,7 +111,7 @@ def _write_rows(path: Path, rows: list[dict]) -> None:
         )
         writer.writeheader()
         writer.writerows(rows)
-    os.replace(tmp, path)
+    scoreboard.replace_with_retry(tmp, path)
 
 
 def resolve_file(

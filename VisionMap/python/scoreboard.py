@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -23,6 +24,24 @@ DECISION_FIELDS = (
     "approve", "action", "latency_ms", "outcome", "correct",
 )
 DEFAULT_DECISIONS = Path(__file__).resolve().parent / "artifacts" / "zone_decisions.csv"
+
+
+def replace_with_retry(src, dst, *, attempts: int = 3, delay: float = 0.05) -> None:
+    """`os.replace` com retry curto — WinError 5 (lock transitório no Windows).
+
+    Observado quando duas instâncias da API vivem: o append do score-bridge
+    segura o CSV durante o replace atômico do resolver (HANDOFF-LACO §2.1).
+    """
+    last: OSError | None = None
+    for i in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except OSError as exc:
+            last = exc
+            if i < attempts - 1:
+                time.sleep(delay)
+    raise last
 
 
 def decisions_path_for(source: str | None = None, base=DEFAULT_DECISIONS) -> Path:
@@ -68,7 +87,7 @@ def ensure_columns(path) -> None:
         writer = csv.writer(fh)
         writer.writerow(DECISION_FIELDS)
         writer.writerows(body)
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
 
 
 def append_decisions(rows: list[dict], path=DEFAULT_DECISIONS) -> Path:
@@ -123,7 +142,7 @@ def backfill_source(path, *, symbol: str, source: str) -> int:
         writer = csv.DictWriter(fh, fieldnames=DECISION_FIELDS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
     return changed
 
 

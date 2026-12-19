@@ -68,9 +68,11 @@ Regras de posse:
 
 ## 3. Git (regra escolhida: cada um só commita os próprios arquivos)
 
-1. **`git pull` OBRIGATÓRIO antes de qualquer trabalho** (início da
+1. **`.\sync.ps1` OBRIGATÓRIO antes de qualquer trabalho** (início da
    sessão, antes de tocar em arquivo) e **de novo antes de commitar**:
-   `git pull origin feature/boom-strategy`.
+   ele roda `git pull origin feature/boom-strategy` e, se o pull terminar
+   sem conflito, `git push origin feature/boom-strategy` automaticamente
+   (decisão do usuário 2026-12-19).
    - Pull falhou/conflito em arquivo de **outro stream** → não resolva
      por conta própria: `PEDIDO:` em `dica.txt` e espere o dono.
    - Pull conflitou em arquivo **suo** → resolva, documente a resolução
@@ -87,11 +89,12 @@ Regras de posse:
      (se tocou em `PythonAI/`: rodar também `pytest PythonAI/tests`)
    - MQL5: compilar com MetaEditor, log **novo**, `0 errors` (§9 do `i.md`)
    - Dashboard: `cd Dashboard; npm run build`
-6. **Push só quando o usuário pedir** (remote `origin` = TMTvision,
-   branch `feature/boom-strategy`). Quem pedir o push, empurra os próprios
-   commits: `git push origin feature/boom-strategy`.
-   **Fortuna (B):** mesmas permissões do CEO — pode pushar quando quiser
-   (decisão do usuário 2026-12-18/19); CEO revisa o código depois.
+6. **Push automático após o pull**, feito por `.\sync.ps1` (remote
+   `origin` = TMTvision, branch `feature/boom-strategy`) — decisão do
+   usuário 2026-12-19. Não é mais preciso pedir push separado; nunca
+   usar `--force`, `--all` ou trocar de branch no script.
+   **Fortuna (B):** mesmas permissões do CEO — pode rodar o sync/push
+   quando quiser (decisão do usuário 2026-12-18/19); CEO revisa depois.
 7. Commit de integração (misturar streams) só mediante pedido explícito
    do usuário — como o `b0bf124` de 2026-12-18.
    **Fortuna (B):** mesmas permissões do CEO — commits dela podem misturar

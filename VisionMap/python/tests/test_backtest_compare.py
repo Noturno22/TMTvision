@@ -285,3 +285,26 @@ def test_portfolio_blocks_same_zone_direction():
     assert s1 is not None and s2 is not None
     res = simulate(MODE_C_MODEL, [s1, s2], m15, max_open=3)
     assert res.n_trades == 1
+
+
+def test_simulate_blocks_zone_dir_and_respects_daily_loss_limit():
+    m15 = _make_m15(200, start=2000.0)
+    lines = [1990.0, 2010.0, 2030.0]
+    close = float(m15["close"].iloc[60])
+    s1 = _make_signal(60, 1, 1990.0, close, 10.0, lines, "z1")
+    s2 = _make_signal(70, 1, 1990.0, close, 10.0, lines, "z2")
+    assert s1 is not None and s2 is not None
+    blocked = simulate(MODE_C_MODEL, [s1, s2], m15, block_zone_dirs={("z1", 1)})
+    assert [t.zone_id for t in blocked.trades] == ["z2"]
+
+    day_ids = [str(ts.date()) for ts in m15.index]
+    # first trade loses (SL) on same day; second same day must be blocked by stop-day
+    m15b = _make_m15(200, start=2000.0)
+    # force s1 to lose quickly by making price drop after entry
+    arr = m15b["low"].to_numpy(float).copy(); arr[61] = 1980.0
+    m15b["low"] = arr
+    s3 = _make_signal(60, 1, 1990.0, float(m15b["close"].iloc[60]), 10.0, lines, "z1")
+    s4 = _make_signal(62, 1, 1990.0, float(m15b["close"].iloc[62]), 10.0, lines, "z2")
+    limited = simulate(MODE_C_MODEL, [s3, s4], m15b, day_ids=day_ids, daily_loss_limit_r=0.5)
+    assert len(limited.trades) == 1
+    assert limited.trades[0].zone_id == "z1"

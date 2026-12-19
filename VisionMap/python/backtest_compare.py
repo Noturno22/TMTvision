@@ -470,10 +470,17 @@ def filter_source(signals: list[Signal], source: str) -> list[Signal]:
 #-- simulador (idêntico p/ todos os modos) -----------------------------------
 def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
              spread: float = 0.0, commission_r: float = 0.0,
-             max_open: int = 1) -> ModeResult:
+             max_open: int = 1,
+             day_ids: list[str] | None = None,
+             max_trades_per_day: int = 0,
+             daily_loss_limit_r: float = 0.0,
+             max_consec_losses: int = 0,
+             block_zone_dirs: set[tuple[str, int]] | None = None) -> ModeResult:
     """Simula trades. max_open=1 preserva comportamento original (1 posição por vez).
     max_open>1 habilita portfólio: múltiplas posições simultâneas com guardrails
     (1 por zona, sem duplicar direção na mesma zona).
+    Guardrails opcionais (dia = day_ids[i]): stop-day por perda acumulada,
+    limite de trades/dia e limite de perdas consecutivas; bloqueio por zona/dir.
     """
     n = len(m15)
     highs = m15["high"].to_numpy(float)
@@ -481,10 +488,41 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
     closes = m15["close"].to_numpy(float)
     by_bar: dict[int, list[Signal]] = {}
     for s in signals:
+        if block_zone_dirs and (s.zone_id, s.direction) in block_zone_dirs:
+            continue
         by_bar.setdefault(s.entry_bar, []).append(s)
 
     result = ModeResult(mode=mode)
     open_positions: list[tuple[Signal, int]] = []  # (signal, entry_bar)
+    day_stats: dict[str, dict[str, float | int | bool]] = {}
+
+    def _day(i: int) -> str | None:
+        if day_ids is None or i < 0 or i >= len(day_ids):
+            return None
+        return day_ids[i]
+
+    def _stats(day: str) -> dict[str, float | int | bool]:
+        st = day_stats.get(day)
+        if st is None:
+            st = {"trades": 0, "pnl": 0.0, "consec_losses": 0, "blocked": False}
+            day_stats[day] = st
+        return st
+
+    def _blocked(day: str | None) -> bool:
+        if day is None:
+            return False
+        st = _stats(day)
+        if bool(st["blocked"]):
+            return True
+        if max_trades_per_day > 0 and int(st["trades"]) >= max_trades_per_day:
+            return True
+        if daily_loss_limit_r > 0 and float(st["pnl"]) <= -abs(daily_loss_limit_r):
+            st["blocked"] = True
+            return True
+        if max_consec_losses > 0 and int(st["consec_losses"]) >= max_consec_losses:
+            st["blocked"] = True
+            return True
+        return False
 
     def _close(pos: Signal, j: int, price: float, reason: str) -> None:
         risk = pos.entry - pos.sl if pos.direction > 0 else pos.sl - pos.entry
@@ -492,13 +530,26 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
             return
         r = pos.direction * (price - pos.entry) / risk
         cost = (spread / risk) + commission_r
+        r_net = float(r - cost)
         result.trades.append(Trade(
             mode=mode, direction=pos.direction, entry_bar=pos.entry_bar,
             entry=pos.entry, sl=pos.sl, tp=pos.tp, zone_id=pos.zone_id,
             exit_bar=j, exit_price=float(price), r=float(r), reason=reason,
             source=pos.source, score=pos.score, cost_r=float(cost),
-            r_net=float(r - cost),
+            r_net=r_net,
         ))
+        day = _day(j)
+        if day is not None:
+            st = _stats(day)
+            st["pnl"] = float(st["pnl"]) + r_net
+            if r_net <= 0:
+                st["consec_losses"] = int(st["consec_losses"]) + 1
+            else:
+                st["consec_losses"] = 0
+            if daily_loss_limit_r > 0 and float(st["pnl"]) <= -abs(daily_loss_limit_r):
+                st["blocked"] = True
+            if max_consec_losses > 0 and int(st["consec_losses"]) >= max_consec_losses:
+                st["blocked"] = True
 
     max_open = max(1, int(max_open))
     for i in range(n):
@@ -520,16 +571,20 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
                 still_open.append((open_sig, entry_bar))
         open_positions = still_open
 
-        if i in by_bar and len(open_positions) < max_open and i < n - 1:
+        day = _day(i)
+        if i in by_bar and len(open_positions) < max_open and i < n - 1 and not _blocked(day):
             open_keys = {(p.zone_id, p.direction) for p, _ in open_positions}
             for s in by_bar[i]:
-                if len(open_positions) >= max_open:
+                if len(open_positions) >= max_open or _blocked(day):
                     break
                 key = (s.zone_id, s.direction)
                 if key in open_keys:
                     continue
                 open_positions.append((s, i))
                 open_keys.add(key)
+                if day is not None:
+                    st = _stats(day)
+                    st["trades"] = int(st["trades"]) + 1
 
     for open_sig, _entry_bar in open_positions:
         _close(open_sig, n - 1, float(closes[-1]), "eod")
@@ -559,12 +614,35 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
 #-- relatório ----------------------------------------------------------------
 def _fmt(x: float) -> str:
     if x == float("inf"):
-        return "∞"
+        return "inf"
     return f"{x:.2f}"
 
 
+def _daily_stats(trades: list[Trade], index) -> dict:
+    by: dict[str, float] = {}
+    for t in trades:
+        if 0 <= t.entry_bar < len(index):
+            day = str(index[t.entry_bar].date())
+        else:
+            day = "?"
+        by[day] = by.get(day, 0.0) + float(t.r_net)
+    days = sorted(by)
+    pos = sum(1 for d in days if by[d] > 0)
+    neg = sum(1 for d in days if by[d] < 0)
+    zero = len(days) - pos - neg
+    return {
+        "days": len(days),
+        "pos": pos,
+        "neg": neg,
+        "zero": zero,
+        "positive_rate": (pos / len(days)) if days else 0.0,
+        "by_day": {d: round(by[d], 4) for d in days},
+    }
+
+
 def render_report(results: list[ModeResult], meta: dict,
-                  sweep: list[tuple[float, ModeResult]] | None = None) -> str:
+                  sweep: list[tuple[float, ModeResult]] | None = None,
+                  daily: dict[str, dict] | None = None) -> str:
     order = [m for m in (MODE_A, MODE_B_ORACLE, MODE_B_HEUR, MODE_C_MODEL) if m in {r.mode for r in results}]
     headers = {
         MODE_A: "A - regras fixas",
@@ -654,6 +732,21 @@ def render_report(results: list[ModeResult], meta: dict,
                 f"{_fmt(r.total_r)} |"
             )
 
+    if daily:
+        lines += [
+            "",
+            "## Consistencia diaria (liquido, por dia de entrada)",
+            "",
+            "| Modo | Dias | Dias+ | Dias- | Dias=0 | %dias+ |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for m in order:
+            ds = (daily or {}).get(m) or {}
+            lines.append(
+                f"| {headers.get(m, m)} | {ds.get('days', 0)} | {ds.get('pos', 0)} | "
+                f"{ds.get('neg', 0)} | {ds.get('zero', 0)} | {ds.get('positive_rate', 0.0) * 100:.1f}% |"
+            )
+
     #-- contribuicao por fonte de zonas (mapa humano x grid automatico)
     src_rows: dict[tuple[str, str], list[Trade]] = {}
     for r in results:
@@ -720,6 +813,14 @@ def main(argv=None) -> int:
                          "vazio = R1 pura (default)")
     ap.add_argument("--max-open", type=int, default=1,
                     help="portfólio: max posições simultâneas (1=desligado/original)")
+    ap.add_argument("--max-trades-per-day", type=int, default=0,
+                    help="limite de entradas por dia (0=desligado)")
+    ap.add_argument("--daily-loss-limit-r", type=float, default=0.0,
+                    help="stop-day: bloqueia novas entradas quando pnl do dia <= -X R (0=desligado)")
+    ap.add_argument("--max-consec-losses", type=int, default=0,
+                    help="stop-day apos N perdas consecutivas no dia (0=desligado)")
+    ap.add_argument("--block-zone-dirs", default="",
+                    help="bloqueia zona/dir (ex.: H13:-1,D7:-1)")
     ap.add_argument("--report", default=None,
                     help="caminho do .md do relatorio (default: Docs/status/BACKTEST-COMPARE-<data>.md)")
     args = ap.parse_args(argv)
@@ -772,7 +873,21 @@ def main(argv=None) -> int:
     if args.source != "all":
         signals = {m: filter_source(s, args.source) for m, s in signals.items()}
     max_open = max(1, int(args.max_open))
-    results = [simulate(m, signals[m], m15, max_open=max_open, **cost) for m in mode_order]
+    day_ids = [str(ts.date()) for ts in m15.index]
+    block_zone_dirs = set()
+    for item in (args.block_zone_dirs or "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        if ":" in item:
+            z, d = item.rsplit(":", 1)
+            block_zone_dirs.add((z.strip(), int(d.strip())))
+    sim_kw = dict(max_open=max_open, day_ids=day_ids,
+                  max_trades_per_day=int(args.max_trades_per_day),
+                  daily_loss_limit_r=float(args.daily_loss_limit_r),
+                  max_consec_losses=int(args.max_consec_losses),
+                  block_zone_dirs=block_zone_dirs)
+    results = [simulate(m, signals[m], m15, **sim_kw, **cost) for m in mode_order]
 
     sweep: list[tuple[float, ModeResult]] = []
     if cand_by_bar is not None and args.sweep.strip():
@@ -785,7 +900,7 @@ def main(argv=None) -> int:
                 filter_source(select_model_signals(cand_by_bar, min_score=t,
                                                   require_reaction=args.model_reaction),
                               args.source),
-                m15, **cost,
+                m15, **sim_kw, **cost,
             )))
 
     src_counts: dict[str, int] = {}
@@ -813,9 +928,15 @@ def main(argv=None) -> int:
         "source_filter": args.source,
         "n_label_bars": args.n_label,
         "heur_gates": list(gates),
+        "max_open": max_open,
+        "max_trades_per_day": int(args.max_trades_per_day),
+        "daily_loss_limit_r": float(args.daily_loss_limit_r),
+        "max_consec_losses": int(args.max_consec_losses),
+        "block_zone_dirs": sorted([f"{z}:{d}" for z, d in block_zone_dirs]),
     }
 
-    report = render_report(results, meta, sweep=sweep)
+    daily = {r.mode: _daily_stats(r.trades, m15.index) for r in results}
+    report = render_report(results, meta, sweep=sweep, daily=daily)
     if args.report:
         out = Path(args.report)
     else:
@@ -829,6 +950,7 @@ def main(argv=None) -> int:
         json.dumps(
             {
                 "meta": meta,
+                "daily": daily,
                 "results": [
                     {**{k: v for k, v in asdict(r).items() if k != "trades"},
                      "trades": [asdict(t) for t in r.trades]}

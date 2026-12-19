@@ -640,6 +640,19 @@ def _daily_stats(trades: list[Trade], index) -> dict:
     }
 
 
+def _worst_zone_dirs(trades: list[Trade], *, min_trades: int = 5, top: int = 10) -> list[dict]:
+    agg: dict[tuple[str, int], dict] = {}
+    for t in trades:
+        k = (t.zone_id, int(t.direction))
+        a = agg.setdefault(k, {"zone_id": t.zone_id, "direction": int(t.direction), "n": 0, "wins": 0, "net_r": 0.0})
+        a["n"] += 1
+        a["net_r"] += float(t.r_net)
+        a["wins"] += 1 if float(t.r_net) > 0 else 0
+    rows = [v for v in agg.values() if v["n"] >= min_trades]
+    rows.sort(key=lambda r: (r["net_r"], -r["n"]))
+    return rows[:top]
+
+
 def render_report(results: list[ModeResult], meta: dict,
                   sweep: list[tuple[float, ModeResult]] | None = None,
                   daily: dict[str, dict] | None = None) -> str:
@@ -746,6 +759,18 @@ def render_report(results: list[ModeResult], meta: dict,
                 f"| {headers.get(m, m)} | {ds.get('days', 0)} | {ds.get('pos', 0)} | "
                 f"{ds.get('neg', 0)} | {ds.get('zero', 0)} | {ds.get('positive_rate', 0.0) * 100:.1f}% |"
             )
+        worst = _worst_zone_dirs(by[order[-1]].trades, min_trades=3, top=10) if order and order[-1] in by else []
+        if worst:
+            lines += [
+                "",
+                f"## Piores zona/dir ({headers.get(order[-1], order[-1])}, diagnostico)",
+                "",
+                "| Zona | Dir | N | Wins | NetR |",
+                "|---|---:|---:|---:|---:|",
+            ]
+            for r in worst:
+                d = "BUY" if r["direction"] > 0 else "SELL"
+                lines.append(f"| {r['zone_id']} | {d} | {r['n']} | {r['wins']} | {_fmt(r['net_r'])} |")
 
     #-- contribuicao por fonte de zonas (mapa humano x grid automatico)
     src_rows: dict[tuple[str, str], list[Trade]] = {}

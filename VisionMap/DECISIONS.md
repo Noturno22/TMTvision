@@ -952,3 +952,54 @@ selecao da zona.
 2a zona decide o approve; negativo: sinal reprovado zera approve mesmo
 com outra zona aprovada; fallback sem sinal; fallback zona ausente).
 Suites: VisionMap 269 + PythonAI 203 = 472 passed.
+
+---
+
+## D36 - Gates padrao da R1: ma_cross E ltf (sweep conjunto KEEP)
+
+**Data:** 2026-12-19  **Status:** decidido
+
+**Decisao:** os dois gates KEEP entram como filtro AND PADRAO da R1,
+constante unica `DEFAULT_HEUR_GATES = ("ma_cross", "ltf")` em
+`heur_gates.py`, aplicado nos dois lados:
+1. **backtest:** `--heur-gate` de `backtest_compare` passa a ter default
+   `ma_cross,ltf` (string vazia continua = R1 pura p/ comparar);
+2. **vivo:** `signal_r1.heuristic_signal_at` ganha `gates`/`gate_ctxs`
+   (mesmo `apply_gates` do backtest, AND, so restringe) e
+   `LiveFeatureService.r1_signal` aplica os default com **contextos
+   incrementais** — `build_gate_contexts` roda 1x por barra nova
+   (cache_key do builder), m5 buscado 1x nessa janela; sem dataset m5 o
+   gate fecha (D29, precedente "sem H1" do D28).
+**Paridade obrigatoria:** o teste `test_parity_with_backtest` roda os
+dois lados com os MESMOS gates/contextos — sem isso o vivo
+dessincroniza do backtest.
+
+**Racional:** sweep conjunto `sweep_gates --gate ma_cross,ltf --spread
+0.20` (2026-12-19, MESMO harness, baseline R1 pura do mesmo run,
+relatorio `Docs/status/SWEEP-GATES-ma_cross_ltf-20261219.md`):
+- n=133 >= 50 (conclusivo), PF 1.45 >= 1.17, netR +37.29 >= +19.58,
+  maxDD 8.95 <= 1.2x19.51, WR 39.1% vs 34.1% -> **KEEP em todos os
+  criterios**.
+- Cada isolado ja era KEEP (D28 ma_cross: n=131 PF 1.29 netR +25.45;
+  D29 ltf: n=173 PF 1.09 netR +10.46); o AND combinado NAO apertou
+  demais (a previsao do HEUR-GATES §proxima acao): corta 40 trades e
+  DOBRA o netR, com maxDD cortado pela metade.
+- Baseline deste run (173/1.17/+19.58) difere dos sweeps isolados de
+  18/12 (177/1.08/+9.44) porque o harness evoluiu desde la (fix
+  lookahead opcao B + D33/D34 no signal_r1) — os DOIS lados do
+  comparativo sao do mesmo run, entao o veredito e interno ao run.
+
+**Alternativas rejeitadas:**
+- manter gates so opt-in (default `--heur-gate ""`): o wiring nunca
+  aconteceria e backtest continuaria medindo R1 pura enquanto o
+  veredito dos gates e KEEP;
+- so backtest default, vivo sem gate: quebra a paridade (teste novo
+  falharia) e o EA executaria R1 pura;
+- um gate so (ma_cross ou ltf): descarta o AND ja medido como KEEP;
+- aplicar gates no `score_rows`/features: gates sao filtro de SINAL,
+  nao feature — mudaria o dataset sem necessidade.
+
+**Validacao:** paridade parametrizada (puro + gated) em
+`test_signal_r1.py`, teste de bloqueio com ctx stub (positivo/negativo),
+ValueError sem ctxs, servico vivo com m5 que passa vs m5 que bloqueia +
+cache de ctxs por barra; suíte VisionMap verde antes do commit.

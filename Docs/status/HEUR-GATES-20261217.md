@@ -191,13 +191,30 @@ Placar final: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
 INCONC. · 4 `ob_fvg` DROP · 5 `rsi_div` INCONC. · 6 `ma_cross` **KEEP**
 · 7 `ltf` **KEEP** — dois gates sobreviveram (`ma_cross`, `ltf`).
 
-Próximos passos (nessa ordem, quando o usuário/quem coordena decidir):
-1. **Wiring dos KEEP na R1**: verificar o efeito combinado
-   `ma_cross ∧ ltf` sobre a baseline (sweep conjunto — hoje cada gate
-   foi avaliado isolado; o AND dos dois pode apertar demais) e decidir
-   se entram no modo heurístico padrão.
+**Fase 2 concluída (2026-12-19): sweep conjunto `ma_cross,ltf`.**
+`sweep_gates --gate ma_cross,ltf --spread 0.20` (MESMO harness, baseline
+R1 pura do mesmo run; relatório
+`Docs/status/SWEEP-GATES-ma_cross_ltf-20261219.md`):
+
+| Metrica | R1 pura | R1+ma_cross,ltf |
+|---|---|---|
+| N trades | 173 | 133 |
+| PF (R) | 1.17 | 1.45 |
+| netR | +19.58 | +37.29 |
+| Max DD (R) | 19.51 | 8.95 |
+| Win rate | 34.1% | 39.1% |
+
+**KEEP em todos os critérios** (n ≥ 50, PF/netR ≥ baseline, maxDD ≤ 1.2×).
+O AND não apertou demais: corta 40 trades e dobra o netR. Registrado em
+`DECISIONS.md` **D36** + wiring: `DEFAULT_HEUR_GATES = ("ma_cross",
+"ltf")` como default do `--heur-gate` no backtest e do sinal vivo
+(`signal_r1`/`r1_signal` com contextos incrementais), paridade
+backtest×vivo atualizada para rodar com os mesmos gates.
+
+Próximos passos:
+1. ~~Wiring dos KEEP na R1~~ — **feito (D36, 2026-12-19)**.
 2. Pendências opcionais (só se os gates importarem no fim): grade
    banda × perna mínima com **D25** amendado (`ote`) e parâmetro + grade
    com **D27** amendado (`rsi_div`).
-3. Decisão de produto registrada em `DECISIONS.md` (novo número) para
-   qualquer mudança de default da R1.
+3. Runs A/B pela GUI + auditoria humana 4.3 ficam com o usuário
+   (PLANO-VISIONMAP-TUDO §marcos).

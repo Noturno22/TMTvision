@@ -8,6 +8,45 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-19 (sessão «fazer tudo» / PLANO-VISIONMAP-TUDO): **Fase 0+1
+  concluídas** — plano em `Docs/status/PLANO-VISIONMAP-TUDO-20261219.md`.
+  Suíte baseline verde (263+203=466). **6 commits** (pedido do usuário,
+  todos na ordem): `fce0336` payoff Fase 5 (bigmap/auto/walker) ·
+  `b6b4ef1` audits retrain (v3 não promovido) · `ed974be` **fix lookahead
+  opção B** (resolve open<bar_time + contrato data-contracts; decisão do
+  usuário manter B — handoff Paridade §4 atualizado) · `5bef344` D33/D34
+  (diagonal ativável + diag_confluence/leg_study + handoff paridade) ·
+  `21d9aa8` proveniência source→CSV tester separado + guard por predição
+  crua + ensure_columns header-only · docs (este README + plano + dica).
+  Próximas fases do plano: **2** WinError5 retry no os.replace ·
+  **3** D35 gate de score = zona do sinal R1 (decisão do usuário) ·
+  **4** sweep conjunto `ma_cross ∧ ltf` (estender sweep_gates p/ lista) ·
+  **5** Fase D + regressão v3 + handoffs stale. Runs A/B GUI e auditoria
+  4.3 ficam com o usuário.
+- 2026-12-19 (laco aprendizado / Fase A, sessão salva 00:45): **A0–A7
+  completas** — `bar_time` em `DECISION_FIELDS` + `ensure_columns`
+  (migra atomico), `_score_row` loga `bar_time`, novo
+  `VisionMap/python/resolve_outcomes.py` (resolver + CLI), loop no
+  lifespan da API (`app.py`), guard honesto + `GET /ai/guard` + drift
+  atua 1x/episodio (`ai.py`); CSV migrado p/ 19 cols (15.696
+  inelegiveis, 0 resolvidas = esperado); suítes **VisionMap 248 +
+  PythonAI 201**. **Commitada `83e1dc3`** (pedido 2026-12-19) + Fase B
+  validada ao vivo (21/21 resolvidas, guard `blocked=false`) — ver
+  seção «Fase A commitada + Fase B validada» no fim deste arquivo.
+  Handoff: `Docs/status/HANDOFF-LACO-APRENDIZADO-20261219.md` (§2.1 =
+  Fase B, §4 = próximos passos) + STATUS no
+  `VisionMap/PLAN-LACO-APRENDIZADO.md`.
+- 2026-12-19 (sessão paralela — Paridade R1, parada p/ outro chat): análise
+  completa, **zero código alterado, nada commitado**. Cadência Python×MT5
+  **OK** (591↔593 sinais; "60×" era trades×sinais; janela real do baseline
+  é 25nov–15dez, não 17 meses). Score: paridade **numérica exata**
+  (live 0.648 = offline 0.6479517) mas o gate do EA usa `decisions[0]`
+  (**zona errada** — pass 1,2% ≈ os 99% de REJECT; zona da R1 passa 100%,
+  mediana 0.93 → gate sobre a R1 é no-op com o modelo v2). **Bug novo:**
+  lookahead no tester (barra em formação pontuada com OHLC completo —
+  prova 0.648 vs 0.456; vivo não é afetado; 3 opções de fix analisadas).
+  Runs A (`InpAIScoreMin=0.0`) e B (BOOM) **não rodaram**. Detalhe:
+  `Docs/status/HANDOFF-PARIDADE-R1-20261219.md`.
 - 2026-12-18: gate 6 `ma_cross` = **KEEP** (n=131, PF 1.29, netR +25.45);
   D28 + `HEUR-GATES` §6 + `SWEEP-GATES-ma_cross-20261218.md`; suíte
   181 passed; push `b0bf124` em `origin/feature/boom-strategy` (TMTvision).
@@ -110,3 +149,200 @@
 - **Ambiente:** API morta, MT5 fechado; `metatester64` PID 1680 (Agents
   Manager) aberto — **usuário fecha** antes do rerun. `activeSource` está
   **"tester"** no `Config/dashboard_config.json`.
+
+---
+
+## Sessão paralela — Paridade R1 (parada 2026-12-19)
+
+> Estado detalhado: `Docs/status/HANDOFF-PARIDADE-R1-20261219.md`
+> (cadência §2 · score §3 · lookahead §4 · runs §5 · próximos §6).
+
+- **Feito:** análise de paridade cadência + score (script em
+  `C:\Users\Noturno\AppData\Local\Temp\opencode\parity_score_r1.py`,
+  dump `parity_score_r1.csv`); 2 achados: gate do EA na **zona errada**
+  (zona R1 passa 100% → gate no-op) e **lookahead no tester** (barra
+  formando com OHLC completo; vivo OK). Walker da Fase 5 terminou
+  (`datasets/fase5/zone_dataset_20261219.csv`, 114 MB).
+- **Parou em:** usuário mandou parar e salvar. **Nada commitado.**
+- **Próximo passo exato:** 1) decidir/aplicar fix do lookahead (opção A =
+  EA manda `iTime(M15,1)`; opção B = `resolve` estrito + ajustar 2 testes
+  — tradeoffs no handoff §4); 2) Run A `InpAIScoreMin=0.0` + Run B BOOM
+  (handoff §5, ~13 min cada, API em cima `activeSource: tester`);
+  3) decisão de produto do gate de score → `DECISIONS.md` (reler FIM —
+  próximo pode ser D32+); 4) wiring dos KEEP; 5) pendências da sessão 2
+  (testes do cache + 3 commits).
+- **Bloqueios:** confirmar com o usuário se aviso de teste >10 min em
+  `dica.txt` vale ainda (handoff da sessão 2 mandou não gravar mais lá);
+  Agents Manager do MT5 aberto (usuário fecha antes dos runs).
+
+---
+
+## Sessão laco aprendizado — Fase A commitada + Fase B validada (2026-12-19 02:05)
+
+> Estado detalhado: `Docs/status/HANDOFF-LACO-APRENDIZADO-20261219.md`
+> (feito §2 · Fase B §2.1 · próximos §4 · git §5) + STATUS no
+> `VisionMap/PLAN-LACO-APRENDIZADO.md`.
+
+- **Fase A (A0–A7) COMMITADA: `83e1dc3`** (pedido do usuário 01:20,
+  stage exato do handoff §4.1, suítes **248+201** verdes antes, sem
+  push). `bar_time` + `resolve_outcomes` + guard honesto +
+  `GET /ai/guard` + loop no lifespan.
+- **Fase B VALIDADA AO VIVO (aceite OK):** API no ar, **21/21** decisões
+  novas com `bar_time` resolvidas (100%), **`zone_scores.json` nasceu**
+  (34 zonas), guard `resolved=21 hit_rate=0.762 ≥ floor → blocked=false`.
+  Achado: 1× `WinError 5` no replace durante janela de 2 instâncias
+  (não repetiu com instância única; fix proposto no handoff §2.1).
+- **Docs da Fase B atualizadas, não commitadas** (plano: B sem commit
+  se não mudar código) — entram no próximo pedido. `dica.txt` com o
+  bloco de estado.
+- **Próximo passo exato:** Fase C — `retrain_request.json` →
+  `run_weekly_retrain --refresh-dataset --dry-run` → gate; depois
+  Fase D (validar `time_range` do `zonemap_bigmap.json`).
+
+---
+
+## Sessão laco aprendizado — Fase C análise feita, código NÃO começou (salva 2026-12-19 02:40)
+
+> Análise completa gravada em `dica.txt` (bloco 02:35) + resumo aqui.
+> **Nada commitado** (docs da Fase B + esta sessão seguem sujos até o
+> próximo pedido de commit).
+
+- **Feito:** Fase A commitada (`83e1dc3`) + Fase B validada ao vivo
+  (21/21 resolvidas, guard `blocked=false`) + **análise da Fase C**
+  (§4.1): consumidor do `retrain_request.json` **não existe** (só o
+  guard escreve; `train_retrain.py` do handoff é stale — a maquina é
+  `run_weekly_retrain.py` + `retrain.py`); `--refresh-dataset` com o
+  zonemap_ref atual (time_range 25nov–20dez) geraria dataset de ~20
+  dias → walkforward `SystemExit` → usar `--dataset
+  zone_dataset_20261217.csv` (12 meses, gate PASS 17/12).
+- **NÃO começou:** código do `consume_request()` + `_retrain_loop`.
+- **Próximo passo exato:** 1) implementar `consume_request()` em
+  `run_weekly_retrain.py` (audit gravado → ack apagando request;
+  exceção SystemExit/Exception → `attempts+1`, máx 3 → abandona) +
+  flag `--consume-request`; 2) `_retrain_loop` no lifespan de `app.py`
+  (300s, `to_thread`, padrao score_bridge/resolve) com `resumeAI` via
+  `ctx.bridge` ao consumir (done/abandoned); 3) ~5 testes em
+  `test_run_weekly_retrain.py` (absent/done/retry/abandoned/flag) +
+  suítes verdes; 4) C2: dry-run e depois rodada real com `--dataset
+  zone_dataset_20261217.csv` (aviso TREINO antes, walkforward+perm
+  pesado); 5) C4: `DECISIONS.md` — rele o FIM na hora (próximo D30+,
+  cuidado sessão paralela) — "treino = dataset do walker; scoreboard =
+  avaliação/drift/guard" + semântica pause/resume/attempts; 6) docs
+  (handoff §4/§5, PLAN STATUS) e commit só quando o usuário pedir.
+
+## Sessão payoff Fase 5 — CONCLUÍDA (2026-12-19 01:30)
+
+> Resultado completo: `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md` §Fase 5
+> + `dica.txt` (TREINO 01:30) + `Docs/status/BACKTEST-COMPARE-20261219.md`.
+
+- **Feito:** (1) `bigmap até 2030` extraído — REF 16/16, calibração nova
+  em `ref_levels.py` (`REF_LEVELS_BIGMAP` 16 refs + `TIME_ANCHORS_BIGMAP`
+  11 âncoras, res máx 1.24px) + dispatch + teste; (2) 12 zonemap auto
+  mensais em `zones/auto/`; (3) walker multi 16 mapas →
+  `datasets/fase5/zone_dataset_20261219.csv` (382.662 linhas, 16 fontes);
+  (4) `retrain --dry-run`: gate PASS mas `promotion_check` bloqueou
+  (acc −2.14pp) → **v2 mantida, nada salvo**; (5) backtest modo C
+  spread 0.20: **PF 1.24, +40.50R → GATE ECONÔMICO PASSOU**.
+  Suíte VisionMap 231 passed.
+- **Nada commitado** (pedido pendente; usuário pediu sem commit/push).
+  Stage exato se pedir: `ref_levels.py`, `test_zone_extractor.py`,
+  `auto_zonemap.py`, `tests/test_auto_zonemap.py`, `zones/zonemap_big_view.json`,
+  `zones/zonemap_bigmap.json`, `zones/auto/`, `DECISIONS.md` (D30/D31),
+  `PLANO-TREINO-DIAGONAIS-AULA.md`, `Docs/status/BACKTEST-COMPARE-20261219.*`,
+  `dica.txt`, `Colaboradores/CEO/README.md` — NÃO incluir: `live_features.py`,
+  `retrain_audit.jsonl`, `zone_decisions.csv`, `magic/**`, sujo da sessão
+  laco aprendizado.
+- **Próximo passo:** investigar regressão de acc do candidato v3 (ruído do
+  fold vs regressão real) antes do próximo retrain; auditar `B_heur < A`;
+  4.3 auditoria humana da aula; Fase D do laco (validar time_range do
+  `zonemap_bigmap.json` — já cobre 2022-09 → 2029-04, pronto).
+- **Bloqueios:** nenhum. Commit/push só quando o usuário pedir.
+
+---
+
+## Sessão 2026-12-19 14:20 — Run A/B (salva para continuar depois)
+
+> Detalhe: `Docs/status/HANDOFF-PARIDADE-R1-20261219.md` §10 + `dica.txt`.
+
+- **Feito:** API subida (`activeSource=tester`); INIs em `$env:TEMP\opencode\`
+  (`runA_score0.ini` com `InpAIScoreMin=0.0`, `runB_boom.ini` com BOOM/AI off,
+  UTF-16 LE com BOM). **Lentidão do tester diagnosticada e corrigida:**
+  `scoreboard.ensure_columns()` lia o CSV inteiro (13,3 MB / 15.789 linhas)
+  em cada `append_decision` — medido **951 ms** × 9 zonas/request ≈ 8,5 s,
+  o que disparava "infinite Sleep loop" no EA e deixava 0 linhas `[AI]`.
+  Passou a ler só o header: **0,39 ms**. Teste novo
+  (`test_ensure_columns_reads_only_header_when_current`) em
+  `test_scoreboard_contract.py`; suíte **VisionMap 252 passed**. API
+  reiniciada com o fix.
+- **Não feito:** Run A e Run B **não rodaram**. O CLI `/config:` deste build
+  Exness ignora o tester (testado caminho absoluto/relativo, aspas, ASCII,
+  `/portable`; o INI original de 18/12 também). Pela GUI funciona.
+- **Próximo passo exato:** 1) usuário roda pela GUI — Run A = VISIONMAP,
+  `InpAIEnabled=true`, `InpAIScoreMin=0.0`; Run B = BOOM, `InpAIEnabled=false`;
+  XAUUSDm M15, modelo 1-min OHLC, 01→18/dez; 2) ler
+  `Agent-127.0.0.1-3000\logs\20261219.log` + `MT5Robot_2026-12-01-csv`
+  (funil, trades, PF); 3) decisão do gate de score → `DECISIONS.md`
+  (**reler o FIM**: D30/D31 sujos de outra sessão, próximo pode ser D32+);
+  4) wiring/sweep conjunto `ma_cross ∧ ltf`.
+- **Bloqueios / ressalvas:** lookahead do tester (§4 do handoff) não corrigido
+  — execução com dados futuros; decisões do tester com lookahead estão
+  entrando no scoreboard e poluindo o loop de aprendizado (decisão de
+  produto pendente); `WinError 5` intermitente no `os.replace` do resolver
+  (1× hoje); tester anterior rodou em **XAUUSDc**, não XAUUSDm.
+- **Git:** nada commitado. Meus: `VisionMap/python/scoreboard.py`,
+  `VisionMap/python/tests/test_scoreboard_contract.py`, `dica.txt`, este
+  README, handoff §10. Intacto o sujo das outras sessões — não commitar
+  sem pedido. **Ambiente:** API ON porta 8000 (PID 13440), nenhum MT5 aberto.
+
+**Atualização (proveniência, §11 do handoff):** implementado
+`ScoreRequest.source`, roteamento tester→`zone_decisions_tester.csv`,
+escrita em lote e testes de regressão. Suítes: VisionMap **258 passed**,
+PythonAI **203 passed**. API reiniciada (PID 18076), `/ai/guard` 200,
+header real migrado com `source`. **Bloqueio novo antes dos runs:**
+guard `ai_drift` (hit_rate 0,14 vs floor 0,7363) pausa a IA — decidir
+entre investigar o rótulo `correct`, aceitar guard bloqueado para os
+runs, ou recalibrar o floor (não mexer sem §4.1).
+
+**Resolvido (§12 do handoff):** não era drift — o guard media `action`
+(pós-gate; com `min_score=0.0` tudo vira REJECT) em vez da predição crua,
+e a janela estava poluída com 1807 linhas `XAUUSDc` do tester. Corrigido
+com `MODEL_THRESHOLD=0.5`, filtro `source=tester` e backfill único.
+`/ai/guard` agora `blocked=False`, `hit_rate=0.8095 > 0.7363`.
+Suítes: VisionMap **261 passed**, PythonAI **203 passed**.
+**Atualização (13/12/2026, itens 3/4 do usuário):** analisados os 4 runs
+do Agent-3000 — todos em XAUUSDc com `ScoreMin=0.0`, logo o gate não foi
+testado; lotes 9,68–200 e DD 272–786% por sizing cent-account errado,
+além de 2 `Invalid stops`. Corrigido: `RiskEngine` usa `OrderCalcProfit`
+para risco em cash, `TradeEngine::NormalizeStops()` aplica
+stop/freeze level antes do `Approve` e após o snap do Gann, e o card
+VISIONMAP do Dashboard agora usa `runVisionMap` + **Aplicar** (Gate IA
+separado). Validação: EA 0 errors/0 warnings (hash `3B00470CFD27BA31`),
+`npm run build` OK, lint sem erros (avisos antigos), suítes 261/203.
+Nada commitado.
+
+**Próximo passo:** usuário roda tester com o ex5 novo e confere lotes
+coerentes com 1,5% do saldo, DD plausível e zero `Invalid stops`; só
+então decidir gate em `DECISIONS.md` (reler FIM, `D32+`) e seguir com
+wiring/sweep `ma_cross ∧ ltf`.
+
+---
+
+## Sessão diagonais D33/D34 + overlay (salva 2026-12-19 18:53)
+
+> Detalhe completo: `Docs/status/HANDOFF-VISIONMAP-DIAGONAIS-20261219.md`
+> (feito §1 · overlay §2 · próximos §3 · git §4).
+
+- **Feito:** D33/D34 aplicadas — diagonal não descarta por falta de toque,
+  entra por proximidade+reação+confluência; horizontal inalterada. Novos
+  `diag_confluence.py` (RSI/FVD/POC/sweep) e `diag_leg_study.py` (MFE/MAE/ret
+  em ATR por perna pós-reação). Estudo real: 38 episódios, confluência
+  melhora REJECT sell/BREAK sell. 2 testes novos; suíte VisionMap
+  **263 passed**. `sync.ps1` rodado (up-to-date).
+- **Parou em:** usuário mandou parar e salvar. Overlay PNG com marcadores
+  fantasmas diagnosticado (x via fit linear de relógio, ±22h de resíduo;
+  eixo real é linear em índice de barra M15). **Nada commitado.**
+- **Próximo passo exato:** 1) `sync.ps1`; 2) corrigir `touch_xy`/overlay
+  para mapear x por `bar_index` (teste pos/neg); 3) gerar PNG novo e
+  validar com `touch_catalog.csv`; 4) corrigir acentos corrompidos em
+  `DECISIONS.md` D33/D34; 5) decidir promoção D33/D34 para baseline
+  (`DECISIONS.md` D35+, reler FIM). Não mexer no sujo das outras streams.

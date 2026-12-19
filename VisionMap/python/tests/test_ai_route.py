@@ -247,3 +247,132 @@ def test_score_signal_survives_live_failure(monkeypatch, tmp_path: Path):
     response = ai.score(ScoreRequest(price=2041.0, atr14=5.0))
     assert response.signal is None
     assert response.approve is True
+
+
+# ---------------------------------------------------------------- guard (A6)
+
+def _guard_rows(path: Path, rows: list[dict]) -> Path:
+    from VisionMap.python.scoreboard import DECISION_FIELDS
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(DECISION_FIELDS))
+        writer.writeheader()
+        for base in rows:
+            row = {field: "" for field in DECISION_FIELDS}
+            row.update({
+                "timestamp": "2026-12-19T00:00:00+00:00",
+                "symbol": "XAUUSD", "timeframe": "M15", "zone_id": "H1",
+                "zone_kind": "horizontal", "zone_price": "100.0",
+                "model_version": "2", "features_hash": "h",
+                "features_json": "{}", "pred_reject": "0.7",
+                "pred_none": "0.3", "score_setup": "0.7", "approve": "True",
+                "action": "REJECT",
+            })
+            row.update(base)
+            writer.writerow(row)
+    return path
+
+
+def _guard_meta(accuracy: float = 0.73) -> dict:
+    from datetime import datetime, timezone
+    return {
+        "version": "2",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "metrics": {"accuracy": accuracy},
+    }
+
+
+@pytest.fixture(autouse=True)
+def _no_pin(monkeypatch):
+    monkeypatch.setattr(ai, "_active_model", lambda: "")
+
+
+def test_guard_no_outcomes_only_when_overdue(tmp_path: Path, monkeypatch):
+    path = _guard_rows(tmp_path / "zone_decisions.csv", [
+        {"bar_time": "2026-01-01T00:00:00+00:00"} for _ in range(20)
+    ])
+    status = ai.guard_status(_guard_meta(), "zone_model_v2",
+                             decisions_path=path)
+    assert "no_outcomes" in status["reasons"]
+    assert status["eligible"] == 20 and status["overdue"] == 20
+
+    # linhas antigas SEM bar_time nunca disparam no_outcomes (inelegíveis)
+    path2 = _guard_rows(tmp_path / "old.csv", [
+        {"bar_time": ""} for _ in range(20)
+    ])
+    status2 = ai.guard_status(_guard_meta(), "zone_model_v2",
+                              decisions_path=path2)
+    assert "no_outcomes" not in status2["reasons"]
+    assert status2["eligible"] == 0
+
+    # com resolved existente, no_outcomes some
+    path3 = _guard_rows(tmp_path / "one.csv", [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
+         "correct": "True"} for _ in range(20)
+    ])
+    status3 = ai.guard_status(_guard_meta(), "zone_model_v2",
+                              decisions_path=path3)
+    assert "no_outcomes" not in status3["reasons"]
+    assert status3["resolved"] == 20
+
+
+def test_guard_ai_drift_below_floor(tmp_path: Path, monkeypatch):
+    # 25 resolved: 18 acertos -> 0.72 < floor 0.73 -> ai_drift
+    rows = [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
+         "correct": "True" if n < 18 else "False"}
+        for n in range(25)
+    ]
+    path = _guard_rows(tmp_path / "drift.csv", rows)
+    status = ai.guard_status(_guard_meta(accuracy=0.73), "zone_model_v2",
+                             decisions_path=path)
+    assert "ai_drift" in status["reasons"]
+    assert status["hit_rate"] == pytest.approx(18 / 25)
+
+    # acima do floor -> sem drift
+    path2 = _guard_rows(tmp_path / "ok.csv", [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
+         "correct": "True"} for _ in range(25)
+    ])
+    status2 = ai.guard_status(_guard_meta(accuracy=0.73), "zone_model_v2",
+                              decisions_path=path2)
+    assert "ai_drift" not in status2["reasons"]
+    assert status2["hit_rate"] == 1.0
+
+
+def test_refresh_guard_acts_once_on_drift(tmp_path: Path, monkeypatch):
+    rows = [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
+         "correct": "True" if n < 18 else "False"}
+        for n in range(25)
+    ]
+    path = _guard_rows(tmp_path / "zone_decisions.csv", rows)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", path)
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), _guard_meta(0.73),
+                                           "zone_model_v2"))
+    monkeypatch.setattr(ai, "_GUARD_DRIFT_ACTED", False)
+    monkeypatch.setattr(ai, "_GUARD_CACHE", None)
+
+    status = ai.refresh_guard(act=True)
+    assert "ai_drift" in status["reasons"]
+    request = tmp_path / "retrain_request.json"
+    assert request.is_file()
+    assert json.loads(request.read_text(encoding="utf-8"))["reason"] == "ai_drift"
+
+    # 2a chamada no mesmo episodio nao reescreve (dedupe)
+    request.write_text("MARCADOR", encoding="utf-8")
+    ai.refresh_guard(act=True)
+    assert request.read_text(encoding="utf-8") == "MARCADOR"
+
+
+def test_get_guard_is_read_only(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "missing.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), _guard_meta(),
+                                           "zone_model_v2"))
+    monkeypatch.setattr(ai, "_GUARD_DRIFT_ACTED", False)
+    monkeypatch.setattr(ai, "_GUARD_CACHE", None)
+    status = ai.get_guard()
+    assert status["blocked"] is False
+    assert not (tmp_path / "retrain_request.json").exists()

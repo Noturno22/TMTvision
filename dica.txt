@@ -180,3 +180,13 @@ STREAM A assumida por CEO (sessao validacao R1) em 2026-12-18 - handoff Docs/sta
 PEDIDO/designacao do USUARIO (2026-12-18, chat): validacao R1 = ponte por ARQUIVO no tester (WebRequest nao roda no tester) + validacao AO VIVO tambem; designo a stream A a mexer em MQL5/** (PythonBridgeAI.mqh) p/ isso - CEO revisa depois (excecao Fortuna continua valendo). Escopo: quan5_score_req/res.json + api/score_bridge.py + testes + build-ea + validacao.
 
 STREAM A (CEO) assumida por opencode em 2026-12-18 16:00 - retomando Parte 2 Fase C: auto_zonemap.py (extremos, janelas causais, sem grid_auto).
+TREINO: STREAM A iniciando payoff Fase 5 - geracao de 12 zonemap auto mensais (~10-12 min) + zone_walker multi (12 auto + aula) + retrain --dry-run + backtest modo C. Nao rodar outro teste pesado em paralelo.
+
+--- 2026-12-19 00:26 | STREAM A (laco aprendizado) | Fase A iniciada ---
+STREAM A (opencode) assumida em 2026-12-19 - Fase A do PLANO-LACO-APRENDIZADO: bar_time no log + resolve_outcomes (preencher outcome/correct) + guard honesto + loop na API. Arquivos: VisionMap/python/scoreboard.py, resolve_outcomes.py (novo), tests, PythonAI/api/routes/ai.py, PythonAI/api/app.py. SEM sobreposicao com o TREINO payoff Fase 5 que roda em paralelo (auto_zonemap/zones/ref_levels sao de la - nao toco). Plano completo em VisionMap/PLAN-LACO-APRENDIZADO.md. Nao rodar teste pesado (o TREINO de 12 mapas esta ativo).
+
+--- 2026-12-19 00:45 | STREAM A (laco aprendizado) | Fase A SALVA ---
+Fase A completa (A0-A7): bar_time + ensure_columns (migra 19 cols no CSV - 15696 inelegiveis, 0 resolvidas=esperado) + resolve_outcomes.py (CLI/API) + _resolve_loop no lifespan + guard honesto + GET /ai/guard (drift atua 1x/episodio). Suites: VisionMap 248 + PythonAI 201. NADA COMMITADO (pedido pendente - stage exato em Docs/status/HANDOFF-LACO-APRENDIZADO-20261219.md Â§4.1). Proximo: commit pedido -> Fase B (validar loop ao vivo) -> C (retrain) -> D (bigmap). Sessao salva a pedido do usuario.
+
+--- 2026-12-19 01:20 | STREAM A (laco aprendizado) | minha vez: commit Fase A + Fase B ---
+STREAM A (opencode) assumida em 2026-12-19 01:20 - retomando do HANDOFF-LACO-APRENDIZADO-20261219.md: (1) commit da Fase A com stage exato do §4.1 (suítes verdes 248+201); (2) Fase B validacao do loop ao vivo (subir API, decisoes com bar_time, resolver apos 630min -> zone_scores.json). Nao mexer no sujo das outras streams (magic/**, DECISIONS.md, auto_zonemap*, zones/**, ref_levels.py, test_zone_extractor.py).

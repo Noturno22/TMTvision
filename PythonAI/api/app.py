@@ -22,9 +22,11 @@ from api.routes import config as config_routes
 from api.routes import control, history, logs, status
 from api.routes import source as source_routes
 from api.score_bridge import ScoreBridge
+from VisionMap.python import resolve_outcomes
 
 _STATUS_INTERVAL = 1.0
 _SCORE_BRIDGE_INTERVAL = 0.05
+_RESOLVE_INTERVAL = 60.0
 
 
 @asynccontextmanager
@@ -36,13 +38,16 @@ async def lifespan(app: FastAPI):
 
     port = int(cfg.get("dbSocketPort", 9876))
     listener = asyncio.create_task(_safely_tcp(port))
-    # ponte de score p/ o tester (WebRequest não roda no Strategy Tester)
+    # ponte de score p/ o tester (WebRequest nao roda no Strategy Tester)
     score_bridge = ScoreBridge(files_dir=resolve_path(cfg["filesDir"]))
     score_task = asyncio.create_task(_score_bridge_loop(score_bridge))
+    # laco de aprendizado: preenche outcome/correct elegiveis + scoreboard
+    resolve_task = asyncio.create_task(_resolve_loop())
     yield
+    resolve_task.cancel()
     score_task.cancel()
     listener.cancel()
-    for task in (score_task, listener):
+    for task in (resolve_task, score_task, listener):
         try:
             await task
         except asyncio.CancelledError:
@@ -64,6 +69,27 @@ async def _score_bridge_loop(bridge: ScoreBridge) -> None:
         except Exception as exc:  # noqa: BLE001 — poller não pode morrer
             print(f"[score-bridge] poll failed: {exc}")
         await asyncio.sleep(_SCORE_BRIDGE_INTERVAL)
+
+
+async def _resolve_loop() -> None:
+    """Laço de aprendizado: resolve outcomes elegíveis + scoreboard + guard.
+
+    `resolve_outcomes.run_once` roda em thread (parse do CSV não pode
+    bloquear o event loop); erros nunca matam o loop. Depois de resolver,
+    `refresh_guard(act=True)` avalia drift (pauseAI + retrain_request uma
+    vez por episódio). Idempotente: rodadas sem elegíveis são só leitura.
+    """
+    while True:
+        try:
+            stats = await asyncio.to_thread(resolve_outcomes.run_once)
+            if stats.get("resolvidas"):
+                print(f"[resolve] {stats['resolvidas']} outcomes resolvidos")
+            await asyncio.to_thread(ai_routes.refresh_guard, act=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — laco nao pode morrer
+            print(f"[resolve] failed: {exc}")
+        await asyncio.sleep(_RESOLVE_INTERVAL)
 
 
 async def _safely_tcp(port: int) -> None:

@@ -57,3 +57,31 @@ def test_update_scoreboard_reads_extended_decisions(tmp_path: Path):
     assert scores[0]["zone_id"] == "H12"
     assert (tmp_path / "out" / "zone_scores.csv").is_file()
     assert score_rows([_row()], last_updated="2026-12-17T00:00:00")[0]["n_total"] == 1
+
+
+def test_append_decision_migrates_old_header(tmp_path: Path):
+    """CSV antigo (sem bar_time) ganha a coluna antes do append (A1/A3)."""
+    import csv as _csv
+
+    path = tmp_path / "zone_decisions.csv"
+    old_fields = [f for f in DECISION_FIELDS if f != "bar_time"]
+    legacy = {f: "" for f in old_fields}
+    legacy.update({"timestamp": "2026-12-17T00:00:00+00:00", "zone_id": "H9",
+                   "action": "NONE", "outcome": "", "correct": ""})
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = _csv.DictWriter(fh, fieldnames=old_fields)
+        writer.writeheader()
+        writer.writerow(legacy)
+
+    scoreboard.append_decision(_row(), path)
+    with path.open(newline="", encoding="utf-8") as fh:
+        rows = list(_csv.DictReader(fh))
+    assert list(rows[0].keys()) == list(DECISION_FIELDS)
+    assert len(rows) == 2
+    assert rows[0]["zone_id"] == "H9"       # linha antiga preservada
+    assert rows[0]["bar_time"] == ""        # ...com bar_time vazio
+    assert rows[1]["zone_id"] == "H12"      # novo append completo
+
+
+def test_decisions_include_bar_time():
+    assert "bar_time" in DECISION_FIELDS

@@ -20,6 +20,7 @@ if str(ROOT / "PythonAI") not in sys.path:
 from VisionMap.python import score_one, scoreboard
 from VisionMap.python.feature_builder import FEATURE_COLUMNS, session_of
 from VisionMap.python.live_features import LiveFeatureService, default_service
+from VisionMap.python.resolve_outcomes import is_overdue, parse_bar_time
 from VisionMap.python.schemas import ScoreRequest, ScoreResponse, TradeSignal, ZoneDecision
 
 router = APIRouter(prefix="/ai", tags=["ai"])
@@ -72,9 +73,11 @@ def guard_status(
     meta: dict,
     stem: str,
     request: ScoreRequest | None = None,
-    decisions_path=DEFAULT_DECISIONS,
+    decisions_path=None,
     now: datetime | None = None,
 ) -> dict:
+    if decisions_path is None:
+        decisions_path = DEFAULT_DECISIONS   # resolvido em runtime (monkeypatch)
     now = now or datetime.now(timezone.utc)
     reasons: list[str] = []
     created = _created_at(meta)
@@ -94,8 +97,18 @@ def guard_status(
         rows = scoreboard.load_rows(decisions_path)
     except (OSError, ValueError):
         rows = []
-    resolved = [row for row in rows if str(row.get("outcome", "")).strip()]
-    if not resolved and len(rows) >= DRIFT_MIN_OUTCOMES:
+    # elegível = tem bar_time (linhas antigas sem bar_time nunca resolvem);
+    # overdue = elegível, sem outcome e já para além da janela de labels —
+    # só overdue sem NENHUM resolved indica que o resolver está falhando.
+    eligible = [r for r in rows if str(r.get("bar_time") or "").strip()]
+    resolved = [r for r in rows if str(r.get("outcome") or "").strip()]
+    overdue = sum(
+        1 for r in eligible
+        if not str(r.get("outcome") or "").strip()
+        and (bt := parse_bar_time(r.get("bar_time"))) is not None
+        and is_overdue(bt, now)
+    )
+    if not resolved and overdue >= DRIFT_MIN_OUTCOMES:
         reasons.append("no_outcomes")
 
     hit_rate = None
@@ -117,6 +130,8 @@ def guard_status(
         "active_model": active,
         "age_days": age_days,
         "rows": len(rows),
+        "eligible": len(eligible),
+        "overdue": overdue,
         "resolved": len(resolved),
         "hit_rate": hit_rate,
         "floor": floor,
@@ -144,6 +159,40 @@ def _request_pause_and_retrain(status: dict) -> None:
             ctx.bridge.write_control("pauseAI", {"aiPaused": True}, None)
     except Exception:
         pass
+
+
+_GUARD_CACHE: dict | None = None
+_GUARD_DRIFT_ACTED = False
+
+
+def refresh_guard(*, act: bool = False) -> dict:
+    """Computa o guard, cacheia e (com `act=True`) atua só em `ai_drift`.
+
+    - `ai_drift` (hit_rate < floor com ≥20 resolved): pauseAI +
+      `retrain_request.json`, uma vez por episódio de drift;
+    - `no_outcomes`/`model_stale`/`version_pin_mismatch`: só reporta —
+      `no_outcomes` é informativo durante a transição (resolver pode ainda
+      não ter bar_time nas linhas antigas).
+    `act=False` (rota GET) nunca tem efeito colateral.
+    """
+    global _GUARD_CACHE, _GUARD_DRIFT_ACTED
+    try:
+        _booster, meta, stem = _load_model("latest")
+    except (FileNotFoundError, KeyError, json.JSONDecodeError, OSError):
+        return _GUARD_CACHE if _GUARD_CACHE is not None else {
+            "blocked": False, "reasons": ["model_not_loaded"], "detail":
+            "model_not_loaded", "rows": 0, "eligible": 0, "overdue": 0,
+            "resolved": 0, "hit_rate": None, "floor": None,
+        }
+    status = guard_status(meta, stem)
+    _GUARD_CACHE = status
+    drifted = "ai_drift" in status["reasons"]
+    if act and drifted and not _GUARD_DRIFT_ACTED:
+        _request_pause_and_retrain(status)
+        _GUARD_DRIFT_ACTED = True
+    elif not drifted:
+        _GUARD_DRIFT_ACTED = False
+    return status
 
 
 def _feature_hash(features: dict) -> str:
@@ -281,7 +330,7 @@ def _empty_response(request: ScoreRequest, meta: dict, stem: str,
 def _score_row(features: dict, zone_id: str, zone_kind: str,
                *, booster, meta: dict, stem: str, request: ScoreRequest,
                zone_price: float | None, started: float,
-               now: str) -> ZoneDecision:
+               now: str, bar_time: datetime | None = None) -> ZoneDecision:
     scored = score_one.score_features(features, booster=booster, meta=meta)
     p_reject = float(scored["p_reject"])
     approve = p_reject >= request.min_score
@@ -303,6 +352,7 @@ def _score_row(features: dict, zone_id: str, zone_kind: str,
     try:
         scoreboard.append_decision({
             "timestamp": now,
+            "bar_time": bar_time.isoformat() if bar_time else "",
             "symbol": request.symbol,
             "timeframe": request.timeframe,
             "zone_id": zone_id,
@@ -324,6 +374,12 @@ def _score_row(features: dict, zone_id: str, zone_kind: str,
     except OSError:
         pass
     return decision
+
+
+@router.get("/guard")
+def get_guard() -> dict:
+    """Guard de drift do scoreboard — somente leitura (sem efeito colateral)."""
+    return refresh_guard(act=False)
 
 
 @router.post("/score", response_model=ScoreResponse)
@@ -360,6 +416,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
                 row["features"], row["zone_id"], row["zone_kind"],
                 booster=booster, meta=meta, stem=stem, request=request,
                 zone_price=row.get("zone_price"), started=started, now=now,
+                bar_time=bar_time,
             )
             decisions.append(decision)
             best_score = max(best_score, decision.p_reject)
@@ -399,7 +456,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
             booster=booster, meta=meta, stem=stem, request=request,
             zone_price=getattr(zone, "price_at_bar", None)
             or getattr(zone, "price", None),
-            started=started, now=now,
+            started=started, now=now, bar_time=bar_time,
         )
         decisions.append(decision)
         best_score = max(best_score, decision.p_reject)

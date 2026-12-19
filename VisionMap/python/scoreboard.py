@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -16,16 +17,47 @@ SCORE_FIELDS = (
     "reject_precision", "reject_coverage", "last_updated",
 )
 DECISION_FIELDS = (
-    "timestamp", "symbol", "timeframe", "zone_id", "zone_kind", "zone_price",
-    "model_version", "features_hash", "features_json", "pred_reject", "pred_none",
-    "p_break", "score_setup", "approve", "action", "latency_ms", "outcome", "correct",
+    "timestamp", "bar_time", "symbol", "timeframe", "zone_id", "zone_kind",
+    "zone_price", "model_version", "features_hash", "features_json",
+    "pred_reject", "pred_none", "p_break", "score_setup", "approve", "action",
+    "latency_ms", "outcome", "correct",
 )
 DEFAULT_DECISIONS = Path(__file__).resolve().parent / "artifacts" / "zone_decisions.csv"
+
+
+def ensure_columns(path) -> None:
+    """Migra CSVs antigos para o header atual (coluna nova = valor vazio).
+
+    Idempotente e atômico (tmp + os.replace). DictReader tolera header
+    divergente, mas o append não — sem isso a mistura de 18/19 colunas
+    quebraria o arquivo.
+    """
+    path = Path(path)
+    if not path.exists():
+        return
+    with path.open("r", newline="", encoding="utf-8") as fh:
+        rows = list(csv.reader(fh))
+    if not rows or rows[0] == list(DECISION_FIELDS):
+        return
+    header = rows[0]
+    idx = {name: i for i, name in enumerate(header)}
+    body = [
+        [row[idx[c]] if c in idx and idx[c] < len(row) else ""
+         for c in DECISION_FIELDS]
+        for row in rows[1:]
+    ]
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(DECISION_FIELDS)
+        writer.writerows(body)
+    os.replace(tmp, path)
 
 
 def append_decision(row: dict, path=DEFAULT_DECISIONS) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    ensure_columns(path)
     is_new = not path.exists()
     with path.open("a", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=DECISION_FIELDS, extrasaction="ignore")

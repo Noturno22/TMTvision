@@ -210,10 +210,14 @@ def test_live_service_r1_signal_on_closed_bar(tmp_path: Path):
     m15 = _m15_touch()
     service = _service(tmp_path, m15)
 
-    payload = service.r1_signal(symbol="XAUUSD", bar_time=m15.index[-1])
-    assert payload, "sem sinal na ultima barra fechada"
+    # bar_time = open da barra em formação (após a última fechada)
+    # -> resolve a última barra fechada (a que tem o sinal)
+    payload = service.r1_signal(
+        symbol="XAUUSD", bar_time=m15.index[-1] + pd.Timedelta(minutes=15))
+    assert payload, "sem sinal na última barra fechada"
     assert payload["side"] == "buy"
     assert payload["zone_id"] == "H0"
+    assert payload["entry_bar"] == len(m15) - 1
     assert payload["entry"] == pytest.approx(float(m15["close"].iloc[-1]))
     TradeSignal(**payload)
 
@@ -236,3 +240,41 @@ def test_live_service_r1_signal_none_cases(tmp_path: Path):
     broken = LiveFeatureService(tmp_path / "nao_existe.json",
                                 StaticBarsProvider(m15))
     assert broken.r1_signal(symbol="XAUUSD", bar_time=m15.index[-1]) is None
+
+
+def test_diagonal_activates_without_recent_touch():
+    """D33: diagonal sem toque recente entra como confluencia ativavel."""
+    m15 = _m15_touch()
+    # distancia exata de 1 ATR, sem toque nos ultimos 50: horizontal cairia
+    i = len(m15) - 1
+    atr = atr_series(m15, 14).to_numpy(float)
+    level = float(m15["close"].iloc[i]) + float(atr[i]) * 0.5
+    for j in range(i - 60, i):
+        m15.iloc[j, m15.columns.get_loc("high")] = level - 10.0
+    # TP: linha abaixo do preco para o short (MIN_RR * SL_ATR_MULT ~= 3 ATR)
+    tp_level = level - 4.0 * float(atr[i])
+    src = _Source([_Zone("D0", tp_level, kind="horizontal"),
+                   _Zone("D0", level, kind="diagonal")])
+    # barra i: reacao de venda na resistencia (piercing + fecho abaixo)
+    m15.iloc[i, m15.columns.get_loc("high")] = level + 0.4
+    m15.iloc[i, m15.columns.get_loc("close")] = level - 1.0
+    m15.iloc[i, m15.columns.get_loc("open")] = level - 0.4
+    m15.iloc[i, m15.columns.get_loc("low")] = level - 1.2
+    builder = FeatureBuilder(m15, None)
+    sig = heuristic_signal_at(builder, src, atr_series(m15, 14).to_numpy(float), i)
+    assert sig is not None and sig.direction == -1
+
+
+def test_horizontal_requires_recent_touch():
+    """Regra H inalterada: sem toque recente, horizontal nao ativa."""
+    m15 = _m15_touch()
+    i = len(m15) - 1
+    atr = atr_series(m15, 14).to_numpy(float)
+    level = float(m15["close"].iloc[i]) - float(atr[i]) * 0.5
+    for j in range(i - 60, i):
+        m15.iloc[j, m15.columns.get_loc("low")] = level + 10.0
+    m15.iloc[i, m15.columns.get_loc("low")] = level + 10.0
+    src = _Source([_Zone("H0", level, kind="horizontal")])
+    builder = FeatureBuilder(m15, None)
+    sig = heuristic_signal_at(builder, src, atr_series(m15, 14).to_numpy(float), i)
+    assert sig is None

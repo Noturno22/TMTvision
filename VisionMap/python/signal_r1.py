@@ -23,12 +23,13 @@ from VisionMap.python.backtest_compare import (
     _reaction,
 )
 from VisionMap.python.labels import TOL_ATR_MULT
+from VisionMap.python.diag_confluence import confluence_score
 
 
 def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
-    """Sinal R1 da barra FECHADA `i`; `None` se não há setup nesta barra.
+    """Sinal R1 da barra FECHADA `i`; `None` se nao ha setup nesta barra.
 
-    `builder`/`source`/`atr` são os mesmos objetos do backtest
+    `builder`/`source`/`atr` sao os mesmos objetos do backtest
     (`FeatureBuilder`, `ZoneMapSource`, `atr(m15, 14)`).
     """
     atr_i = float(atr[i])
@@ -44,22 +45,33 @@ def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
     h = float(builder.high[i])
     l = float(builder.low[i])
 
-    # candidatos com d = (close-lv)/atr; filtra toque recente ANTES de
-    # escolher; selecao por |d| (mais distante dentro da janela), fiel a R1
+    # candidatos com d = (close-lv)/atr. Horizontal: exige toque recente.
+    # Diagonal: NAO descarta por falta de toque - entra por proximidade+reacao
+    # como confluencia ativavel; confluencias extras (D34) somam prioridade.
     cands = []
     for z, lv in zip(zones, lines):
         d = (close - lv) / atr_i
         if abs(d) > HEUR_MAX_DIST_ATR or d == 0.0:
             continue
         stats = builder.touch_stats(i, z, tol)
-        if (stats["touch_count_50"] >= 1
-                and stats["bars_since_touch"] <= HEUR_MAX_BARS_SINCE):
-            cands.append((d, lv, z))
+        recent_touch = (stats["touch_count_50"] >= 1
+                        and stats["bars_since_touch"] <= HEUR_MAX_BARS_SINCE)
+        is_diag = getattr(z, "kind", "") == "diagonal"
+        if not is_diag and not recent_touch:
+            continue
+        touch_conf = int(stats["touch_count_200"]) + (10 if recent_touch else 0)
+        conf = touch_conf
+        if is_diag:
+            # direcao presumida pelo lado da linha: close acima -> buy
+            extra = confluence_score(builder, atr, i, +1 if d > 0 else -1)
+            conf += 20 * int(extra["conf_score"])
+        cands.append((d, lv, z, conf))
 
     sig = None
     below = [t for t in cands if t[0] > 0]
     if below:
-        d, lv, z = max(below, key=lambda t: t[0])   # maior d = mais distante
+        # mais distante (|d|) como R1; confluencia desempata
+        d, lv, z, _conf = max(below, key=lambda t: (t[3], t[0]))
         if _reaction(o, h, l, close, lv, +1, tol):
             sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
             if sig is not None:
@@ -67,7 +79,7 @@ def heuristic_signal_at(builder, source, atr, i: int) -> Signal | None:
     if sig is None:
         above = [t for t in cands if t[0] < 0]
         if above:
-            d, lv, z = min(above, key=lambda t: t[0])   # d mais negativo
+            d, lv, z, _conf = min(above, key=lambda t: (-t[3], t[0]))
             if _reaction(o, h, l, close, lv, -1, tol):
                 sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
                 if sig is not None:

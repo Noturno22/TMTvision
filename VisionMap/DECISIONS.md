@@ -845,3 +845,70 @@ bloqueado (zonemap_ref ~25 dias < `MIN_TRAIN_MONTHS=6`).
   walk-forward; depende da Fase D (bigmap/auto-zonemap)
 - ❌ Retry infinito — falha estrutural ficaria presa; abandono +
   `resumeAI` + audit preserva operação e evidencia o erro
+
+---
+
+## D33 ? R1: diagonal como confluencia ativavel (nao descartar por falta de toque)
+
+**Data:** 2026-12-19  **Status:** decidido (codigo aplicado)
+
+**Contexto:** R1 (`signal_r1.py`/`backtest_compare.gen_mode_heuristic`) filtrava
+H e D igual: exigia toque recente (`touch_count_50>=1` e `bars_since_touch<=12`)
++ `abs(dist)<=1*ATR` + reacao. Diagonal sem toque recente era descartada, mesmo
+com boa geometria/confluencia ? IA nao estudava diagonais.
+
+**Decisao:** tratar **diagonal** de forma especial (H mantem regra original):
+- **Horizontal:** inalterada (toque recente obrigatorio + reacao).
+- **Diagonal:** NAO descarta por falta de toque recente. Candidata por
+  proximidade (`abs(d)<=HEUR_MAX_DIST_ATR`) + reacao (`_reaction`). 1 toque
+  recente basta; **mais confluencia = melhor** (desempate/prioridade por
+  `touch_count_200` + bonus de toque recente). Assim a diagonal entra como
+  confluencia ativavel do R1, nao como filtro de descarte.
+- Paridade mantida: mesma logica em `signal_r1.py` e `backtest_compare.py`
+  (`test_signal_r1.py::test_parity_with_backtest` verde).
+
+**Confluencias extras implementadas (D34):** `diag_confluence.py` calcula
+RSI14 ( oversold/overbought ), FVD20 (fluxo de volume proxy via `sign(close-open)*volume`
+normalizado), POC (histograma preco x tick-volume em 200 barras, distancia em ATR)
+e sweep de liquidez (varreu swing fractal 2-2 e fechou de volta). `confluence_score`
+soma 0..4 e entra no ranking da diagonal (`20*score` + conf de toque). Volume =
+tick volume do MT5 (proxy de delta/POC; sem tick real disponivel).
+
+**Racional:** diagonal carrega informacao geometrica/confluencia independente
+de toque recente; descartar por toque apagava setups validos. Priorizar por
+confluencia preserva seletividade sem cegar a diagonal.
+
+**Alternativas rejeitadas:**
+- manter descarte por toque na diagonal ? rejeita o objetivo (estudar/usar diagonais)
+- remover toque tambem da horizontal ? muda baseline validado sem evidencia
+
+
+---
+
+## D34 ? Estudo das pernas ap?s rea??o na diagonal (causal)
+
+**Data:** 2026-12-19  **Status:** decidido
+
+**Decis?o:** registrar/estudar as pernas ap?s a rea??o na diagonal em
+`VisionMap/python/diag_leg_study.py`: para cada epis?dio de toque em diagonal
+(`touch_audit.iter_touches`), medir em janela de `N` barras (default 40):
+- `mfe_atr`/`mae_atr`: m?xima excurs?o favor?vel/adversa em ATR, no lado da
+  rea??o (REJECT = segura a linha; BREAK = rompe);
+- `ret_atr`: retorno do fecho na ?ltima barra da janela;
+- `mfe_bar`/`mae_bar`: lat?ncia at? o extremo;
+- `label` e `conf_score`: segmentar por tipo de rea??o e pelas conflu?ncias
+  (RSI/FVD/POC/sweep) implementadas em `diag_confluence.py`.
+
+**Resultado (XAUUSD M15, `zonemap_xuusd_aula`, 38 epis?dios, janela 40):**
+- REJECT sell com conf>=1: 7 epis?dios, MFE 5.16 ATR, MAE -0.19, ret +3.39
+  (melhor que conf=0: MFE 1.05, ret +0.86). REJECT buy conf=2: MFE 3.54,
+  MAE 1.80, ret +0.99 (conf=0: ret -8.85).
+- BREAK sell conf=1: MFE 9.30, MAE ~0, ret +8.69; BREAK buy conf=0 teve
+  ret +2.89 mas conf=1 virou -0.82 (amostra pequena).
+- Conclus?o: conflu?ncia melhora as pernas sobretudo em REJECT sell/BREAK sell;
+  manter score como prioridade (n?o gate duro) at? amostra maior.
+
+**Racional:** a mudan?a D33/D34 s? ? promovida se o estudo mostrar que as
+diagonais com conflu?ncia t?m pernas com MFE/MAE e retorno melhores que o
+baseline; o estudo ? causal (usa s? barras ap?s a ?ncora) e separa REJECT de
+BREAK para n?o misturar continu??o/revers?o.

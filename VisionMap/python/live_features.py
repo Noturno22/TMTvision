@@ -61,15 +61,18 @@ def drop_forming_bar(df: pd.DataFrame, *, minutes: int = 15,
 
 
 def resolve_closed_index(times: pd.DatetimeIndex, bar_time) -> int | None:
-    """Índice da última barra FECHADA com open <= bar_time.
+    """Índice da última barra FECHADA com open < bar_time.
 
-    `bar_time` do EA = open da barra em formação (`iTime(...,0)`); nesse caso
-    a anterior (fechada) é a correta — paridade com o walker (só fechadas).
+    Semântica de `bar_time`: open da barra em formação (`iTime(...,0)` no EA,
+    ou o corte temporal). A barra alvo é sempre a última FECHADA estritamente
+    antes de `bar_time` — nunca a própria barra de `bar_time`. Isso evita
+    lookahead no tester (onde a "formando" já existe fechada no histórico
+    real) e é idêntico ao vivo (onde a formando já foi removida do frame).
     """
     if bar_time is None or len(times) == 0:
         return None
     ts = _naive(bar_time)
-    idx = int(times.searchsorted(ts, side="right")) - 1
+    idx = int(times.searchsorted(ts, side="left")) - 1
     if idx < 0:
         return None
     return idx

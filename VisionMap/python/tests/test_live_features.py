@@ -121,7 +121,8 @@ def test_parity_with_walker(env):
     # escolhe uma barra no meio com zona acionável
     target = next(r for r in rows if 50 <= r["bar_index"] <= len(m15) - 50)
     i = int(target["bar_index"])
-    bar_time = m15.index[i]
+    # bar_time = open da barra seguinte (formando) -> resolve a barra i (fechada)
+    bar_time = m15.index[i + 1]
 
     live = env["service"].score_rows(
         symbol="XAUUSD", bar_time=bar_time, zone_ids=[target["zone_id"]],
@@ -153,7 +154,7 @@ def test_parity_multiple_zones_same_bar(env):
     i, expected = next(iter(multi.items()))
 
     live = env["service"].score_rows(
-        symbol="XAUUSD", bar_time=m15.index[i],
+        symbol="XAUUSD", bar_time=m15.index[i + 1],
     )
     assert live is not None
     assert len(live) == len(expected)
@@ -218,14 +219,22 @@ def test_zone_ids_filter_keeps_confluence_from_all_lines(env):
 def test_resolve_closed_index_prefers_previous_when_bar_time_is_forming():
     times = pd.date_range("2026-06-01", periods=10, freq="15min")
     forming_open = times[-1]  # open da barra em formação
-    # bar_time == open da formação → última fechada é a anterior
-    # (searchsorted right -1 devolve a própria barra se ela existir no índice;
-    #  com provider que já removeu a formação, times só tem fechadas)
+    # bar_time == open da formação → última fechada é a anterior,
+    # mesmo que a própria barra "formando" já exista no índice (tester).
+    idx_forming = resolve_closed_index(times, forming_open)
+    assert idx_forming == len(times) - 2
+
+    # sem a barra formando no frame (ao vivo) o resultado é o mesmo
     closed = times[:-1]
     idx = resolve_closed_index(closed, forming_open)
     assert idx == len(closed) - 1
+    assert closed[idx] == times[-2]
+
+    # bar_time exatamente no open de uma barra fechada → resolve a anterior
     idx2 = resolve_closed_index(times, times[3])
-    assert idx2 == 3
+    assert idx2 == 2
+
+    assert resolve_closed_index(times, times[0]) is None
     assert resolve_closed_index(times, times[0] - pd.Timedelta(minutes=1)) is None
 
 

@@ -222,6 +222,15 @@ input do MQL5 só muda por decisão humana).
 usando `feature_builder.py` + histórico via `mt5_client`. O EA manda o snapshot;
 o servidor monta as 25 features na ordem do `feature_columns`.
 
+**Semântica de `bar_time` (contrato fechado 2026-12-19, fix lookahead):** é o
+open da **barra em formação** (EA: `iTime(M15,0)`). O servidor resolve a
+**última barra FECHADA estritamente antes** de `bar_time`
+(`resolve_closed_index`: `searchsorted(side="left")-1`, ou seja `open < bar_time`).
+Nunca pontua a própria barra de `bar_time` — isso elimina lookahead no tester
+(onde a "formando" já existe fechada no histórico real) e é idêntico ao vivo
+(frame sem a formando). Para pontuar uma barra fechada específica de open `t`,
+passe `bar_time = t + timeframe`.
+
 ### Response `200`
 ```json
 {

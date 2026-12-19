@@ -13,8 +13,10 @@ from VisionMap.python.axis_calibration import (
 from VisionMap.python.ref_levels import (
     REF_LEVELS,
     REF_LEVELS_BIG_VIEW,
+    REF_LEVELS_BIGMAP,
     REF_LEVELS_XUUSD_AULA,
     TIME_ANCHORS_BIG_VIEW,
+    TIME_ANCHORS_BIGMAP,
     TIME_ANCHORS_XUUSD_AULA,
     map_calibration,
     map_roi,
@@ -285,6 +287,22 @@ def test_map_calibration_dispatch_aula_xuusd():
     # case-insensitive
     assert map_calibration(aula.upper())[0] is REF_LEVELS_XUUSD_AULA
     # principal e big view inalterados
+    assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
+    assert map_calibration("magic/mapa big view.png")[0] is REF_LEVELS_BIG_VIEW
+
+
+def test_map_calibration_dispatch_bigmap_ate_2030():
+    refs, anchors = map_calibration("magic/bigmap até 2030.png")
+    assert refs is REF_LEVELS_BIGMAP
+    assert anchors is TIME_ANCHORS_BIGMAP
+    assert len(refs) == 16
+    assert refs == sorted(refs, reverse=True)
+    assert len(anchors) == 11
+    # âncoras em ordem crescente de x e datas monotônicas
+    assert [a[0] for a in anchors] == sorted(a[0] for a in anchors)
+    # case-insensitive e caminho com barras invertidas
+    assert map_calibration("MAGIC\\BigMap Até 2030.PNG")[0] is REF_LEVELS_BIGMAP
+    # os demais dispatches não mudam
     assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
     assert map_calibration("magic/mapa big view.png")[0] is REF_LEVELS_BIG_VIEW
 

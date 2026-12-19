@@ -7,6 +7,10 @@ Ground truth da Fase 0 (gate D2/D10):
 - `REF_LEVELS_BIG_VIEW`: 19 rótulos transcritos do `magic/mapa big view.png`
   (o fit ref-driven do principal não serve para mapas com refs esparsos —
   ver `HANDOFF-REF-BIGVIEW.md`; decisão D16).
+- `REF_LEVELS_BIGMAP`/`TIME_ANCHORS_BIGMAP`: 16 caixas pretas do eixo de
+  preço + 11 âncoras do eixo de datas de `magic/bigmap até 2030.png`
+  (mapa-mãe do XAUUSD até 2030; medição 2026-12-18; fit s/px=224238.6,
+  0.3853 px/dia ≈140.7 px/ano, resíduo máx 1.24px ≈0.5 dia).
 - `map_calibration(path)` devolve `(ref_levels, time_anchors)` por mapa;
   default = mapa principal.
 """
@@ -37,6 +41,15 @@ REF_LEVELS_BIG_VIEW = [
 REF_LEVELS_XUUSD_AULA = [
     3962.441, 3909.175, 3827.640, 3745.732, 3727.363, 3698.830,
     3693.521, 3667.365, 3646.684, 3626.645, 3608.050, 3588.338, 3562.042,
+]
+
+# Bigmap até 2030: 16 caixas pretas do eixo de preço (medição 2026-12-18;
+# caixas cinzas do eixo — 5500/5000/.../2500 e o preço atual 3697.860 —
+# não têm linha desenhada e ficam de fora; resíduo do fit y→preço ≤3px).
+REF_LEVELS_BIGMAP = [
+    5602.181, 5266.821, 5196.913, 4930.856, 4799.047, 4600.594,
+    4401.828, 4269.805, 4107.119, 3952.466, 3606.718, 3204.338,
+    2942.508, 2610.291, 2281.957, 2007.940,
 ]
 
 # Âncoras de tempo da aula (pixels medidos; caixas B1/B3/B4 centradas ±0.2 px).
@@ -75,10 +88,28 @@ TIME_ANCHORS_BIG_VIEW = [
     (879, "2026-12-30T19:30:00+00:00"),
 ]
 
+# Bigmap até 2030: rótulos do eixo de datas (10 caixas pretas + 1 cinza "Jul"
+# alinhado com o fit; medição 2026-12-18). Escala 0.3853 px/dia ≈140.7 px/ano;
+# resíduo do lstsq máx 1.24px (0.5 dia) — x=0 → 2022-09-19, x=924 → 2029-04-13.
+TIME_ANCHORS_BIGMAP = [
+    (41.0, "2023-01-01T00:00:00+00:00"),
+    (110.0, "2023-07-01T00:00:00+00:00"),
+    (181.0, "2024-01-01T00:00:00+00:00"),
+    (244.5, "2024-06-17T00:00:00+00:00"),
+    (320.0, "2024-12-30T00:00:00+00:00"),
+    (392.5, "2025-07-07T00:00:00+00:00"),
+    (462.0, "2026-01-01T00:00:00+00:00"),
+    (531.0, "2026-07-01T00:00:00+00:00"),
+    (623.5, "2027-02-23T00:00:00+00:00"),
+    (698.5, "2027-09-06T00:00:00+00:00"),
+    (775.5, "2028-03-21T00:00:00+00:00"),
+]
+
 # Dispatch por substring do stem (lowercase) — D16.
 _MAP_DISPATCH = {
     "mapa big view": (REF_LEVELS_BIG_VIEW, TIME_ANCHORS_BIG_VIEW),
     "xuusd h1": (REF_LEVELS_XUUSD_AULA, TIME_ANCHORS_XUUSD_AULA),
+    "bigmap": (REF_LEVELS_BIGMAP, TIME_ANCHORS_BIGMAP),
 }
 
 

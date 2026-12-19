@@ -1,6 +1,6 @@
 # PLANO-TREINO-DIAGONAIS-AULA — XUUSD H1
 
-> **Status: 2026-12-18 — Fases 1, 2, 3 e 4.1 CONCLUÍDAS. Fase 5 BLOQUEADA → direção do usuário: Fase C (multi-zonemap ✅ parte 1 + auto-zonemap dos extremos ⏳) para destravar 12 meses. Próximas: Fase C parte 2 e 4.3 (auditoria humana).**
+> **Status: 2026-12-19 — Fases 1, 2, 3, 4.1 e 5 CONCLUÍDAS (payoff Fase 5 executado: 12 mapas auto + walker 16 mapas + dry-run + backtest modo C PASSOU, PF 1.24, +40.50R; v2 mantida — candidato v3 não promovido). Próximas: 4.3 (auditoria humana).**
 > Imagem: `magic/diagonais/1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png`
 > Objetivo: a imagem vira material de treino — o bot aprende **como se comporta o toque**
 > nas diagonais: cada reação, números de toque e manipulações.
@@ -300,53 +300,60 @@ Já existentes: `touch_count_200/50`, `bars_since_touch`, `touch_rejected_before
 - [ ] Amostra ≥ 20 toques nas diagonais conferida à mão vs imagem
 - [ ] Conferir: preços reagem nas linhas como na aula (o “lucrativa” do filename)
 
-### Fase 5 — Merge + retreino (opção B) — ⚠️ BLOQUEADA (2026-12-18)
+### Fase 5 — Merge + retreino (opção B) — ✅ EXECUTADA (2026-12-19)
 
-1. Concat `zone_dataset_principal` + `zone_dataset_aula` (colunas idênticas)
-2. `python -m VisionMap.python.model` / `retrain --dry-run` → gates:
+1. ~~Concat~~ → **costura no walker**: `zone_walker --zonemap` com 16 mapas
+   (12 auto mensais + ref + aula + big_view + bigmap), coluna `source`
+   preservada (contribuição por fonte no backtest)
+2. `retrain --dry-run` → gates:
    - estatístico (margem ≥ 10pp, F1 estável, features)
    - econômico (netR > 0, PF ≥ 1.10)
 3. Se **PASS** → `zone_model_v3` + `latest.json`; se **FAIL** → mantém v2
 4. Auditoria em `retrain_audit.jsonl`
 
 **Aceite:**
-- [ ] `pytest VisionMap/python/tests/` verde
-- [ ] `retrain --dry-run` sem regressão
-- [ ] Decisão PASS/FAIL documentada
+- [x] `pytest VisionMap/python/tests/` verde (231 passed, 2026-12-19)
+- [x] `retrain --dry-run` — candidato v3 **não promovido** (acc −2.14pp
+  além da tolerância → `promotion_check` bloqueou; F1(REJECT) +3.77pp OK;
+  gate interno PASS com margem +16.6..+25.3pp) — **v2 segue ativa, nada salvo**
+- [x] Decisão PASS/FAIL documentada (aqui + `dica.txt` + backtest report)
 
-**Análise de execução (2026-12-18) — passo 1 feito, passos 2–4 bloqueados:**
+**Execução do payoff (2026-12-19, sessão CEO/opus):**
 
-- Premissa "colunas idênticas" era **falsa**: `zone_dataset_20261217.csv`
-  (principal) tem só 22 features — sem `node_dist_atr`/`touch_h_200`/
-  `touch_d_200` (Fase 2a) — e `model.py::load_dataset` falha com
-  "dataset sem colunas". Handoff Fase 2a item 6: **não consertar —
-  regenerar**.
-- Principal **regenerado** (2026-12-18): `zone_walker --zonemap
-  zonemap_ref.json --since 2025-12-15` → `zone_dataset_20261218.csv`
-  (12.152 linhas, 25 features, só-zonemap, 8 s). `grid_auto` foi removido
-  do código (decisão congelada) — sem fallback.
-- **Bloqueio:** o `zonemap_ref.json` tem `time_range` 2026-11-25 →
-  2026-12-20 (calibração de tempo da imagem "mapa at 21 dez") — dataset
-  cobre só **3 semanas**. Merge com aula gerado
-  (`zone_dataset_merged_20261218.csv`, 16.505 linhas, 08-11 → 14-12,
-  33 colunas idênticas, sem dups) mas tem só **2 meses** e o walk-forward
-  congelado (`MIN_TRAIN_MONTHS=6`) recusa: "dados com 2 meses;
-  walk-forward exige > 6".
-- Destravar exige **decisão do usuário**: (a) multi-zonemap no walker
-  (Fase C — fora do escopo atual) para cobrir 12 meses; (b) retomar
-  `grid_auto` como fonte (reverte decisão congelada); (c) relaxar
-  `MIN_TRAIN_MONTHS` (gate congelado, decisão B). Sem decisão: **Fase 5
-  adiada**, v2 continua ativa.
+1. **`bigmap até 2030` extraído** (substitui "super big" — é o mapa-mãe):
+   `REF 16/16 rate=1.0 passed=True H=16 V=8 D=13 Z=0`. Calibração nova
+   em `ref_levels.py`: `REF_LEVELS_BIGMAP` (16 caixas pretas) +
+   `TIME_ANCHORS_BIGMAP` (11 âncoras, fit 0.3853 px/dia ≈140.7 px/ano,
+   resíduo máx 1.24px) + dispatch `"bigmap"` + teste.
+   Saída: `VisionMap/python/zones/zonemap_bigmap.json`
+   (time_range 2022-09-19 → 2029-04-13, cobre todo o dado).
+2. **12 zonemap auto mensais** (`auto_zonemap.py`, janelas causais
+   [start, end] contíguas 2025-12-15 → 2026-12-15, ~51s cada):
+   `zones/auto/zonemap_auto_YYYYMMDD.json`, todos H=40 D=12,
+   N=47..291, pivots 501..572.
+3. **Walker multi 16 mapas**: `--since 2025-12-15` →
+   `datasets/fase5/zone_dataset_20261219.csv` (**382.662 linhas**,
+   16 fontes todas presentes: bigmap 23.256, autos 24.848..34.418,
+   ref 12.152, aula 4.353, big_view 18.062) + `dataset_manifest.json`.
+   Labels: REJECT 41.3% / BREAK 16.3% / NONE 42.4%.
+4. **`retrain --dry-run`**: ver item 2 do aceite acima — promoção
+   bloqueada com honestidade; `zone_model_v2` continua ativa.
+5. **Backtest modo C** (`--spread 0.20`, zonemap ref, modelo ativo v2):
+   **GATE ECONÔMICO PASSOU** — C-modelo 253 trades, win 34.0%,
+   **PF 1.24 ≥ 1.10**, **+40.50R líquidos > 0**, expect 0.16R/trade.
+   Referência: A=18.72R (PF 1.39), B_heur=9.44R (PF 1.08 — **< A
+   nesta rodada**), B_teto=51.21R (oracle), C ≥ B_heur ✓.
+   Curva de limiar: 0.80 → 228 trades, PF 1.38, +57.21R.
+   Relatório: `Docs/status/BACKTEST-COMPARE-20261219.{md,json}`.
 
-**Decisão do usuário (2026-12-18): caminho (a) + gerador automático —
-"os dois".** Nada de `grid_auto`; o gerador (`auto_zonemap.py`) tem que
-emitir zonemap **igual aos humanos** (mesmo contrato
-`visionmap.zonemap.v1`), traçado dos **extremos** (pivots fractais) em
-janelas causais. Fase C parte 1 (multi-zonemap no walker) **feita** —
-`MultiZoneSource` + `--zonemap` N caminhos + manifest `zonemaps[]`,
-suíte 222 passed. **Próximo: parte 2 (`auto_zonemap.py`)** → gerar
-mapas de 12 meses → walker multi → merge → `retrain --dry-run` (payoff
-desta Fase 5).
+**Achados / próximos:**
+
+- Candidato v3 perde acc para v2 → investigar se é ruído do fold
+  (dez/26: n_test=22.863) ou regressão real do treino com 16 fontes;
+  próximo `retrain` sem dry-run só vale se `promotion_check` passar.
+- `B_heur < A` nesta rodada (criterio Fase 1 sec 7 parcial: `B_teto > A`
+  ✓, `C ≥ B_heur` ✓) — vale auditar o threshold do modo B.
+- 4.3 (auditoria humana da aula) segue pendente.
 
 ### Fase 6 — Persistência (contínuo)
 

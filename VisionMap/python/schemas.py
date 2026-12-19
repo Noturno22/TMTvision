@@ -49,6 +49,7 @@ class ScoreRequest(BaseModel):
     bar_time: datetime | None = None
     price: float | None = None
     atr14: float | None = None
+    source: str = "live"
     zones: list[Zone] = Field(default_factory=list)
     features: dict[str, Any] = Field(default_factory=dict)
     model: str = "latest"

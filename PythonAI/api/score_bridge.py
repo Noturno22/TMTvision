@@ -105,11 +105,14 @@ class ScoreBridge:
         return 200, '"payload":' + response.model_dump_json(by_alias=True)
 
     # ------------------------------------------------------------------
-    def poll_once(self, files_dir: Path | None = None) -> bool:
+    def poll_once(self, files_dir: Path | None = None,
+                  source: str | None = None) -> bool:
         """Processa no máximo um request pendente. True = respondeu algo.
 
         files_dir sobrepõe o dir da construção (o app passa o dir ativo do
-        ctx a cada poll para seguir trocas de `activeSource`).
+        ctx a cada poll para seguir trocas de `activeSource`). `source` é a
+        proveniência do mesmo ctx: injetada no body para o scoreboard saber
+        se a decisão vem do tester (lookahead) ou do terminal.
         """
         directory = Path(files_dir) if files_dir is not None else self.files_dir
         with self._lock:
@@ -121,6 +124,12 @@ class ScoreBridge:
                 return False  # sem id não há p/ quem responder; idem = reprocesso
             body = req.get("body")
             if isinstance(body, dict):
+                if source is not None:
+                    body = dict(body)
+                    body.setdefault(
+                        "source",
+                        "tester" if str(source).strip().lower() == "tester" else "live",
+                    )
                 status, tail = self._evaluate(body)
             else:
                 status, tail = 400, '"detail":"bad_request: body ausente"'

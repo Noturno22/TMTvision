@@ -17,12 +17,24 @@ SCORE_FIELDS = (
     "reject_precision", "reject_coverage", "last_updated",
 )
 DECISION_FIELDS = (
-    "timestamp", "bar_time", "symbol", "timeframe", "zone_id", "zone_kind",
-    "zone_price", "model_version", "features_hash", "features_json",
-    "pred_reject", "pred_none", "p_break", "score_setup", "approve", "action",
-    "latency_ms", "outcome", "correct",
+    "timestamp", "bar_time", "symbol", "timeframe", "source", "zone_id",
+    "zone_kind", "zone_price", "model_version", "features_hash",
+    "features_json", "pred_reject", "pred_none", "p_break", "score_setup",
+    "approve", "action", "latency_ms", "outcome", "correct",
 )
 DEFAULT_DECISIONS = Path(__file__).resolve().parent / "artifacts" / "zone_decisions.csv"
+
+
+def decisions_path_for(source: str | None = None, base=DEFAULT_DECISIONS) -> Path:
+    """Destino por proveniência: tester nunca entra no CSV de ensino.
+
+    Decisões de tester usam dados futuros (lookahead) — manter a auditoria
+    em arquivo próprio evita poluir scoreboard/guard/retrain por construção.
+    """
+    base = Path(base)
+    if str(source or "").strip().lower() == "tester":
+        return base.with_name("zone_decisions_tester.csv")
+    return base
 
 
 def ensure_columns(path) -> None:
@@ -30,14 +42,19 @@ def ensure_columns(path) -> None:
 
     Idempotente e atômico (tmp + os.replace). DictReader tolera header
     divergente, mas o append não — sem isso a mistura de 18/19 colunas
-    quebraria o arquivo.
+    quebraria o arquivo. Lê só o header no caso comum (já migrado): o
+    arquivo de decisões tem ~13 MB e isto roda a cada append.
     """
     path = Path(path)
     if not path.exists():
         return
     with path.open("r", newline="", encoding="utf-8") as fh:
+        first = next(csv.reader(fh), None)
+    if first == list(DECISION_FIELDS):
+        return
+    with path.open("r", newline="", encoding="utf-8") as fh:
         rows = list(csv.reader(fh))
-    if not rows or rows[0] == list(DECISION_FIELDS):
+    if not rows:
         return
     header = rows[0]
     idx = {name: i for i, name in enumerate(header)}
@@ -54,8 +71,11 @@ def ensure_columns(path) -> None:
     os.replace(tmp, path)
 
 
-def append_decision(row: dict, path=DEFAULT_DECISIONS) -> Path:
+def append_decisions(rows: list[dict], path=DEFAULT_DECISIONS) -> Path:
+    """Escrita em lote: um ensure_columns + um open para N decisões."""
     path = Path(path)
+    if not rows:
+        return path
     path.parent.mkdir(parents=True, exist_ok=True)
     ensure_columns(path)
     is_new = not path.exists()
@@ -63,13 +83,48 @@ def append_decision(row: dict, path=DEFAULT_DECISIONS) -> Path:
         writer = csv.DictWriter(fh, fieldnames=DECISION_FIELDS, extrasaction="ignore")
         if is_new:
             writer.writeheader()
-        writer.writerow(row)
+        for row in rows:
+            writer.writerow(row)
     return path
+
+
+def append_decision(row: dict, path=DEFAULT_DECISIONS) -> Path:
+    return append_decisions([row], path)
 
 
 def load_rows(path) -> list[dict]:
     with Path(path).open("r", newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
+
+
+def backfill_source(path, *, symbol: str, source: str) -> int:
+    """Marca proveniência de linhas legadas (source vazio) de um símbolo.
+
+    Idempotente, atômica, reutilizável para outras migrações de proveniência.
+    """
+    path = Path(path)
+    if not path.exists():
+        return 0
+    ensure_columns(path)
+    rows = load_rows(path)
+    wanted = symbol.strip().upper()
+    changed = 0
+    for row in rows:
+        if str(row.get("source") or "").strip():
+            continue
+        if str(row.get("symbol") or "").strip().upper() != wanted:
+            continue
+        row["source"] = source
+        changed += 1
+    if not changed:
+        return 0
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=DECISION_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    os.replace(tmp, path)
+    return changed
 
 
 def _as_bool(value) -> bool | None:

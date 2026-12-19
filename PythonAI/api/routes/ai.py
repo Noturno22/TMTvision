@@ -30,6 +30,7 @@ DEFAULT_DECISIONS = scoreboard.DEFAULT_DECISIONS
 MODEL_MAX_AGE_DAYS = 14
 DRIFT_WINDOW = 100
 DRIFT_MIN_OUTCOMES = 20
+MODEL_THRESHOLD = 0.5  # score_one.py:56 / sklearn predict — NÃO é o gate do EA
 _MODEL_CACHE: dict[tuple[str, int], tuple[object, dict, str]] = {}
 _LATEST_CACHE: dict[str, tuple[str, int]] = {}
 _live: LiveFeatureService | None = None
@@ -69,6 +70,23 @@ def _bool_value(value) -> bool:
     return str(value).strip().lower() in {"1", "true", "yes", "y"}
 
 
+def _model_correct(row: dict) -> bool:
+    """Acurácia do MODELO (predição crua), não da decisão pós-gate.
+
+    `action` depende de `min_score` do EA — com o gate desligado (0.0) toda
+    decisão vira REJECT e o guard dispararia ai_drift falsamente (§12).
+    """
+    try:
+        p_reject = float(row.get("pred_reject") or 0.0)
+    except (TypeError, ValueError):
+        p_reject = 0.0
+    pred = "REJECT" if p_reject >= MODEL_THRESHOLD else "NONE"
+    outcome = str(row.get("outcome") or "").strip().upper()
+    return (pred == "REJECT" and outcome == "REJECT") or (
+        pred == "NONE" and outcome != "REJECT"
+    )
+
+
 def guard_status(
     meta: dict,
     stem: str,
@@ -97,11 +115,16 @@ def guard_status(
         rows = scoreboard.load_rows(decisions_path)
     except (OSError, ValueError):
         rows = []
+    # tester tem lookahead (§4/§11) — não entra no cálculo de drift
+    learning_rows = [
+        r for r in rows
+        if str(r.get("source") or "").strip().lower() != "tester"
+    ]
     # elegível = tem bar_time (linhas antigas sem bar_time nunca resolvem);
     # overdue = elegível, sem outcome e já para além da janela de labels —
     # só overdue sem NENHUM resolved indica que o resolver está falhando.
-    eligible = [r for r in rows if str(r.get("bar_time") or "").strip()]
-    resolved = [r for r in rows if str(r.get("outcome") or "").strip()]
+    eligible = [r for r in learning_rows if str(r.get("bar_time") or "").strip()]
+    resolved = [r for r in learning_rows if str(r.get("outcome") or "").strip()]
     overdue = sum(
         1 for r in eligible
         if not str(r.get("outcome") or "").strip()
@@ -115,8 +138,7 @@ def guard_status(
     floor = None
     if len(resolved) >= DRIFT_MIN_OUTCOMES:
         window = resolved[-DRIFT_WINDOW:]
-        hits = sum(1 for row in window if _bool_value(row.get("correct")))
-        hit_rate = hits / len(window)
+        hit_rate = sum(1 for row in window if _model_correct(row)) / len(window)
         floor = float(meta.get("metrics", {}).get("accuracy", 0.0) or 0.0)
         if floor > 0 and hit_rate < floor:
             reasons.append("ai_drift")
@@ -130,6 +152,8 @@ def guard_status(
         "active_model": active,
         "age_days": age_days,
         "rows": len(rows),
+        "learning_rows": len(learning_rows),
+        "tester_rows": len(rows) - len(learning_rows),
         "eligible": len(eligible),
         "overdue": overdue,
         "resolved": len(resolved),
@@ -330,7 +354,8 @@ def _empty_response(request: ScoreRequest, meta: dict, stem: str,
 def _score_row(features: dict, zone_id: str, zone_kind: str,
                *, booster, meta: dict, stem: str, request: ScoreRequest,
                zone_price: float | None, started: float,
-               now: str, bar_time: datetime | None = None) -> ZoneDecision:
+               now: str, bar_time: datetime | None = None,
+               log_rows: list[dict] | None = None) -> ZoneDecision:
     scored = score_one.score_features(features, booster=booster, meta=meta)
     p_reject = float(scored["p_reject"])
     approve = p_reject >= request.min_score
@@ -349,12 +374,13 @@ def _score_row(features: dict, zone_id: str, zone_kind: str,
         features_hash=_feature_hash(features),
         latency_ms=round((time.perf_counter() - started) * 1000.0, 3),
     )
-    try:
-        scoreboard.append_decision({
+    if log_rows is not None:
+        log_rows.append({
             "timestamp": now,
             "bar_time": bar_time.isoformat() if bar_time else "",
             "symbol": request.symbol,
             "timeframe": request.timeframe,
+            "source": request.source,
             "zone_id": zone_id,
             "zone_kind": zone_kind,
             "zone_price": zone_price,
@@ -370,10 +396,18 @@ def _score_row(features: dict, zone_id: str, zone_kind: str,
             "latency_ms": decision.latency_ms,
             "outcome": "",
             "correct": "",
-        }, DEFAULT_DECISIONS)
+        })
+    return decision
+
+
+def _flush_decisions(rows: list[dict], source: str) -> None:
+    """Uma escrita por request, no destino da proveniência (§11 do handoff)."""
+    try:
+        scoreboard.append_decisions(
+            rows, scoreboard.decisions_path_for(source, base=DEFAULT_DECISIONS)
+        )
     except OSError:
         pass
-    return decision
 
 
 @router.get("/guard")
@@ -410,16 +444,18 @@ def score(request: ScoreRequest) -> ScoreResponse:
             # mapa ativo, sem zonas acionáveis nesta barra
             return _empty_response(request, meta, stem, started)
         decisions: list[ZoneDecision] = []
+        log_rows: list[dict] = []
         best_score = 0.0
         for row in live_rows:
             decision = _score_row(
                 row["features"], row["zone_id"], row["zone_kind"],
                 booster=booster, meta=meta, stem=stem, request=request,
                 zone_price=row.get("zone_price"), started=started, now=now,
-                bar_time=bar_time,
+                bar_time=bar_time, log_rows=log_rows,
             )
             decisions.append(decision)
             best_score = max(best_score, decision.p_reject)
+        _flush_decisions(log_rows, request.source)
         top = decisions[0]
         return ScoreResponse(
             symbol=request.symbol,
@@ -448,6 +484,7 @@ def score(request: ScoreRequest) -> ScoreResponse:
 
     atr14 = request.atr14 if request.atr14 and request.atr14 > 0 else 1.0
     decisions = []
+    log_rows: list[dict] = []
     best_score = 0.0
     for zone in zones:
         features = _build_features(request, zone, atr14, bar_time)
@@ -457,10 +494,12 @@ def score(request: ScoreRequest) -> ScoreResponse:
             zone_price=getattr(zone, "price_at_bar", None)
             or getattr(zone, "price", None),
             started=started, now=now, bar_time=bar_time,
+            log_rows=log_rows,
         )
         decisions.append(decision)
         best_score = max(best_score, decision.p_reject)
 
+    _flush_decisions(log_rows, request.source)
     top = decisions[0]
     return ScoreResponse(
         symbol=request.symbol,

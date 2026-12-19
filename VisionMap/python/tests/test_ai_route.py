@@ -44,6 +44,28 @@ def test_score_request_validates(monkeypatch, tmp_path: Path):
     assert "latency_ms" in decision_log
 
 
+def test_score_routes_tester_decisions_to_separate_csv(monkeypatch,
+                                                       tmp_path: Path):
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model", lambda requested: (
+        _Booster(), {"version": "2", "task": "binary_reject_vs_none"},
+        "zone_model_v2",
+    ))
+    request = ScoreRequest(
+        symbol="XAUUSD", price=2040.0, atr14=3.2,
+        zones=[{"id": "z1", "price": 2041.5}], source="tester",
+    )
+    response = ai.score(request)
+    assert response.approve is True
+    assert not (tmp_path / "zone_decisions.csv").exists()
+    tester_log = (tmp_path / "zone_decisions_tester.csv").read_text(
+        encoding="utf-8"
+    )
+    assert "tester" in tester_log
+    assert "features_json" in tester_log
+
+
 def test_score_request_rejects_invalid_min_score():
     with pytest.raises(ValidationError):
         ScoreRequest(min_score=1.5)
@@ -319,7 +341,8 @@ def test_guard_ai_drift_below_floor(tmp_path: Path, monkeypatch):
     # 25 resolved: 18 acertos -> 0.72 < floor 0.73 -> ai_drift
     rows = [
         {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
-         "correct": "True" if n < 18 else "False"}
+         "correct": "True" if n < 18 else "False",
+         "pred_reject": "0.7" if n < 18 else "0.3"}
         for n in range(25)
     ]
     path = _guard_rows(tmp_path / "drift.csv", rows)
@@ -339,10 +362,45 @@ def test_guard_ai_drift_below_floor(tmp_path: Path, monkeypatch):
     assert status2["hit_rate"] == 1.0
 
 
+def test_guard_uses_raw_prediction_not_post_gate_action(tmp_path: Path):
+    """min_score=0 => action=REJECT em tudo; isso não é drift (§12)."""
+    rows = [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "NONE",
+         "pred_reject": "0.3", "pred_none": "0.7", "approve": "True",
+         "action": "REJECT", "correct": "False"}
+        for _ in range(25)
+    ]
+    path = _guard_rows(tmp_path / "gate0.csv", rows)
+    status = ai.guard_status(_guard_meta(accuracy=0.73), "zone_model_v2",
+                             decisions_path=path)
+    assert status["hit_rate"] == pytest.approx(1.0)
+    assert "ai_drift" not in status["reasons"]
+
+
+def test_guard_excludes_tester_rows(tmp_path: Path):
+    bad = [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
+         "pred_reject": "0.3", "source": "tester"}
+        for _ in range(25)
+    ]
+    good = [
+        {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
+         "pred_reject": "0.7", "source": "live"}
+        for _ in range(25)
+    ]
+    path = _guard_rows(tmp_path / "sources.csv", bad + good)
+    status = ai.guard_status(_guard_meta(accuracy=0.73), "zone_model_v2",
+                             decisions_path=path)
+    assert status["tester_rows"] == 25
+    assert status["hit_rate"] == pytest.approx(1.0)
+    assert "ai_drift" not in status["reasons"]
+
+
 def test_refresh_guard_acts_once_on_drift(tmp_path: Path, monkeypatch):
     rows = [
         {"bar_time": "2026-01-01T00:00:00+00:00", "outcome": "REJECT",
-         "correct": "True" if n < 18 else "False"}
+         "correct": "True" if n < 18 else "False",
+         "pred_reject": "0.7" if n < 18 else "0.3"}
         for n in range(25)
     ]
     path = _guard_rows(tmp_path / "zone_decisions.csv", rows)

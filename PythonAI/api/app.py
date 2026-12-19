@@ -67,7 +67,9 @@ async def _score_bridge_loop(bridge: ScoreBridge) -> None:
     while True:
         try:
             files_dir = resolve_path(ctx.cfg["filesDir"])
-            await asyncio.to_thread(bridge.poll_once, files_dir)
+            await asyncio.to_thread(
+                bridge.poll_once, files_dir, ctx.cfg.get("activeSource"),
+            )
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — poller não pode morrer

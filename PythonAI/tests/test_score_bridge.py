@@ -71,6 +71,32 @@ def test_poll_answers_pending_request(tmp_path: Path) -> None:
     assert payload["model_version"] == "zone_model_test"
 
 
+def test_poll_injects_tester_provenance(tmp_path: Path) -> None:
+    seen = []
+
+    def counting(request) -> ScoreResponse:
+        seen.append(request.source)
+        return _fake_ok(request)
+
+    _write_req(tmp_path / REQ_NAME, "t-src-tester")
+    bridge = ScoreBridge(files_dir=tmp_path, score_fn=counting)
+    assert bridge.poll_once(source="tester") is True
+    assert seen == ["tester"]
+
+
+def test_poll_maps_terminal_to_live_provenance(tmp_path: Path) -> None:
+    seen = []
+
+    def counting(request) -> ScoreResponse:
+        seen.append(request.source)
+        return _fake_ok(request)
+
+    _write_req(tmp_path / REQ_NAME, "t-src-terminal")
+    bridge = ScoreBridge(files_dir=tmp_path, score_fn=counting)
+    assert bridge.poll_once(source="terminal") is True
+    assert seen == ["live"]
+
+
 def test_poll_without_request_returns_false(tmp_path: Path) -> None:
     bridge = ScoreBridge(files_dir=tmp_path, score_fn=_fake_ok)
 

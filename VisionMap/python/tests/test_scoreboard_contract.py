@@ -83,5 +83,71 @@ def test_append_decision_migrates_old_header(tmp_path: Path):
     assert rows[1]["zone_id"] == "H12"      # novo append completo
 
 
+def test_ensure_columns_reads_only_header_when_current(tmp_path: Path,
+                                                        monkeypatch):
+    """CSV já migrado: ensure_columns não varre as linhas (append ~O(1))."""
+    path = tmp_path / "zone_decisions.csv"
+    scoreboard.append_decision(_row(), path)
+    scoreboard.append_decision(_row(zone_id="H13"), path)
+
+    consumed = []
+    real_reader = scoreboard.csv.reader
+
+    def counting_reader(fh, *args, **kwargs):
+        for row in real_reader(fh, *args, **kwargs):
+            consumed.append(row)
+            yield row
+
+    monkeypatch.setattr(scoreboard.csv, "reader", counting_reader)
+    scoreboard.ensure_columns(path)
+    assert len(consumed) == 1
+
+
+def test_decisions_path_for_routes_tester_separately(tmp_path: Path):
+    base = tmp_path / "zone_decisions.csv"
+    assert scoreboard.decisions_path_for("tester", base) == (
+        tmp_path / "zone_decisions_tester.csv"
+    )
+    for source in ("live", "", None, "terminal"):
+        assert scoreboard.decisions_path_for(source, base) == base
+
+
+def test_append_decisions_batches_single_ensure(tmp_path: Path, monkeypatch):
+    path = tmp_path / "zone_decisions.csv"
+    calls = []
+    real_ensure = scoreboard.ensure_columns
+
+    def counting(p):
+        calls.append(p)
+        real_ensure(p)
+
+    monkeypatch.setattr(scoreboard, "ensure_columns", counting)
+    scoreboard.append_decisions(
+        [_row(zone_id="H1"), _row(zone_id="H2"), _row(zone_id="H3")], path
+    )
+    assert len(calls) == 1
+    with path.open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert [r["zone_id"] for r in rows] == ["H1", "H2", "H3"]
+
+
+def test_backfill_source_is_idempotent(tmp_path: Path):
+    path = tmp_path / "zone_decisions.csv"
+    scoreboard.append_decision(_row(symbol="XAUUSDc", source=""), path)
+    scoreboard.append_decision(_row(symbol="XAUUSDm", source=""), path)
+    scoreboard.append_decision(_row(symbol="XAUUSDc", source="live"), path)
+
+    assert scoreboard.backfill_source(path, symbol="XAUUSDc",
+                                      source="tester") == 1
+    assert scoreboard.backfill_source(path, symbol="XAUUSDc",
+                                      source="tester") == 0
+    rows = scoreboard.load_rows(path)
+    assert [r["source"] for r in rows] == ["tester", "", "live"]
+
+
+def test_decisions_include_source():
+    assert "source" in DECISION_FIELDS
+
+
 def test_decisions_include_bar_time():
     assert "bar_time" in DECISION_FIELDS

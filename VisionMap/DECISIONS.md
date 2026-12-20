@@ -1238,3 +1238,52 @@ inteira (**333 passed**); relatorios
 `VisionMap/output/escala/bt_exit_scale_ref.md` e
 `oos_bigmap_scale.md` (gitignored); detalhe em
 `Docs/status/HANDOFF-SCALEOUT-D38-20261220.md`.
+
+## D41 - Gate diag_angle (|angle| >= 30 graus): KEEP isolado, NAO entra no default
+
+**Data:** 2026-12-20  **Status:** veredito (criterio D24 congelado + sweeps)
+
+**Decisao:** `diag_angle` = **KEEP** como gate (melhor variante:
+`--diag-exclude D2`), mas **NAO entra em `DEFAULT_HEUR_GATES`** - o
+default continua `ma_cross,ltf` (D36). Nenhuma mudanca no bot/vivo.
+
+**Criterio (congelado, D24):** netR >= baseline E PF >= baseline,
+n >= 50, maxDD <= 1.2x baseline, spread 0.20. Baseline R1 pura unica de
+todos os runs: n=174, WR 35,1%, PF 1,24, netR +28,15, maxDD 14,48.
+
+**Sweeps (33.346 barras M15, exit default hmin/p50 do D38):**
+
+| run | n | WR | PF | netR | maxDD | veredito |
+|---|---:|---:|---:|---:|---:|---|
+| `diag_angle` (min 30) | 166 | 36,1% | 1,28 | +30,62 | 14,02 | KEEP |
+| **`diag_angle` + exclude D2** | 162 | 36,4% | 1,31 | **+32,72** | 14,02 | **KEEP (melhor variante)** |
+| `ma_cross,ltf` (default atual) | 133 | 39,8% | 1,51 | +41,50 | 7,07 | KEEP |
+| `ma_cross,ltf,diag_angle` | 124 | 37,9% | 1,35 | +27,30 | 7,76 | DROP (netR) |
+
+**Leitura honesta (marginal = par vs par):** vs R1 pura o filtro de
+angulo melhora tudo (netR +2,47 isolado / **+4,57 com exclude D2**, PF
++0,04/+0,07, DD -0,46) tirando poucos trades - excluir D2 (diagonal de
+historico ruim, ANALISE-INCLINACAO 2.3) confirma a intuicao. Mas somado
+ao par default o gate **piora tudo** vs `ma_cross,ltf` alone (netR
+-14,20; os ~9 trades que ele corta do par eram grandes vencedores) ->
+**filtro de angulo conflita com ma_cross AND ltf nesta amostra**.
+
+**Alternativas rejeitadas:**
+- colocar `diag_angle` (com ou sem D2) em `DEFAULT_HEUR_GATES`: combo
+  DROP no netR (27,30 < 28,15 puro e 41,50 do par);
+- wiring so do exclude D2 junto do par: nao testado - sem evidencia de
+  que o resultado do isolado se sustenta no combo (o combo ja falhou);
+- promover por DD (7,76 do combo): netR e o limitante do criterio.
+
+**Implementacao (sessao de melhorias, nao commitada ate pedido):**
+`heur_gates.DiagAngleCtx` (so diagonais com angulo conhecido; horizontais
+e angulo desconhecido passam), `ANGLE_MIN_DEG=30.0`, params
+`build_gate_contexts(diag_angle_min=, diag_exclude=)`, CLI
+`sweep_gates --angle-min/--diag-exclude`; `zone_sources.Zone.angle_deg`
++ colunas `angle_deg/price_rising/ratio` em `touch_audit` e
+`diag_leg_study` (+ first-touch `outcome_96`); **testes +10, suite
+VisionMap 345 passed**.
+
+**Validacao:** 4 relatorios `Docs/status/SWEEP-GATES-{diag_angle,
+diag_angle-excludeD2, ma_cross_ltf_diag_angle, ma_cross_ltf-...hmin}-20261220.md`;
+detalhe em `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md` §8.

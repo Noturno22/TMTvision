@@ -44,6 +44,10 @@ class Zone:
     source: str                     # "zonemap" | nome do mapa (multi)
     _price_fn: Callable[[np.ndarray], np.ndarray]
     ratio: float | None = None      # raz�o Gann (diagonais)
+    # ângulo da diagonal no espaço da imagem (graus, atan2(dy, dx) com y
+    # p/ baixo): <0 = preço sobe (rising), >0 = preço desce. None quando o
+    # mapa não declara (gate `diag_angle` nesse caso não restringe).
+    angle_deg: float | None = None
     step: float = float("nan")      # price_step do mapa dono (dist_step)
     # dominio temporal em ns (so diagonais): fora dele a linha NAO existe
     # no desenho. None = sempre valido (horizontais / ponto degenerado).
@@ -122,8 +126,8 @@ class ZoneMapSource:
             for zid, p in self._horizontals
         ]
         self._d_lines = [
-            self._diagonal_zone(zid, p0, t0, p1, t1, ratio)
-            for zid, p0, t0, p1, t1, ratio in self._diagonals
+            self._diagonal_zone(zid, p0, t0, p1, t1, ratio, angle_deg)
+            for zid, p0, t0, p1, t1, ratio, angle_deg in self._diagonals
         ]
 
         # nós = interseções com diagonal (Fase 2a); price/time podem ser null
@@ -148,27 +152,34 @@ class ZoneMapSource:
     def _y_to_price(self, y: float) -> float:
         return self._a * float(y) + self._b
 
-    def _build_diagonals(self) -> list[tuple[str, float, float, float, float, float | None]]:
-        """(id, p_at_t0, t0_ns, p_at_t1, t1_ns, ratio) por diagonal."""
+    def _build_diagonals(self) -> list[tuple[str, float, float, float, float, float | None, float | None]]:
+        """(id, p_at_t0, t0_ns, p_at_t1, t1_ns, ratio, angle_deg) por diagonal."""
         out = []
         if self._a is None or not self._has_time:
             return out
         for d in self.zm.get("diagonals", []):
             x1, y1 = float(d["from"]["x"]), float(d["from"]["y"])
             x2, y2 = float(d["to"]["x"]), float(d["to"]["y"])
+            ang = d.get("angle_deg")
             out.append((
                 d["id"],
                 self._y_to_price(y1), self._x_to_ns(x1),
                 self._y_to_price(y2), self._x_to_ns(x2),
                 None if d.get("ratio") is None else float(d["ratio"]),
+                None if ang is None else float(ang),
             ))
         return out
 
     #-- queries ---------------------------------------------------------------
-    def _diagonal_zone(self, zid, p0, t0, p1, t1, ratio) -> Zone:
+    def _diagonal_zone(self, zid, p0, t0, p1, t1, ratio,
+                       angle_deg=None) -> Zone:
         if abs(t1 - t0) < 1e-9:
-            return _const_zone(zid, p0, self.source_name, kind="diagonal",
-                               step=self.price_step)
+            p = float(p0)
+            return Zone(id=zid, kind="diagonal", source=self.source_name,
+                        ratio=ratio, angle_deg=angle_deg,
+                        step=self.price_step,
+                        _price_fn=lambda idx, _p=p: np.full(idx.shape, _p,
+                                                             dtype=float))
         slope = (p1 - p0) / (t1 - t0)
         intercept = p0 - slope * t0
         # dominio do DESENHO: a linha so existe entre os endpoints da
@@ -184,6 +195,7 @@ class ZoneMapSource:
 
         return Zone(
             id=zid, kind="diagonal", source=self.source_name, ratio=ratio,
+            angle_deg=angle_deg,
             step=self.price_step, _price_fn=_fn, t_lo=lo, t_hi=hi,
         )
 

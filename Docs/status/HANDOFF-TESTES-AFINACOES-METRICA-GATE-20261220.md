@@ -98,11 +98,23 @@ dataset novo e comparar nos mesmos folds.
 
 ## 4. Item 5 — feedback da auditoria + estudos pedidos
 
+> **ESTUDOS EXECUTADOS 2026-12-20 (só análise) → resultados completos em
+> `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`.** Resumo:
+> (a) along-slope como direção = REJEITADO (quebra 33,9% vs salva 16,9%);
+> inclinação serve como **confiança/filtro** (win do label 59,7→69,8→86,7%
+> por faixa de ângulo; D2 = diagonal ruim); (b) perna até TP = first-touch
+> mediana 12–16 barras (40 barras escondia 89 episódios); (c) reversão vs
+> continuidade = **por diagonal/ângulo** (pooled 0,95x esconde 80/20 a
+> 33/67). Próximos (código só com pedido): colunas angle/first-touch nos
+> estudos, gate `|angle|≥30°`/filtro D2 via `TREINO:`+sweep D24 quando
+> `backtest_compare` liberar (sessão D40 em voo).
+
 - **«Ele aprendeu?»** — resposta honesta a dar na retomada: o modelo
   aprende **toque/zona → label (REJECT/BREAK/NONE)** (zona_scores),
   **não** direção de trade; direção hoje vem dos gates heurísticos e
   da lógica da R1. D9#3 (toque na diagonal D9) errou a direção →
-  exatamente o gap que a inclinação da diagonal + gates cobririam.
+  exatamente o gap que a inclinação da diagonal + gates cobririam
+  (estudo (a): inclinação sozinha não decide — §2 da ANALISE nova).
 - **Trabalhos pedidos (nova direção):**
   a) **Direção por inclinação da diagonal:** feature/gate que usa o
      slope/ratio da diagonal ativa (+ gates KEEP `ma_cross ∧ ltf`) para
@@ -246,12 +258,56 @@ NÃO incluir: MQL5/**, Dashboard/**, magic/**, `VisionMap/mapnew/`,
 ### 9.6 Próximo passo exato (checklist §7 restante)
 
 1. ~~Commit da opção (b)~~ **FEITO** (pedido do usuário na retomada;
-   hash no `git log` / `dica.txt`).
-2. Item 3 (§5): melhorar as saídas do híbrido — D38 já commitado
-   (`3245662`, hmin/p50 default; fragilidade 1 trade dos 133) →
-   saídas condicionadas extras / n de trades / walk-forward da
-   variante (ideias §5 deste handoff).
-3. Item 5/6 (§4): direção por inclinação da diagonal + pernas até o
-   TP + reversão vs continuidade → entrar como `TREINO:` no `dica.txt`.
+   hash `c1274b9`).
+2. Item 3 (§5): ~~melhorar as saídas do híbrido~~ — **feito pela sessão
+   paralela** (D40 scale-out = ferramenta, default segue hmin/p50;
+   detalhe `HANDOFF-SCALEOUT-D38-20261220.md` + ANALISE §7.6; commit
+   dela pendente).
+3. Item 5/6 (§4): ~~estudos~~ **ANÁLISE CONCLUÍDA** →
+   `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`. Código seguinte
+   (colunas angle/first-touch + gate `|angle|≥30°`/D2 via sweep) = com
+   pedido, `TREINO:` quando `backtest_compare` liberar.
 4. Afinação/wiring KEEP `ma_cross ∧ ltf` = tarefas `TREINO:` da
    Fortuna (§1.1) — não é comigo.
+
+
+## 10. Item 5/6 — código + sweeps D24 (2026-12-20, sessão CEO; SALVO, nada commitado)
+
+> Pedido do usuário: «continuar e seguir com melhorias»; parou em «salvar
+> em md e parar». Detalhe completo: `ANALISE-INCLINACAO-PERNAS-20261220.md`
+> §5 (status) + §8 (implementação, sweeps, stage).
+
+1. **Código (§5.1/§5.2 do plano):** `Zone.angle_deg` propagado
+   (zone_sources) + colunas `angle_deg/price_rising/ratio` no
+   `touch_audit` + colunas iguais e first-touch
+   (`tt_target_bars/tt_stop_bars/outcome_96`, walk 96, spec p50) no
+   `diag_leg_study` + gate **`diag_angle`** (`heur_gates`,
+   `ANGLE_MIN_DEG=30`, só diagonais com ângulo conhecido; exclude de ids;
+   horizontais/desconhecido passam) + CLI `--angle-min`/`--diag-exclude`
+   no `sweep_gates`. Testes **+10** → suíte **VisionMap 345 passed**.
+2. **Sweeps (spread 0.20, 33.346 barras, hmin/p50; baseline pura
+   n174/PF1,24/+28,15/14,48):** `diag_angle` isolado = **KEEP**
+   (n166/PF1,28/+30,62/14,02) · `diag_angle` + **exclude D2** = **KEEP,
+   melhor variante** (n162/PF1,31/+32,72/14,02 — confirmou §2.3: D2 é
+   diagonal ruim) · `ma_cross,ltf` = KEEP replica D36
+   (n133/PF1,51/+41,50/7,07) · `ma_cross,ltf,diag_angle` = DROP vs pure
+   (n124/PF1,35/+27,30/7,76) e **pior que o par sozinho em tudo**
+   (netR −14,20): **NÃO promover para `DEFAULT_HEUR_GATES`**. Relatórios
+   `SWEEP-GATES-diag_angle-20261220.md`,
+   `SWEEP-GATES-diag_angle-excludeD2-20261220.md`,
+   `SWEEP-GATES-ma_cross_ltf_diag_angle-20261220.md`,
+   `SWEEP-GATES-ma_cross_ltf-20261220-hmin.md`.
+3. **Pendências:** (a) ~~sweep `diag_angle --diag-exclude D2`~~
+   **FEITO** (relatório excludeD2, veredito KEEP); (b) ~~decisão D41+~~
+   **FEITO — `DECISIONS.md` D41**: `diag_angle` KEEP isolado (melhor
+   variante = exclude D2), **não entra em `DEFAULT_HEUR_GATES`** (combo
+   DROP), default segue `ma_cross,ltf` (D36); (c) `diag_exit`
+   first-touch (§5.3) e cross-link §7.6 da ANALISE-DIAGONAIS —
+   **PENDENTE**; (d) commit — **pedido do usuário 2026-12-20 («faça»)**
+   (stage = ANALISE §8.3, agora com os 4 relatórios + D41).
+4. **Sujo alheio intacto:** `ANALISE-DIAGONAIS`,
+   `backtest_compare`/`signal_r1`/`test_backtest_compare` (sessão
+   D40/Fase 2), `ref_levels`/`test_zone_extractor`/`trade_overlay`/
+   `zonemap_new_estudo.json` (Fase 2 em voo), MQL5/**, Dashboard/**,
+   magic/**, `mapnew/`, `_tmp_patch7.py`. (`DECISIONS.md` deixou de ser
+   alheio: único sujo = D41 desta sessão, entra no stage.)

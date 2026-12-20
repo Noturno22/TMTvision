@@ -3,6 +3,14 @@
 Para cada episodio de toque em diagonal (touch_audit.iter_touches), mede
 MFE/MAE/retorno em ATR nas N barras seguintes, no lado da reacao
 (REJECT = segura a linha; BREAK = rompe) e segmenta por conf_score.
+
+Colunas de inclinacao (ANALISE-INCLINACAO-PERNAS-20261220 §5.1): `angle_deg`
++ `price_rising` + `ratio` copiados do catálogo de toques. Colunas de
+first-touch (mesma §5.1, estudo (b)): caminhada de `WALK_BARS` barras com
+alvo/stop da célula p50 (`diag_exit.exit_for`), primeiro toque vence —
+`tt_target_bars`/`tt_stop_bars` (vazio = nunca tocou) e `outcome_96`
+(`target|stop|both_bar|timeout|""`). O `mfe_bar` continua sendo a barra do
+EXTREMO (métrica antiga), não a do primeiro toque.
 """
 from __future__ import annotations
 
@@ -20,6 +28,7 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
         sys.path.insert(0, str(_p))
 
 from VisionMap.python.diag_confluence import confluence_score
+from VisionMap.python.diag_exit import exit_for
 from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.labels import LABEL_BREAK, LABEL_NONE, LABEL_REJECT
 from VisionMap.python.market_data import atr as atr_series
@@ -31,7 +40,12 @@ COLUMNS = [
     "timestamp", "bar_index", "zone_id", "label", "direcao", "conf_score",
     "rsi_ok", "fvd_ok", "poc_ok", "sweep_ok", "horizon", "mfe_atr", "mae_atr",
     "ret_atr", "mfe_bar", "mae_bar",
+    "angle_deg", "price_rising", "ratio",
+    "tt_target_bars", "tt_stop_bars", "outcome_96",
 ]
+
+#: horizonte do first-touch: espelho do MAX_HOLD_BARS do backtest (96)
+WALK_BARS = 96
 
 
 def _direcao(label: str, side: float) -> int:
@@ -69,6 +83,49 @@ def _leg_metrics(close: np.ndarray, high: np.ndarray, low: np.ndarray,
     }
 
 
+def _first_touch(close: np.ndarray, high: np.ndarray, low: np.ndarray,
+                 i: int, direction: int, target_atr: float, stop_atr: float,
+                 atr_i: float, walk: int = WALK_BARS) -> dict:
+    """Primeiro toque de alvo/stop em `walk` barras (estudo (b), §5.1).
+
+    Entrada = `close[i]`, alvo/stop em `close[i] ± dir*spec*ATR[i]` — mesma
+    convenção do script `estudo56_walk96` que validou a perna. Empate
+    intra-barra (alvo e stop tocados na mesma barra) = `both_bar` e as duas
+    pernas recebem a barra (nenhuma creditada como vencedora isolada). Sem
+    spec ou direção 0 → colunas vazias (`outcome_96 = ""`).
+    """
+    out = {"tt_target_bars": "", "tt_stop_bars": "", "outcome_96": ""}
+    if direction == 0 or not (target_atr > 0 and stop_atr > 0):
+        return out
+    if not (atr_i > 0) or not np.isfinite(atr_i):
+        return out
+    entry = float(close[i])
+    tgt = entry + direction * target_atr * float(atr_i)
+    stop = entry - direction * stop_atr * float(atr_i)
+    j1 = min(i + walk, len(close) - 1)
+    tt_t: int | str = ""
+    tt_s: int | str = ""
+    outcome = "timeout"
+    for j in range(i + 1, j1 + 1):
+        hit_t = high[j] >= tgt if direction > 0 else low[j] <= tgt
+        hit_s = low[j] <= stop if direction > 0 else high[j] >= stop
+        if hit_t and hit_s:
+            outcome = "both_bar"
+            tt_t = j - i
+            tt_s = j - i
+            break
+        if hit_t:
+            outcome = "target"
+            tt_t = j - i
+            break
+        if hit_s:
+            outcome = "stop"
+            tt_s = j - i
+            break
+    return {"tt_target_bars": tt_t, "tt_stop_bars": tt_s,
+            "outcome_96": outcome}
+
+
 def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40) -> list[dict]:
     source = build_source(zonemap, m15)
     atr = atr_series(m15, 14).to_numpy(float)
@@ -81,14 +138,27 @@ def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40) -> list[dict]
         direction = _direcao(t["label"], side)
         conf = confluence_score(builder, atr, i, direction if direction else 1)
         m = _leg_metrics(close, high, low, atr, i, direction, horizon)
+        # first-touch (§5.1): alvo/stop p50 da célula (mesma spec do D38)
+        direcao = ("buy" if direction > 0
+                   else ("sell" if direction < 0 else "none"))
+        spec = exit_for(direcao, int(conf["conf_score"]), "p50")
+        if spec is None:
+            ft = {"tt_target_bars": "", "tt_stop_bars": "", "outcome_96": ""}
+        else:
+            ft = _first_touch(close, high, low, i, direction,
+                              spec.target_atr, spec.stop_atr, float(atr[i]))
         rows.append({
             "timestamp": t["timestamp"], "bar_index": i,
             "zone_id": t["zone_id"], "label": t["label"],
-            "direcao": "buy" if direction > 0 else ("sell" if direction < 0 else "none"),
+            "direcao": direcao,
             "conf_score": conf["conf_score"],
             "rsi_ok": conf["rsi_ok"], "fvd_ok": conf["fvd_ok"],
             "poc_ok": conf["poc_ok"], "sweep_ok": conf["sweep_ok"],
+            "angle_deg": t.get("angle_deg", ""),
+            "price_rising": t.get("price_rising", ""),
+            "ratio": t.get("ratio", ""),
             **m,
+            **ft,
         })
     return rows
 

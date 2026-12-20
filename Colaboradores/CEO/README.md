@@ -8,6 +8,31 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **item 5/6 código + sweeps D24 — CONCLUÍDO e salvo
+  em md, para e continuar depois; NADA commitado**): (1) **código:**
+  `Zone.angle_deg` propagado (zone_sources); colunas
+  `angle_deg/price_rising/ratio` no `touch_audit`; colunas iguais +
+  first-touch (`tt_target_bars/tt_stop_bars/outcome_96`, walk 96, spec
+  p50) no `diag_leg_study`; gate **`diag_angle`** em `heur_gates`
+  (`ANGLE_MIN_DEG=30`, só diagonais com ângulo conhecido, exclude de
+  ids, horizontais/desconhecido passam) + CLI `--angle-min`/
+  `--diag-exclude` no `sweep_gates`; **+10 testes → suíte VisionMap
+  345 passed**. (2) **Sweeps D24** (spread 0.20, 33.346 barras, hmin/p50;
+  baseline pura n174/PF1,24/+28,15/DD14,48):
+  `diag_angle` isolado **KEEP** (n166/PF1,28/+30,62/DD14,02) ·
+  `ma_cross,ltf` KEEP replica D36 (n133/PF1,51/+41,50/DD7,07) ·
+  `ma_cross,ltf,diag_angle` **DROP** (n124/PF1,35/+27,30/DD7,76) e pior
+  que o par sozinho em tudo (netR −14,20) → **NÃO promover para
+  `DEFAULT_HEUR_GATES`**. Relatórios
+  `Docs/status/SWEEP-GATES-{diag_angle,ma_cross_ltf_diag_angle}-20261220.md`
+  + `SWEEP-GATES-ma_cross_ltf-20261220-hmin.md`. (3) Docs: ANALISE §5
+  (status) + **§8** (detalhe + stage), handoff TESTES-AFINACOES **§10**.
+  **Pendente:** sweep `--diag-exclude D2` (parou a pedido), decisão D41+
+  (wiring do candidato isolado), commit (só com pedido). — **FEITO
+  depois (mesma data):** sweep exclude D2 **KEEP** (n162/PF1,31/+32,72,
+  melhor variante), **D41** escrito (KEEP isolado, NÃO entra no default),
+  commit do item 5/6 pedido e feito (stage §8.3 com os 4 relatórios +
+  D41; ver bloco GIT no `dica.txt`).
 - 2026-12-20 (sessão **retomada Fase 2 — item 3 calibração `new estudo.png`
   CONCLUÍDO, passos 1–8; commit a pedido (passo 9)**): (1) re-OCR/medições
   fechadas — 5 refs **4228.589** (não 4278) / 4167.409 / 3962.441 /
@@ -400,8 +425,10 @@
 - **Sessão opção (b) + estudos item 5/6 (salva 2026-12-20):** D39
   commitado `c1274b9`; **estudos inclinação/pernas/reversão CONCLUÍDOS**
   (só análise) → `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`;
-  próximo de código = colunas angle/first-touch + gate `|angle|≥30°`/D2
-  (só com pedido/`TREINO:`, sweep espera `backtest_compare` liberar).
+  **código + sweeps D24 feitos e salvos em md (esta sessão, §8 da
+  ANALISE + §10 do handoff): `diag_angle` isolado KEEP, combinado ao par
+  default DROP → nada promovido; pendências = sweep `--diag-exclude D2`,
+  decisão D41+, commit só com pedido.**
 - **Fase 2 M5/H1 (esta sessão):** itens 1–3 **CONCLUÍDOS** —
   calibração `new estudo` gravada (`ref_levels.py` + 32 testes verdes +
   zonemap rate 1,0 + touch_audit H1 74 toques) + docs (ANALISE §7.7 +
@@ -413,23 +440,27 @@
 
 ## Pendências / bloqueios
 - ~~Commit da opção (b)~~ **FEITO** (`c1274b9`, stage handoff §9.5).
-- **Commit dos estudos item 5/6 (pedido pendente):** stage exato =
-  `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md` (novo),
-  `Docs/status/HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md`
-  (§4/§9.6), `dica.txt`, `Colaboradores/CEO/README.md` — NÃO incluir
-  `DECISIONS.md`/`ANALISE-DIAGONAIS`/`backtest_compare`/`signal_r1`/
-  `test_backtest_compare` (sessão D40), MQL5/**, Dashboard/**, magic/**,
-  `mapnew/`, `_tmp_patch7.py`.
-- **Próximos de código do item 5/6 (só com pedido/`TREINO:`):** colunas
-  `angle_deg`/first-touch em `touch_audit`/`diag_leg_study` + testes;
-  gate confiança `|angle| ≥ 30°`/filtro D2 via sweep D24 — **esperar
-  `backtest_compare` liberar** (sessão D40 com o arquivo sujo).
+- ~~Commit do item 5/6~~ **FEITO 2026-12-20** (pedido «faça»; stage
+  exato = ANALISE **§8.3** com os 4 relatórios SWEEP-GATES +
+  `DECISIONS.md` (D41); suíte VisionMap 345 verde antes).
+- ~~Pendências do item 5/6~~ **(a) sweep exclude D2 FEITO** (KEEP
+  n162/+32,72, melhor variante) e **(b) decisão D41 FEITA** (KEEP
+  isolado, fora do `DEFAULT_HEUR_GATES`; combo DROP, default segue
+  `ma_cross,ltf` D36). Restam: (c) `diag_exit` first-touch (§5.3) +
+  cross-link §7.6 da ANALISE-DIAGONAIS (arquivo alheio — PEDIDO se
+  mexer).
 - **Afinação/wiring KEEP `ma_cross ∧ ltf`** = tarefas `TREINO:` da
   Fortuna (§1.1) — não é comigo.
 - Runs A/B GUI + auditoria 4.3 (humana ≥20 toques) = com o usuário.
 - Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
+> **Item 5/6 código + sweeps D24 CONCLUÍDO e COMMITADO 2026-12-20:**
+> `ANALISE-INCLINACAO-PERNAS-20261220.md` §5/§8 + handoff
+> `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §10 — sweep exclude D2
+> **KEEP** (melhor variante +32,72), **D41** gravado (`diag_angle` fora
+> do default), commit pedido pelo usuário (stage §8.3, 4 relatórios +
+> D41). Resta do item: `diag_exit` first-touch + cross-link §7.6.
 > **Overlay de entradas salvo 2026-12-20 (PRIORIDADE — pedido do usuário):**
 > `Docs/status/HANDOFF-OVERLAY-ENTRADAS-20261220.md` — código pronto
 > (`trade_overlay.py` novo + wiring `backtest_compare`), suíte **345 verde**,
@@ -451,8 +482,9 @@
    `TREINO:`/sweeps sobre o zonemap `new estudo` (74 toques H1) e/ou
    estudos M5/H1 da Fase 2; commit destes docs = pedido desta sessão.
 4. Pendências da sessão scale-out (D40 + §7.6 + commit) = sessão paralela.
-5. Item 5/6 (§4 do handoff TESTES-AFINACOES): direção por inclinação,
-   pernas até o TP, reversão vs continuidade → `TREINO:`.
+5. Item 5/6 (§4/§10 do handoff TESTES-AFINACOES): **CICLO FECHADO**
+   (código + 4 sweeps + D41 + commit). Resta: `diag_exit` first-touch
+   (§5.3 da ANALISE) e cross-link §7.6 (PEDIDO — arquivo alheio).
 6. Métrica do gate: sem pendência (D39 commitado `c1274b9`).
 
 ---

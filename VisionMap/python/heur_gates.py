@@ -18,6 +18,9 @@ D15 (DECISIONS.md): tudo vendorado aqui — zero import de
   `feature_builder._map_h1_bias`; EMA9 M5 = `market_data.ema`; reação =
   espelho de `backtest_compare._reaction` vendorado aqui (D15 — não
   importa `backtest_compare`, que já importa os gates: circular)
+- diag_angle (candidato): sem port externo — `ANALISE-INCLINACAO-PERNAS-
+  20261220` §2.4 (ângulo da diagonal vem de `Zone.angle_deg`, campo do
+  zonemap); veredito só via sweep D24
 - contrato: `PythonAI/tests/test_structure.py`, `test_confluence.py`
 
 `liq_sweep` (gate mestre): wick BEYOND o pivô + fecho de volta para
@@ -55,6 +58,10 @@ RSI_PERIOD = 14             # Wilder (boom/decision.py::rsi default period=14)
 MA_CROSS_FRESH_BARS = 6     # "últimos K≤6 barras" do §5 — K calibrável 1–6
 # ltf (definição mínima registrada em DECISIONS.md D29)
 LTF_EMA_SPAN = 9            # EMA9 das closes M5 (§5: "EMA9 M5")
+# diag_angle (ANALISE-INCLINACAO-PERNAS-20261220 §2.4 — candidato de gate
+# de confiança; veredito só via sweep D24, nada promovido ainda)
+ANGLE_MIN_DEG = 30.0        # corte monotônico do estudo: <30° = 73% da
+                            # amostra e a pior faixa de win do label
 
 
 def pivots_2_2(highs: np.ndarray, lows: np.ndarray
@@ -686,6 +693,49 @@ def _gate_ltf(ctx: LtfCtx, i: int, direction: int,
     return ctx.ok(i, direction, zone, level)
 
 
+class DiagAngleCtx:
+    """Gate `diag_angle`: diagonal precisa ser íngreme (`|angle| >= min`).
+
+    Definição (ANALISE-INCLINACAO-PERNAS-20261220 §2.4 — candidato; o
+    estudo mostrou win do label monotônico por faixa de |angle| 59,7% →
+    86,7%, e D2 como diagonal ruim; promover exige sweep D2):
+
+    - só restringe zonas **diagonais** com `angle_deg` conhecido:
+      `|angle_deg| < ANGLE_MIN_DEG` → fechado;
+    - **horizontais e ângulo desconhecido PASSAM** (o estudo só mediu
+      diagonais; sem ângulo não há o que julgar — mapa sem `angle_deg`);
+    - `exclude`: ids de diagonal com histórico negativo no estudo (ex.:
+      D2, §2.3) → fechados quando aparecem. Propriedade da zona —
+      independe da direção do sinal; pré-computo nenhum (1 property).
+    """
+
+    def __init__(self, min_angle_deg: float = ANGLE_MIN_DEG,
+                 exclude=()):
+        self.min_angle_deg = float(min_angle_deg)
+        self.exclude = frozenset(exclude)
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        if zone is None or getattr(zone, "kind", "") != "diagonal":
+            return True
+        if getattr(zone, "id", None) in self.exclude:
+            return False
+        ang = getattr(zone, "angle_deg", None)
+        if ang is None:
+            return True
+        try:
+            ang = float(ang)
+        except (TypeError, ValueError):
+            return True
+        if not np.isfinite(ang):
+            return True
+        return abs(ang) >= self.min_angle_deg
+
+
+def _gate_diag_angle(ctx: DiagAngleCtx, i: int, direction: int,
+                     zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
 #: registry: nome → GateFn(ctx, i, direction, zone, level) -> bool
 GATES: dict = {
     "liq_sweep": _gate_liq_sweep,
@@ -695,6 +745,7 @@ GATES: dict = {
     "rsi_div": _gate_rsi_div,
     "ma_cross": _gate_ma_cross,
     "ltf": _gate_ltf,
+    "diag_angle": _gate_diag_angle,
 }
 
 #: Gates padrao da R1 (D36): sweep conjunto 2026-12-19 KEEP
@@ -709,7 +760,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         builder=None,
                         m5: pd.DataFrame | None = None,
                         liq_window: int = LIQ_WINDOW_BARS,
-                        liq_min_sep_atr: float = LIQ_MIN_SEP_ATR) -> dict:
+                        liq_min_sep_atr: float = LIQ_MIN_SEP_ATR,
+                        diag_angle_min: float = ANGLE_MIN_DEG,
+                        diag_exclude=()) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
@@ -718,6 +771,8 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     D29 — sem ele o gate não tem mapeamento e o contexto é indefinido).
     `liq_window`/`liq_min_sep_atr`: parâmetros calibráveis do liq_sweep
     (§8: calibrar janela 2–6 e sep 0.5→0.25·ATR antes de concluir DROP).
+    `diag_angle_min`/`diag_exclude`: limiar e ids do gate `diag_angle`
+    (ANALISE-INCLINACAO-PERNAS §2.4; default 30°, sem exclusões).
     """
     ctxs: dict = {}
     for name in gates:
@@ -746,6 +801,8 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                 raise ValueError(
                     "gate ltf exige m5=DataFrame (dataset XAUUSD_M5.csv)")
             ctxs[name] = LtfCtx(m15, m5, atr)
+        elif name == "diag_angle":
+            ctxs[name] = DiagAngleCtx(diag_angle_min, diag_exclude)
         else:
             raise KeyError(
                 f"gate desconhecido: {name!r} (disponiveis: {sorted(GATES)})")

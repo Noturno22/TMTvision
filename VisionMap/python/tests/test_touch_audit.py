@@ -240,3 +240,26 @@ def test_render_touch_overlay_marca_toques():
     out = render_touch_overlay(zm, img, rows)
     assert out.shape == img.shape
     assert (out != img).any()
+
+
+def test_colunas_inclinacao_angle_price_rising_ratio():
+    """POSITIVO: angle_deg/ratio do mapa viram coluna; <0 => price_rising."""
+    zm = _zonemap()
+    zm["diagonals"][0]["angle_deg"] = -45.0
+    zm["diagonals"][0]["ratio"] = 1.0
+    m15 = _bars()
+    src = ZoneMapSource(zm, m15.index)
+    rows = iter_touches(m15, src)
+    assert rows and all(r["angle_deg"] == -45.0 for r in rows)
+    assert all(r["price_rising"] is True for r in rows)
+    assert all(r["ratio"] == 1.0 for r in rows)
+
+
+def test_colunas_inclinacao_sem_angle_ficam_vazias():
+    """NEGATIVE: mapa sem angle_deg -> colunas vazias (gate nao restringe)."""
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src)
+    assert rows and all(r["angle_deg"] == "" for r in rows)
+    assert all(r["price_rising"] == "" for r in rows)
+    assert all(r["ratio"] == 1.0 for r in rows)   # ratio existe no mapa

@@ -13,6 +13,9 @@ em cada diagonal ativa do zonemap na janela, emite uma linha com:
 | n_toque_na_zona        | episódio incremental por zona (1º, 2º, 3º…)   |
 | reaction_atr           | deslocamento pós-evento / ATR da âncora       |
 | lado                   | `labels._origin_side` (acima/abaixo na origem)|
+| angle_deg, price_rising, ratio | inclinação da diagonal no mapa (ANALISE- |
+|                        | INCLINACAO-PERNAS 2026-12-20: ângulo <0 = preço |
+|                        | sobe; ratio = razão Gann; vazio sem ângulo)   |
 
 Decisão de catálogo: **toque = episódio** — barras consecutivas em contato com
 a mesma diagonal contam como UM toque (ancorado na 1ª barra do contato); uma
@@ -71,7 +74,7 @@ AUDIT_COLUMNS = [
     "timestamp", "bar_index", "zone_id", "zone_kind", "zone_price", "close",
     "lado", "n_toque_na_zona", "bars_in_touch", "touch_end_bar",
     "label", "direcao", "label_event_bar", "latencia_bars", "reaction_atr",
-    "atr14", "source",
+    "atr14", "angle_deg", "price_rising", "ratio", "source",
 ]
 
 # Cor do marcador = DIRECAO do trade (verde buy / vermelho sell / cinza sem
@@ -244,6 +247,10 @@ def iter_touches(
             direcao = "buy" if side < 0 else "sell"
         else:
             direcao = "none"
+        # inclinacao da diagonal (ANALISE-INCLINACAO-PERNAS 2026-12-20):
+        # angle_deg do mapa (espaco da imagem, y p/ baixo) e o derived
+        # price_rising = sobe quando o angulo e negativo; ratio = Gann.
+        ang = getattr(z, "angle_deg", None)
         rows.append({
             "timestamp": times[anchor].isoformat(),
             "bar_index": anchor,
@@ -261,6 +268,10 @@ def iter_touches(
             "latencia_bars": latencia,
             "reaction_atr": reaction,
             "atr14": a,
+            "angle_deg": "" if ang is None else float(ang),
+            "price_rising": "" if ang is None else bool(ang < 0),
+            "ratio": ("" if getattr(z, "ratio", None) is None
+                      else float(z.ratio)),
             "source": z.source,
         })
 

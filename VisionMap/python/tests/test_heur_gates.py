@@ -18,8 +18,10 @@ from VisionMap.python.backtest_compare import (
 )
 from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.heur_gates import (
+    ANGLE_MIN_DEG,
     DEFAULT_HEUR_GATES,
     GATES,
+    DiagAngleCtx,
     LiqSweepCtx,
     LtfCtx,
     MaCrossCtx,
@@ -34,7 +36,7 @@ from VisionMap.python.heur_gates import (
     rsi_series,
 )
 from VisionMap.python.market_data import atr as atr_series
-from VisionMap.python.zone_sources import _const_zone
+from VisionMap.python.zone_sources import Zone, _const_zone
 
 
 def _frame(rows) -> pd.DataFrame:
@@ -1124,3 +1126,91 @@ def test_integration_ltf_subset():
     # gate nao e vazio neste cenario (EMA9 M5 alterna o lado)
     assert any(ctxs["ltf"].ok(s.entry_bar, s.direction, None, s.level)
                for s in pure)
+
+
+#-- gate diag_angle (ANALISE-INCLINACAO-PERNAS §2.4) --------------------------
+def _zone(zid="D0", kind="diagonal", angle=None, price=100.0):
+    """Zone sintetica p/ o gate (price_fn constante)."""
+    return Zone(id=zid, kind=kind, source="zonemap",
+                _price_fn=lambda idx, _p=price: np.full(
+                    np.asarray(idx).shape, _p, dtype=float),
+                angle_deg=angle)
+
+
+def test_diag_angle_steep_passes_and_shallow_fails():
+    ctx = DiagAngleCtx()                       # default 30 graus
+    assert ctx.ok(10, +1, _zone(angle=-45.0)) is True    # steep rising
+    assert ctx.ok(10, -1, _zone(angle=63.43)) is True    # steep falling
+    assert ctx.ok(10, +1, _zone(angle=26.57)) is False   # rasa (Gann 0.5)
+    assert ctx.ok(10, +1, _zone(angle=-14.04)) is False  # rasa
+    # horizontais e angulo desconhecido PASSAM (estudo so mediu diagonais)
+    assert ctx.ok(10, +1, _zone(kind="horizontal", angle=None)) is True
+    assert ctx.ok(10, +1, _zone(angle=None)) is True
+    assert ctx.ok(10, +1, None) is True
+
+
+def test_diag_angle_exclude_ids_and_min_calibravel():
+    ctx = DiagAngleCtx(exclude=("D2",))
+    assert ctx.ok(10, +1, _zone(zid="D2", angle=-45.0)) is False
+    assert ctx.ok(10, +1, _zone(zid="D3", angle=-45.0)) is True
+    # exclusao so afeta diagonais (ids de horizontais nao sao alvo do estudo)
+    assert ctx.ok(10, +1, _zone(zid="D2", kind="horizontal")) is True
+    # limiar calibravel (default do estudo = 30)
+    assert ANGLE_MIN_DEG == 30.0
+    strict = DiagAngleCtx(min_angle_deg=45.0)
+    assert strict.ok(10, +1, _zone(angle=44.0)) is False
+    assert strict.ok(10, +1, _zone(angle=45.0)) is True
+
+
+def test_diag_angle_factory_and_registry():
+    m15, _src, atr, builder = _r1_setup()
+    ctxs = build_gate_contexts(m15, atr, ("diag_angle",))   # sem builder/m5
+    assert isinstance(ctxs["diag_angle"], DiagAngleCtx)
+    assert "diag_angle" in GATES
+    # exclude/min passam pela fabrica
+    ctxs2 = build_gate_contexts(m15, atr, ("diag_angle",),
+                                diag_angle_min=45.0, diag_exclude=("D2",))
+    assert ctxs2["diag_angle"].min_angle_deg == 45.0
+    assert ctxs2["diag_angle"].exclude == frozenset({"D2"})
+
+
+def _r1_setup_diag(angle, zid="D0"):
+    """Cenario R1: diagonal em 100 (alvo do gate) + linha 110 de TP.
+
+    A linha extra e obrigatoria: `_tp_beyond` precisa de uma linha alem
+    de `MIN_RR*risk` senao `_make_signal` devolve None (populacao vazia).
+    Sinais de compra caem na diagonal; a horizontal em 110 fica longe do
+    preco (~100) e nao gera sinal.
+    """
+    m15, _src, atr, builder = _r1_setup()
+    source = _StaticSource([
+        _zone(zid=zid, angle=angle, price=100.0),
+        _const_zone("H1", 110.0, "zonemap"),
+    ])
+    return m15, source, atr, builder
+
+
+def test_integration_diag_angle_subset():
+    # steep: gate passa em tudo -> identico a R1 pura
+    m15, source, atr, builder = _r1_setup_diag(angle=-45.0)
+    pure = gen_mode_heuristic(m15, source, atr, builder)
+    assert len(pure) > 0 and all(s.zone_id == "D0" for s in pure)
+    ctxs = build_gate_contexts(m15, atr, ("diag_angle",))
+    gated = gen_mode_heuristic(m15, source, atr, builder,
+                               gates=("diag_angle",), gate_ctxs=ctxs)
+    assert _keys(gated) == _keys(pure)
+    # rasa: elimina todos os sinais da diagonal (nunca troca de lado)
+    m15b, sourceb, atrb, builderb = _r1_setup_diag(angle=-10.0)
+    pureb = gen_mode_heuristic(m15b, sourceb, atrb, builderb)
+    ctxsb = build_gate_contexts(m15b, atrb, ("diag_angle",))
+    gatedb = gen_mode_heuristic(m15b, sourceb, atrb, builderb,
+                                gates=("diag_angle",), gate_ctxs=ctxsb)
+    assert len(pureb) > 0 and gatedb == []
+    # id excluido (D2 do estudo): steep nao salva
+    m15c, sourcec, atrc, builderc = _r1_setup_diag(angle=-45.0, zid="D2")
+    purec = gen_mode_heuristic(m15c, sourcec, atrc, builderc)
+    ctxsc = build_gate_contexts(m15c, atrc, ("diag_angle",),
+                                diag_exclude=("D2",))
+    gatedc = gen_mode_heuristic(m15c, sourcec, atrc, builderc,
+                                gates=("diag_angle",), gate_ctxs=ctxsc)
+    assert len(purec) > 0 and gatedc == []

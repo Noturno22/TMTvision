@@ -38,6 +38,7 @@ from VisionMap.python.backtest_compare import (  # noqa: E402
 )
 from VisionMap.python.feature_builder import FeatureBuilder  # noqa: E402
 from VisionMap.python.heur_gates import (  # noqa: E402
+    ANGLE_MIN_DEG,
     GATES,
     LIQ_MIN_SEP_ATR,
     LIQ_WINDOW_BARS,
@@ -111,6 +112,8 @@ def render_report(gate: str, base, gated, verdict: str, reasons: list[str],
         f"n_trades >= {MIN_TRADES_GATE}, maxDD <= {MAX_DD_TOLERANCE}x "
         "baseline; spread de teste 0.20.",
     ]
+    if meta.get("diag_angle") is not None:
+        lines.insert(3, f"> Parametros diag_angle: {meta['diag_angle']}")
     return "\n".join(lines) + "\n"
 
 
@@ -175,6 +178,12 @@ def main(argv=None) -> int:
                     help="janela do liq_sweep em barras M15 (default 3)")
     ap.add_argument("--min-sep", type=float, default=LIQ_MIN_SEP_ATR,
                     help="separacao minima do vizinho em ATR (default 0.5)")
+    ap.add_argument("--angle-min", type=float, default=ANGLE_MIN_DEG,
+                    help="gate diag_angle: |angle| minimo em graus "
+                         f"(default {ANGLE_MIN_DEG})")
+    ap.add_argument("--diag-exclude", default="",
+                    help="gate diag_angle: ids de diagonal a excluir "
+                         "(separados por virgula, ex.: D2)")
     ap.add_argument("--calibrate", action="store_true",
                     help="grade §8: janela 2..6 x sep {0.5,0.25} no mesmo run")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
@@ -198,6 +207,10 @@ def main(argv=None) -> int:
         ap.error(f"gate desconhecido: {', '.join(unknown)} "
                  f"(disponíveis: {', '.join(sorted(GATES))})")
     gate_label = "_".join(gates)          # nome p/ relatório/arquivo
+    diag_exclude = tuple(
+        p.strip() for p in args.diag_exclude.split(",") if p.strip())
+    if diag_exclude and "diag_angle" not in gates:
+        ap.error("--diag-exclude so faz sentido com --gate diag_angle")
     if args.calibrate and gates != ("liq_sweep",):
         ap.error("--calibrate só existe p/ liq_sweep "
                  "(grade janela×sep do §8); avalie os demais gates no default")
@@ -230,7 +243,9 @@ def main(argv=None) -> int:
                                    builder=builder,
                                    m5=m5,
                                    liq_window=window,
-                                   liq_min_sep_atr=sep)
+                                   liq_min_sep_atr=sep,
+                                   diag_angle_min=args.angle_min,
+                                   diag_exclude=diag_exclude)
         sigs = gen_mode_heuristic(m15, source, atr, builder,
                                   gates=gates, gate_ctxs=ctxs)
         if args.source != "all":
@@ -251,6 +266,9 @@ def main(argv=None) -> int:
         "source": args.source,
         "spread": args.spread,
     }
+    if "diag_angle" in gates:
+        meta["diag_angle"] = (f"angle_min={args.angle_min} graus | "
+                              f"excluidas={','.join(diag_exclude) or '-'}")
 
     if args.calibrate:
         # ordem da grade: default primeiro; alívio crescente p/ achar a

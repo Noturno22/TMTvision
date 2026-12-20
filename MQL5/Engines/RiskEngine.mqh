@@ -35,6 +35,7 @@ private:
    double m_minRR;
    long   m_magic;
    double m_maxRiskPerLegPct;
+   bool   m_maxRiskPerLegHardBlock;
    double m_marginBuffer;
    int    m_lastResetDay;
    bool   m_singleLegMode;
@@ -123,6 +124,7 @@ public:
       m_minRR              = 1.8;
       m_magic              = 123456;
       m_maxRiskPerLegPct   = 3.0;
+      m_maxRiskPerLegHardBlock = true;
       m_marginBuffer     = 3.0;
       m_lastResetDay       = -1;
       m_singleLegMode      = false;
@@ -165,13 +167,23 @@ public:
    //+------------------------------------------------------------------+
    //| Set margin buffer (free margin >= buffer x margin of the lot)    |
    //+------------------------------------------------------------------+
-   void SetMarginBuffer(double buffer)
-   {
-      m_marginBuffer = buffer;
-   }
+    void SetMarginBuffer(double buffer)
+    {
+       m_marginBuffer = buffer;
+    }
 
-   //+------------------------------------------------------------------+
-   //| Single-leg mode: todo o orcamento do setup em 1 perna            |
+    //+------------------------------------------------------------------+
+    //| Teto por perna (regra N0): true = bloqueia se o risco da perna   |
+    //| a min-lote exceder m_maxRiskPerLegPct; false = fallback min-lote |
+    //| legado (StopEquity/2 e o cinto final)                             |
+    //+------------------------------------------------------------------+
+    void SetPerLegHardBlock(const bool enabled)
+    {
+       m_maxRiskPerLegHardBlock = enabled;
+    }
+
+    //+------------------------------------------------------------------+
+    //| Single-leg mode: todo o orcamento do setup em 1 perna            |
    //+------------------------------------------------------------------+
    void SetSingleLegMode(const bool enabled)
    {
@@ -354,16 +366,32 @@ public:
          double fallbackCap = AccountInfoDouble(ACCOUNT_BALANCE) * (m_stopEquityPct / 200.0);
          if(legRisk >= fallbackCap)
          {
-            decision.blockReason = "min-lot leg risk " + DoubleToString(legRisk, 2) +
-                                   " > fallback cap " + DoubleToString(fallbackCap, 2) +
-                                   " (box " + DoubleToString(perLegBox, 2) +
-                                   "; stop-equity guard)";
+            if(m_maxRiskPerLegHardBlock)
+            {
+               decision.blockReason = "per-leg risk " + DoubleToString(legRisk, 2) +
+                                      " > per-leg cap " + DoubleToString(perLegBox, 2) +
+                                      " (InpMaxRiskPerLegPct hard block)";
+            }
+            else
+            {
+               decision.blockReason = "min-lot leg risk " + DoubleToString(legRisk, 2) +
+                                      " > fallback cap " + DoubleToString(fallbackCap, 2) +
+                                      " (box " + DoubleToString(perLegBox, 2) +
+                                      "; stop-equity guard)";
+            }
             return decision;
          }
-         boxExceeded = true;
-         Print("[RiskEngine] WARN: min-lot leg risk ", DoubleToString(legRisk, 2),
-               " > box ", DoubleToString(perLegBox, 2),
-               " - min-lot fallback (1 leg, stop-equity guard)");
+          if(m_maxRiskPerLegHardBlock)
+          {
+             decision.blockReason = "per-leg risk " + DoubleToString(legRisk, 2) +
+                                    " > per-leg cap " + DoubleToString(perLegBox, 2) +
+                                    " (InpMaxRiskPerLegPct hard block)";
+             return decision;
+          }
+          boxExceeded = true;
+          Print("[RiskEngine] WARN: min-lot leg risk ", DoubleToString(legRisk, 2),
+                " > box ", DoubleToString(perLegBox, 2),
+                " - min-lot fallback (1 leg, stop-equity guard)");
       }
 
       // Adaptive legs: quantas pernas o orcamento do setup comporta (1-3).

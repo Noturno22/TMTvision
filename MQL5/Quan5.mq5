@@ -436,6 +436,7 @@ void ApplyRuntimeConfig()
                            maxOpen, minRR, p.maxRiskPerLegPct);
       g_risk.SetSingleLegMode(g_strategyMode == STRATEGY_HFT);
       g_risk.SetMarginBuffer(p.marginBuffer);
+      g_risk.SetPerLegHardBlock(InpRiskPerLegHardBlock);
    }
 
    if(g_boomEntry != NULL)
@@ -996,6 +997,7 @@ g_risk.SetParameters(InpRiskPerTradePct, InpMaxDailyDrawdownPct, InpMaxWeeklyDra
                                                                  InpMinRR,
                           InpMaxRiskPerLegPct);
     g_risk.SetMarginBuffer(InpRiskMarginBuffer);
+    g_risk.SetPerLegHardBlock(InpRiskPerLegHardBlock);
     g_risk.SetSingleLegMode(g_strategyMode == STRATEGY_HFT);
     g_risk.SetLimits(InpMaxOrdersPerMinute, InpMaxOrdersPerBar);
    g_trade.SetParameters(InpBreakevenTriggerATR, InpTrailingATR, InpPartialCloseRatio,

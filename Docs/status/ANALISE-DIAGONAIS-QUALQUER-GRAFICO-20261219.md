@@ -283,3 +283,51 @@
   `VisionMap/output/escala/bt_exit_scale_ref.md` e
   `oos_bigmap_scale.md` (gitignored); detalhe:
   `Docs/status/HANDOFF-SCALEOUT-D38-20261220.md`.
+
+### 7.7 Fase 2 — estudos M5/H1 + calibração new estudo (2026-12-20)
+
+Itens 1–3 do escopo Fase 2 (detalhe: `HANDOFF-FASE2-CALIBRACAO-M5H1-
+20261220.md`). Nada commitado ainda.
+
+**Item 1 — touch_audit + diag_leg_study (M5/H1):**
+
+| run | zonemap | toques/diag | leg linhas | válidas | buy low0-1 | sell low0-1 |
+|---|---|---|---|---|---|---|
+| `fase2_m5` | diagonais_m5 | 22 / 13 | 22 | 20 | **−1,88** | **+2,69** |
+| `fase2_h1` | xuusd_aula | 21 / 8 | 21 | 17 | **−3,41** | **+6,77** |
+| `fase2_m5_bigmap` | bigmap | 583 / 5 | 593 | 544 | +0,97 (n249) | +1,44 (n203) |
+| `fase2_h1_bigmap` | bigmap | 177 / 5 | 180 | 170 | +0,08 | +0,11 |
+
+**Item 2 — backtest R1 por TF (`--no-model --spread 0,20`, gates
+`ma_cross,ltf`, exit hmin/p50):**
+
+| run | barras | B-heur n | WR | PF | Total R | maxDD |
+|---|---|---:|---:|---:|---:|---:|
+| M5 | 100.001 | **206** | 34,0% | **1,43** | **+60,52** | 15,80R |
+| H1 | 8.343 | 32 | 37,5% | 1,13 | +2,65 | 4,03R |
+| baseline M15 | 33.346 | 133 | 39,8% | 1,51 | +41,50 | 7,07R |
+
+  Ressalvas: ltf degenerado no M5 (m5 == main); n_label/time-stop/warmup
+  em barras mudam de escala por TF; H1 n=32 não conclusivo.
+
+**Item 3 — calibração `magic/diagonais/new estudo.png` (4h, 1285×543):**
+
+- `ref_levels.py`: `REF_LEVELS_NEW_ESTUDO` (5 refs: 4228,589 / 4167,409 /
+  3962,441 / 3909,175 / 3827,640 — 4228 confirmado, não 4278),
+  `TIME_ANCHORS_NEW_ESTUDO` (8 âncoras x↔índice H1: 146,5→2026-10-07
+  21:00 … 1173,5→2026-11-13 22:00; as 3 caixas ilegíveis resolvidas por
+  fit: b6=10 Nov 18h, b7=12 Nov 18h, b8=13 Nov 22h), ROI
+  `(0,46,1171,518)` e dispatch — needle único, sem colisão.
+- Fit tempo: **1,65298 px/barras H1**, resid máx **1,353 px** (rms 0,662);
+  preço: `fit_price_scale` 5/5, price_err máx 0,67 $.
+- `zone_extractor` → **rate 1,0 passed** (H=5 V=8 D=11 Z=0) →
+  `zones/zonemap_new_estudo.json`; testes novos: suite
+  `test_zone_extractor` **32 passed**.
+- `touch_audit` H1 (`--since 2026-10-01 --warmup 213`): **74 toques / 8
+  diagonais**, 74/74 no ROI; REJECT 50,0% / BREAK 40,5% / NONE 9,5%;
+  SELL 48,6% / BUY 41,9%; latência média 5,5 barras (mediana 4).
+- `diag_leg_study` → 88 linhas (sem warmup), **80 válidas** — período em
+  queda: sell REJECT **+2,91** (n20) e sell BREAK **+1,85** (n21) vs buy
+  REJECT **−0,63** (n24) e buy BREAK **+0,27** (n15); outcome_96: stop 42
+  / target 38. Relatórios em `VisionMap/output/fase2_h1_newestudo/`
+  (gitignored).

@@ -16,6 +16,12 @@ Ground truth da Fase 0 (gate D2/D10):
   M30 (7) — com `REF_LEVELS_M5/M15/M30`, `TIME_ANCHORS_M5/M15/M30` e
   `ROI_OVERRIDES` novos. Taxa do fit = 1.00 nos 3 (evidência OCR +
   matching de string inteira + interpolação no handoff §3).
+- Fase 2 (2026-12-20, `HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md`): mapa
+  4h `magic/diagonais/new estudo.png` — `REF_LEVELS_NEW_ESTUDO` (5 linhas,
+  OCR + consistência linear do fit), `TIME_ANCHORS_NEW_ESTUDO` (8 caixas
+  pretas do eixo de datas; 3 com data oculta resolvida pelo fit x↔índice
+  H1, resíduo máx 1.35px) e `ROI_OVERRIDES` (y0=46 p/ incluir a linha
+  y50-53; needle único, sem colisão).
 - **Ordem dos needles importa:** o stem do M5 (`mapa estudi de reacao a
   linhas`) é *prefixo* do stem do M15 (`... - continue`) — o needle do
   M15 DEVE vir antes do M5 em `_MAP_DISPATCH`/`ROI_OVERRIDES` (match =
@@ -78,6 +84,14 @@ REF_LEVELS_M15 = [
 REF_LEVELS_M30 = [
     3745.732, 3727.363, 3693.521, 3667.365, 3646.684,
     3626.645, 3608.050,
+]
+
+# Fase 2 4h (`new estudo.png`, 1285x543): 5 linhas h; OCR confirmou 4228.589
+# (o "4278" ambíguo quebra o fit linear — resíduo ≤1.3px com 4228), 4167.409,
+# 3962.441, 3909.175 e 3827.640; grid cinza do TV e badge 3865.700 (preço
+# atual) excluídos.
+REF_LEVELS_NEW_ESTUDO = [
+    4228.589, 4167.409, 3962.441, 3909.175, 3827.640,
 ]
 
 # Âncoras de tempo da aula (pixels medidos; caixas B1/B3/B4 centradas ±0.2 px).
@@ -158,6 +172,23 @@ TIME_ANCHORS_M30 = [
     (1142, "2026-12-22T16:00:00+00:00"),
 ]
 
+# Fase 2 4h: 8 caixas pretas do eixo de datas de `new estudo.png`. As 5
+# primeiras legíveis direto (OCR/visual); b6/b7/b8 tinham a data coberta pelas
+# caixas vizinhas — resolvidas pelo fit x↔índice do dataset XAUUSD_H1
+# (escala 1.653 px/barras H1, resid máx 1.35px, rms 0.66px): centro medido
+# pelo fim do texto (b6/b7) e pelo tick+borda (b8). b6/b7/b8 batem ≤3px com
+# 2026-11-10 18:00 / 11-12 18:00 / 11-13 22:00.
+TIME_ANCHORS_NEW_ESTUDO = [
+    (146.5, "2026-10-07T21:00:00+00:00"),
+    (304.5, "2026-10-14T01:00:00+00:00"),
+    (494.5, "2026-10-21T01:00:00+00:00"),
+    (736.5, "2026-10-29T09:00:00+00:00"),
+    (977.0, "2026-11-06T18:00:00+00:00"),
+    (1055.0, "2026-11-10T18:00:00+00:00"),
+    (1131.0, "2026-11-12T18:00:00+00:00"),
+    (1173.5, "2026-11-13T22:00:00+00:00"),
+]
+
 # Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
 # a linha vertical do professor (x=844, col_den=0.934) engana a borda direita;
 # gráfico real termina em x=1137 (gap 0.01 em 1138). Só (x0,y0,x1,y1) — y1=552
@@ -172,6 +203,9 @@ ROI_OVERRIDES = {
     "diagonais - continue": (0, 0, 1223, 550),
     "mapa estudi de reacao a linhas": (0, 0, 1206, 507),
     "m30": (0, 0, 1230, 504),
+    # Fase 2: y0=46 p/ incluir a linha y50-53 (4228.589) — detect_chart_roi
+    # devolve y0=0 e corta em y0=54; y1=518 antes da faixa de tempo y521.
+    "new estudo": (0, 46, 1171, 518),
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
@@ -216,6 +250,9 @@ _MAP_DISPATCH = {
     "diagonais - continue": (REF_LEVELS_M15, TIME_ANCHORS_M15),
     "mapa estudi de reacao a linhas": (REF_LEVELS_M5, TIME_ANCHORS_M5),
     "m30": (REF_LEVELS_M30, TIME_ANCHORS_M30),
+    # Fase 2: needle único ("new estudo" não é substring de nenhum outro stem
+    # nem contém needle existente) — posição no fim, sem efeito de ordem.
+    "new estudo": (REF_LEVELS_NEW_ESTUDO, TIME_ANCHORS_NEW_ESTUDO),
 }
 
 

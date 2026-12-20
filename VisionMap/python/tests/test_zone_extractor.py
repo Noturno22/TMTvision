@@ -17,12 +17,14 @@ from VisionMap.python.ref_levels import (
     REF_LEVELS_M15,
     REF_LEVELS_M30,
     REF_LEVELS_M5,
+    REF_LEVELS_NEW_ESTUDO,
     REF_LEVELS_XUUSD_AULA,
     TIME_ANCHORS_BIG_VIEW,
     TIME_ANCHORS_BIGMAP,
     TIME_ANCHORS_M15,
     TIME_ANCHORS_M30,
     TIME_ANCHORS_M5,
+    TIME_ANCHORS_NEW_ESTUDO,
     TIME_ANCHORS_XUUSD_AULA,
     map_calibration,
     map_roi,
@@ -407,6 +409,36 @@ def test_map_roi_override_diagonais_m5_m15_m30():
     assert map_roi("magic/mapa até 21 dez.png") is None
     assert map_roi("magic/bigmap até 2030.png") is None
     assert map_roi("outra imagem qualquer.png") is None
+
+
+# Fase 2 (2026-12-20): mapa 4h new estudo — HANDOFF-FASE2-CALIBRACAO-M5H1.
+_NEW_IMG = "magic/diagonais/new estudo.png"
+
+
+def test_map_calibration_dispatch_new_estudo():
+    refs, anchors = map_calibration(_NEW_IMG)
+    assert refs is REF_LEVELS_NEW_ESTUDO
+    assert anchors is TIME_ANCHORS_NEW_ESTUDO
+    assert len(refs) == 5
+    assert refs == sorted(refs, reverse=True)
+    assert len(anchors) == 8
+    # âncoras em ordem crescente de x e datas monotônicas
+    assert [a[0] for a in anchors] == sorted(a[0] for a in anchors)
+    assert [a[1] for a in anchors] == sorted(a[1] for a in anchors)
+    # case-insensitive + needle único não colide com os demais stems
+    assert map_calibration(_NEW_IMG.upper())[0] is REF_LEVELS_NEW_ESTUDO
+    assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
+    assert map_calibration("magic/bigmap até 2030.png")[0] is REF_LEVELS_BIGMAP
+    assert map_calibration(_M30_IMG)[0] is REF_LEVELS_M30
+
+
+def test_map_roi_override_new_estudo():
+    # y0=46 inclui a linha y50-53 (4228.589); y1=518 antes da faixa de tempo
+    assert map_roi(_NEW_IMG) == (0, 46, 1171, 518)
+    assert map_roi(_NEW_IMG.upper()) == (0, 46, 1171, 518)
+    # demais mapas inalterados
+    assert map_roi("magic/mapa até 21 dez.png") is None
+    assert map_roi(_M15_IMG) == (0, 0, 1223, 550)
 
 
 def _grid_with_diagonal(size=401):

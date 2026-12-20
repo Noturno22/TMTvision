@@ -8,6 +8,27 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **retomada Fase 2 — item 3 calibração `new estudo.png`
+  CONCLUÍDO, passos 1–8; commit a pedido (passo 9)**): (1) re-OCR/medições
+  fechadas — 5 refs **4228.589** (não 4278) / 4167.409 / 3962.441 /
+  3909.175 / 3827.640, rodapé 8 âncoras x (146,5…1173,5) com as 3
+  ilegíveis resolvidas por fit **1,65298 px/barras H1 (resid máx 1,353
+  px)** → b6=10 Nov 18h, b7=12 Nov 18h, b8=13 Nov 22h; (2) `ref_levels.py`
+  completo (`REF_LEVELS_NEW_ESTUDO`, `TIME_ANCHORS_NEW_ESTUDO`, ROI
+  `(0,46,1171,518)`, `_MAP_DISPATCH`, docstring) + testes novos
+  **test_zone_extractor 32 passed**; (3) `zone_extractor` → **rate 1,0
+  passed** (H=5 V=8 D=11 Z=0) → `zones/zonemap_new_estudo.json`;
+  `test_fit.py` 5/5 (price_err máx 0,67 $); (4) `touch_audit` H1
+  `--since 2026-10-01 --warmup 213` → **74 toques / 8 diagonais**, 74/74
+  no ROI, REJECT 50,0% / BREAK 40,5% / NONE 9,5%, SELL 48,6% / BUY
+  41,9%, latência média 5,5 barras; `diag_leg_study` 88 linhas / 80
+  válidas (sell REJECT **+2,91** n20, sell BREAK **+1,85** n21, buy
+  REJECT −0,63 n24, buy BREAK +0,27 n15 — período em queda) em
+  `VisionMap/output/fase2_h1_newestudo/`; (5) docs: **ANALISE §7.7**
+  (§7.6 tomado pelo D40 na sessão paralela — tabelas itens 1–3) +
+  handoff Fase 2 §3.3 virou checklist ✓ + README/dica. Stage do commit:
+  `ref_levels.py`, `test_zone_extractor.py`, `zones/zonemap_new_estudo.json`,
+  ANALISE, handoff Fase 2, README, dica — NÃO magic/** nem sujo alheio.
 - 2026-12-20 (sessão **retomada «minha vez» — commit D39 + estudos item
   5/6, CONCLUÍDOS, nada commitado dos estudos**): (1) **commit `c1274b9`**
   [VISIONMAP] da opção (b)/D39 (stage handoff §9.5, suíte 326 verde
@@ -366,17 +387,25 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **Overlay de entradas (esta sessão, salva 2026-12-20):** pedido do
+  usuário = "testes de resultado devem mostrar o histórico de entrada
+  (toque/rejeição) em diagonais em PNG". Código PRONTO e suíte **345
+  passed**: módulo novo `VisionMap/python/trade_overlay.py` (triângulo na
+  entrada, cor win/loss, cheio=diagonal, linha até a saída, legenda com
+  win-rate por tipo de zona) + wiring em `backtest_compare` (flag
+  `--no-overlay`, PNGs em `VisionMap/output/overlays/<stem>__<modo>.png`,
+  seção nova no relatório). **Nada commitado**; PNGs ainda NÃO gerados
+  (backtest não rodou). Estado completo +
+  **`Docs/status/HANDOFF-OVERLAY-ENTRADAS-20261220.md` (§próximos passos)**.
 - **Sessão opção (b) + estudos item 5/6 (salva 2026-12-20):** D39
   commitado `c1274b9`; **estudos inclinação/pernas/reversão CONCLUÍDOS**
   (só análise) → `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`;
   próximo de código = colunas angle/first-touch + gate `|angle|≥30°`/D2
   (só com pedido/`TREINO:`, sweep espera `backtest_compare` liberar).
-- **Fase 2 M5/H1 (esta sessão, salva 2026-12-20):** itens 1–2 prontos
-  (estudos + backtests, §acima); **item 3 parado na medição** — próximo
-  exato = handoff `HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md` §3.3
-  (re-OCR 3 boxes + rodapé → escrever `ref_levels.py` → testes →
-  `zone_extractor` rate≥0.7 → `touch_audit` H1 → docs §7.6 → commit c/
-  pedido). Nada commitado desta sessão.
+- **Fase 2 M5/H1 (esta sessão):** itens 1–3 **CONCLUÍDOS** —
+  calibração `new estudo` gravada (`ref_levels.py` + 32 testes verdes +
+  zonemap rate 1,0 + touch_audit H1 74 toques) + docs (ANALISE §7.7 +
+  handoff §3.3 = checklist ✓); **commit desta sessão a pedido (passo 9)**.
 - **Sessão paralela scale-out/D40:** docs D40/§7.6 + commit pendentes
   (handoff `HANDOFF-SCALEOUT-D38-20261220.md` §4).
 - **Opção (b) do `promotion_check` (D39) FEITA e COMMITADA** (`c1274b9`).
@@ -401,21 +430,30 @@
 - Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-> **Fase 2 M5/H1 salva 2026-12-20:** `Docs/status/HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md`
-> (**§3.3 = próximos passos exatos** da calibração `new estudo.png`;
-> §1–§2 = estudos/backtests já concluídos). Pendências paralelas:
-> D40/§7.6 + commit scale-out (`HANDOFF-SCALEOUT-D38-20261220.md` §4);
-> estado opção (b) em `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §9.
+> **Overlay de entradas salvo 2026-12-20 (PRIORIDADE — pedido do usuário):**
+> `Docs/status/HANDOFF-OVERLAY-ENTRADAS-20261220.md` — código pronto
+> (`trade_overlay.py` novo + wiring `backtest_compare`), suíte **345 verde**,
+> **PNGs ainda não gerados, nada commitado**.
+> Fase 2 M5/H1: `Docs/status/HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md`
+> (**item 3 CONCLUÍDO** — §3.3 = checklist de resultados; §1–§2 = estudos/
+> backtests). Pendências paralelas: D40/§7.6 + commit scale-out
+> (`HANDOFF-SCALEOUT-D38-20261220.md` §4); estado opção (b) em
+> `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §9.
 1. `.\sync.ps1` + `git status` + anunciar no `dica.txt`.
-2. **Fase 2 item 3:** re-OCR 3 boxes de preço + rodapé de tempo →
-   `REF_LEVELS_NEW_ESTUDO`/`TIME_ANCHORS_NEW_ESTUDO`/`ROI_OVERRIDES`
-   (y0=46)/`_MAP_DISPATCH` em `ref_levels.py` + teste →
-   `zone_extractor` (rate ≥ 0.7) → `touch_audit` no índice H1 →
-   docs `ANALISE-DIAGONAIS` §7.6 (tabelas M5/H1) → commit só com pedido.
-3. Pendências da sessão scale-out (D40 + §7.6 + commit) = sessão paralela.
-4. Item 5/6 (§4 do handoff TESTES-AFINACOES): direção por inclinação,
+2. **Overlay (handoff OVERLAY-ENTRADAS §próximos passos):** rodar 1
+   backtest (`-m VisionMap.python.backtest_compare --since 2025-12-15
+   --spread 0.20 --report VisionMap\output\escala\bt_overlay.md`) →
+   conferir os PNGs de `VisionMap/output/overlays/` COM o usuário →
+   escrever `test_trade_overlay.py` → suíte verde → commit só com pedido
+   (stage: `trade_overlay.py`, `backtest_compare.py`, teste, handoff,
+   dica, README).
+3. **Fase 2 item 3 FEITO** (§7.7 + handoff §3.3): próximo = novos
+   `TREINO:`/sweeps sobre o zonemap `new estudo` (74 toques H1) e/ou
+   estudos M5/H1 da Fase 2; commit destes docs = pedido desta sessão.
+4. Pendências da sessão scale-out (D40 + §7.6 + commit) = sessão paralela.
+5. Item 5/6 (§4 do handoff TESTES-AFINACOES): direção por inclinação,
    pernas até o TP, reversão vs continuidade → `TREINO:`.
-5. Métrica do gate: sem pendência (D39 commitado `c1274b9`).
+6. Métrica do gate: sem pendência (D39 commitado `c1274b9`).
 
 ---
 

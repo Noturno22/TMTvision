@@ -209,9 +209,18 @@ ROI_OVERRIDES = {
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
+# Principal = "mapa até 21 dez" (zonemap_ref). Medição 2026-12-20 (casamento
+# envelope-das-velas da imagem x OHLC do dataset na janela 2026-11-25 →
+# 2026-12-15 04:45): x = 0.653*bar − 2 (score 10.9px vs 1.3px do relógio
+# wall-clock; fim dos dados em x=839 = última coluna com vela). As âncoras
+# antigas (1245, 2026-12-21) ficavam FORA do índice M15 (dataset fecha
+# 2026-12-15 04:45) → fit_x_by_bar descartava a 2ª âncora e o overlay de
+# entradas caía no fallback de relógio (marcador deslocado até ~127px à
+# direita no fim da janela; ver HANDOFF-OVERLAY-ENTRADAS-20261220.md).
+# x=−2: bar0 (2026-11-25 00:00) cai 2px antes da borda esquerda da imagem.
 TIME_ANCHORS = [
-    (1, "2026-11-25T00:00:00+00:00"),
-    (1245, "2026-12-21T00:00:00+00:00"),
+    (-2.0, "2026-11-25T00:00:00+00:00"),
+    (839.0, "2026-12-15T04:45:00+00:00"),
 ]
 
 # Big view: caixas pretas do eixo de datas (medidas 2026-12-17; ano '26

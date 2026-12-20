@@ -420,16 +420,22 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
-- **Overlay de entradas (esta sessão, salva 2026-12-20):** pedido do
-  usuário = "testes de resultado devem mostrar o histórico de entrada
-  (toque/rejeição) em diagonais em PNG". Código PRONTO e suíte **345
-  passed**: módulo novo `VisionMap/python/trade_overlay.py` (triângulo na
-  entrada, cor win/loss, cheio=diagonal, linha até a saída, legenda com
-  win-rate por tipo de zona) + wiring em `backtest_compare` (flag
-  `--no-overlay`, PNGs em `VisionMap/output/overlays/<stem>__<modo>.png`,
-  seção nova no relatório). **Nada commitado**; PNGs ainda NÃO gerados
-  (backtest não rodou). Estado completo +
-  **`Docs/status/HANDOFF-OVERLAY-ENTRADAS-20261220.md` (§próximos passos)**.
+- **Overlay de entradas (RETOMADA 2026-12-20, «minha vez»): PRONTO,
+  aguardando conferência do usuário + pedido de commit.** Janela paralela
+  + retomada concluíram tudo do handoff: (1) **fix do fit** — `TIME_ANCHORS`
+  principal tinha 2ª âncora `(1245, 2026-12-21)` fora do índice M15 →
+  fallback de relógio (~127px de desvio); corrigido em `ref_levels.py`
+  (`[(-2.0, 2026-11-25), (839.0, 2026-12-15 04:45)]`, medição
+  envelope×OHLC `x=0.653*bar−2`); (2) **3 PNGs regenerados** com fit de
+  bar_index em `VisionMap/output/overlays/bt_overlay__{B_heuristica,
+  B_teto_oracle,C_modelo}.png` + relatório `output/escala/bt_overlay.md`
+  (seção "Historico de entradas (PNG)"); (3) **conferência visual OK**
+  (marcadores nas velas; legenda: B_heur diagonal 32 win 50% +17.6R vs
+  horizontal 101 win 37% +23.9R); (4) **testes novos
+  `test_trade_overlay.py` (10)** incl. regressão das âncoras no M15 real;
+  (5) **suíte VisionMap 355 passed** (345+10). Handoff
+  `HANDOFF-OVERLAY-ENTRADAS-20261220.md` §Progresso = detalhe.
+  **Nada commitado** (pedido pendente).
 - **Sessão opção (b) + estudos item 5/6 (salva 2026-12-20):** D39
   commitado `c1274b9`; **estudos inclinação/pernas/reversão CONCLUÍDOS**
   (só análise) → `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`;
@@ -447,6 +453,9 @@
 - **D13 bigmap:** concluído, commitado (`b9e9b47`) e confirmado visualmente.
 
 ## Pendências / bloqueios
+- **Commit do overlay** (fix `ref_levels` + `trade_overlay` +
+  `backtest_compare` + `test_trade_overlay` + handoff + dica/README) =
+  pedido do usuário pendente; suíte 355 verde antes.
 - ~~Commit da opção (b)~~ **FEITO** (`c1274b9`, stage handoff §9.5).
 - ~~Commit do item 5/6~~ **FEITO 2026-12-20** (pedido «faça»; stage
   exato = ANALISE **§8.3** com os 4 relatórios SWEEP-GATES +
@@ -469,23 +478,21 @@
 > **KEEP** (melhor variante +32,72), **D41** gravado (`diag_angle` fora
 > do default), commit pedido pelo usuário (stage §8.3, 4 relatórios +
 > D41). Resta do item: `diag_exit` first-touch + cross-link §7.6.
-> **Overlay de entradas salvo 2026-12-20 (PRIORIDADE — pedido do usuário):**
-> `Docs/status/HANDOFF-OVERLAY-ENTRADAS-20261220.md` — código pronto
-> (`trade_overlay.py` novo + wiring `backtest_compare`), suíte **345 verde**,
-> **PNGs ainda não gerados, nada commitado**.
+> **Overlay de entradas CONCLUÍDO 2026-12-20 (retomada «minha vez»):**
+> fix `TIME_ANCHORS` (fit por bar_index), 3 PNGs regenerados e conferidos,
+> `test_trade_overlay.py` 10 testes, suíte **355 verde** — só falta o
+> **pedido de commit** (stage no §Progresso do
+> `HANDOFF-OVERLAY-ENTRADAS-20261220.md`).
 > Fase 2 M5/H1: `Docs/status/HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md`
 > (**item 3 CONCLUÍDO** — §3.3 = checklist de resultados; §1–§2 = estudos/
 > backtests). Pendências paralelas: D40/§7.6 + commit scale-out
 > (`HANDOFF-SCALEOUT-D38-20261220.md` §4); estado opção (b) em
 > `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §9.
 1. `.\sync.ps1` + `git status` + anunciar no `dica.txt`.
-2. **Overlay (handoff OVERLAY-ENTRADAS §próximos passos):** rodar 1
-   backtest (`-m VisionMap.python.backtest_compare --since 2025-12-15
-   --spread 0.20 --report VisionMap\output\escala\bt_overlay.md`) →
-   conferir os PNGs de `VisionMap/output/overlays/` COM o usuário →
-   escrever `test_trade_overlay.py` → suíte verde → commit só com pedido
-   (stage: `trade_overlay.py`, `backtest_compare.py`, teste, handoff,
-   dica, README).
+2. ~~Overlay~~ **FEITO 2026-12-20** (fix âncoras + PNGs + testes 10 +
+   suíte 355): próximo = usuário confere os 3 PNGs e **pede commit**
+   (stage: `VisionMap/python/{trade_overlay,backtest_compare,ref_levels}.py`,
+   `tests/test_trade_overlay.py`, handoff OVERLAY, dica, este README).
 3. **Fase 2 item 3 FEITO** (§7.7 + handoff §3.3): próximo = novos
    `TREINO:`/sweeps sobre o zonemap `new estudo` (74 toques H1) e/ou
    estudos M5/H1 da Fase 2; commit destes docs = pedido desta sessão.

@@ -116,6 +116,8 @@ class Trade:
     score: float = 0.0
     cost_r: float = 0.0     # spread + comissão, em R
     r_net: float = 0.0      # r - cost_r (métricas usam este)
+    entry_time: str = ""    # ISO da barra de entrada (overlay no mapa)
+    exit_time: str = ""     # ISO da barra de saída (overlay no mapa)
 
 
 @dataclass
@@ -684,13 +686,17 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
         r_net = float(r - cost)
         exit_price = sum(f * p for f, p, _j, _rs in legs)
         reason_s = "+".join(rs for _f, _p, _j, rs in legs)
+        idx = m15.index
+        entry_time = (str(idx[pos.entry_bar])
+                      if 0 <= pos.entry_bar < len(idx) else "")
+        exit_time = str(idx[j]) if 0 <= j < len(idx) else ""
         result.trades.append(Trade(
             mode=mode, direction=pos.direction, entry_bar=pos.entry_bar,
             entry=pos.entry, sl=pos.sl, tp=pos.tp, zone_id=pos.zone_id,
             exit_bar=j, exit_price=float(exit_price), r=float(r),
             reason=reason_s,
             source=pos.source, score=pos.score, cost_r=float(cost),
-            r_net=r_net,
+            r_net=r_net, entry_time=entry_time, exit_time=exit_time,
         ))
         day = _day(j)
         if day is not None:
@@ -835,6 +841,46 @@ def _worst_zone_dirs(trades: list[Trade], *, min_trades: int = 5, top: int = 10)
     return rows[:top]
 
 
+def write_entry_overlays(zm: dict, results: list[ModeResult], m15_index,
+                         out_dir, *, stem: str, image: str | None = None,
+                         kinds: dict[str, str] | None = None) -> list[Path]:
+    """PNG por modo com o histórico de ENTRADAS sobre a imagem do mapa.
+
+    É a prova visual dos "testes de resultado": cada trade vira um
+    triângulo na barra/preço de entrada (verde=win, vermelho=loss;
+    cheio=diagonal, vazado=horizontal) + linha até a saída, com legenda
+    de win-rate por tipo de zona — dá para conferir se as entradas
+    caem em cima das diagonais.
+
+    Reaproveita o espaçamento do `touch_audit` (`fit_x_by_bar` das
+    âncoras de tempo + `price_scale` do zonemap). Grava
+    `<out_dir>/<stem>__<modo>.png`; retorna só os caminhos gravados
+    (imagem ausente/fora do ROI = modo pulado, aviso em stderr).
+    """
+    from VisionMap.python.ref_levels import map_calibration
+    from VisionMap.python.touch_audit import fit_x_by_bar
+    from VisionMap.python.trade_overlay import write_trades_overlay
+
+    anchors = map_calibration(zm.get("source", ""))[1]
+    fit = fit_x_by_bar(anchors, m15_index)
+    if fit is None:
+        print("overlay entradas: fit x por bar_index INDISPONIVEL -> "
+              "fallback de relogio (marcador pode cair fora da vela)",
+              file=sys.stderr)
+    out_dir = Path(out_dir)
+    paths: list[Path] = []
+    for r in results:
+        if not r.trades:
+            continue
+        p = write_trades_overlay(
+            zm, r.trades, out_dir / f"{stem}__{r.mode}.png",
+            image=image, fit=fit, kinds=kinds, title=r.mode,
+        )
+        if p is not None:
+            paths.append(p)
+    return paths
+
+
 def render_report(results: list[ModeResult], meta: dict,
                   sweep: list[tuple[float, ModeResult]] | None = None,
                   daily: dict[str, dict] | None = None) -> str:
@@ -948,6 +994,16 @@ def render_report(results: list[ModeResult], meta: dict,
            f"hibrida {exit_mode}/{exit_variant} (SL de linha, TP com "
            f"guarda MIN_RR)"),
     ]
+    if meta.get("overlays"):
+        lines += [
+            "",
+            "## Historico de entradas (PNG)",
+            "",
+            "> Triangulo na entrada + linha ate a saida sobre a imagem do "
+            "mapa: verde=win, vermelho=loss; cheio=diagonal, "
+            "vazado=horizontal. Win-rate por tipo de zona na legenda.",
+            "",
+        ] + [f"- `{p}`" for p in meta["overlays"]]
 
     if sweep:
         lines += [
@@ -1080,6 +1136,9 @@ def main(argv=None) -> int:
                     help="stop-day apos N perdas consecutivas no dia (0=desligado)")
     ap.add_argument("--block-zone-dirs", default="",
                     help="bloqueia zona/dir (ex.: H13:-1,D7:-1)")
+    ap.add_argument("--no-overlay", action="store_true",
+                    help="nao grava o PNG do historico de entradas por modo "
+                         "(default: grava em VisionMap/output/overlays/)")
     ap.add_argument("--report", default=None,
                     help="caminho do .md do relatorio (default: Docs/status/BACKTEST-COMPARE-<data>.md)")
     args = ap.parse_args(argv)
@@ -1201,12 +1260,35 @@ def main(argv=None) -> int:
     }
 
     daily = {r.mode: _daily_stats(r.trades, m15.index) for r in results}
-    report = render_report(results, meta, sweep=sweep, daily=daily)
     if args.report:
         out = Path(args.report)
     else:
         day = datetime.now(tz=timezone.utc).strftime("%Y%m%d")
         out = _ROOT / "Docs" / "status" / f"BACKTEST-COMPARE-{day}.md"
+
+    #-- overlay do historico de entradas (PNG por modo) --------------------
+    # Prova visual dos testes: triângulo na entrada + linha até a saída
+    # sobre a imagem do mapa (cheio=diagonal, vazado=horizontal).
+    overlay_paths: list[str] = []
+    if not args.no_overlay and zp:
+        try:
+            zm = json.loads(Path(zp).read_text(encoding="utf-8"))
+            h_lines, d_lines = source.line_groups()
+            kinds = {z.id: z.kind for z in list(h_lines) + list(d_lines)}
+            overlay_dir = (Path(__file__).resolve().parents[1]
+                           / "output" / "overlays")
+            written = write_entry_overlays(
+                zm, results, m15.index, overlay_dir,
+                stem=out.stem, kinds=kinds,
+            )
+            overlay_paths = [str(p) for p in written]
+            for p in written:
+                print(f"overlay: {p}", file=sys.stderr)
+        except Exception as exc:      # overlay nunca derruba o backtest
+            print(f"overlay pulado: {exc}", file=sys.stderr)
+    meta["overlays"] = overlay_paths
+
+    report = render_report(results, meta, sweep=sweep, daily=daily)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(report, encoding="utf-8")
 

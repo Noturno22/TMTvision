@@ -123,7 +123,7 @@ public:
       m_maxOpenTrades      = 2;
       m_minRR              = 1.8;
       m_magic              = 123456;
-      m_maxRiskPerLegPct   = 3.0;
+      m_maxRiskPerLegPct   = 5.0;
       m_maxRiskPerLegHardBlock = true;
       m_marginBuffer     = 3.0;
       m_lastResetDay       = -1;

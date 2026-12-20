@@ -203,7 +203,7 @@ input double InpMaxWeeklyDrawdownPct = 20.0;    // Max weekly drawdown (%)
 input int    InpMaxConsecLosses      = 3;       // Max consecutive losses
 input int    InpCooldownMinutes      = 60;      // Cooldown after max losses (min)
 input double InpStopEquityPct        = 20.0;    // Emergency stop equity (%)
-input double InpMaxRiskPerLegPct     = 3.0;     // Max leg risk (% do saldo) - teto por perna (regra N0 = 3%)
+input double InpMaxRiskPerLegPct     = 5.0;     // Max leg risk (% do saldo) - teto por perna (regra N0 = 5%)
 input bool   InpRiskPerLegHardBlock  = true;    // Bloqueia se risco da perna a min-lote > InpMaxRiskPerLegPct; false = fallback min-lote legado
 input double InpRiskMarginBuffer     = 3.0;     // Box de margem: free margin >= n x margem do lote
 input int    InpMaxOpenTrades        = 2;       // Max open positions

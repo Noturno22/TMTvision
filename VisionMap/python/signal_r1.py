@@ -18,6 +18,9 @@ e o que o `CVisionMapStrategyEngine` consome.
 from __future__ import annotations
 
 from VisionMap.python.backtest_compare import (
+    DEFAULT_EXIT_MODE,
+    DEFAULT_EXIT_VARIANT,
+    EXIT_MODES,
     HEUR_MAX_BARS_SINCE,
     HEUR_MAX_DIST_ATR,
     Signal,
@@ -34,7 +37,8 @@ from VisionMap.python.diag_exit import VARIANT_SPEC
 def heuristic_signal_at(builder, source, atr, i: int, *,
                         gates: tuple[str, ...] = (),
                         gate_ctxs: dict | None = None,
-                        exit_variant: str | None = None) -> Signal | None:
+                        exit_variant: str | None = DEFAULT_EXIT_VARIANT,
+                        exit_mode: str = DEFAULT_EXIT_MODE) -> Signal | None:
     """Sinal R1 da barra FECHADA `i`; `None` se nao ha setup nesta barra.
 
     `builder`/`source`/`atr` sao os mesmos objetos do backtest
@@ -48,13 +52,21 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
 
     `exit_variant` (D37, `diag_exit`): variante da saida condicionada
     (p50/tgt75/p75) — mesma regra/`_dist_exit` do
-    `backtest_compare.gen_mode_heuristic` (paridade testada). `None` =
-    saida de linha (comportamento original).
+    `backtest_compare.gen_mode_heuristic` (paridade testada). Default
+    `p50` (D38); `None` = sem spec (saida de linha quando `exit_mode`
+    nao aproveita).
+
+    `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"`` — mesma
+    semantica/`_make_signal` do backtest (paridade testada nos 2 modos
+    hibridos x p50/p75 x puro/gated). Default `hmin` (D38 promovido);
+    `exit_mode="linha"` = regra original.
     """
     if gates and gate_ctxs is None:
         raise ValueError(
             "gates exigem gate_ctxs pre-computado (build_gate_contexts, "
             "1x por run)")
+    if exit_mode not in EXIT_MODES:
+        raise ValueError(f"modo de saida desconhecido: {exit_mode!r}")
     if exit_variant is not None and exit_variant not in VARIANT_SPEC:
         raise ValueError(f"variante de saida desconhecida: {exit_variant!r}")
     atr_i = float(atr[i])
@@ -102,7 +114,8 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
         d, lv, z, _conf, _cs = max(below, key=lambda t: (t[3], t[0]))
         if _reaction(o, h, l, close, lv, +1, tol):
             sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id,
-                               exit_atr=_dist_exit(exit_variant, +1, z, _cs))
+                               exit_atr=_dist_exit(exit_variant, +1, z, _cs),
+                               exit_mode=exit_mode)
             if sig is not None:
                 sig.source = z.source
                 sig_z = z
@@ -112,7 +125,8 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
             d, lv, z, _conf, _cs = min(above, key=lambda t: (-t[3], t[0]))
             if _reaction(o, h, l, close, lv, -1, tol):
                 sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id,
-                                   exit_atr=_dist_exit(exit_variant, -1, z, _cs))
+                                   exit_atr=_dist_exit(exit_variant, -1, z, _cs),
+                                   exit_mode=exit_mode)
                 if sig is not None:
                     sig.source = z.source
                     sig_z = z

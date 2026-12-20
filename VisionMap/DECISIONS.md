@@ -1062,3 +1062,65 @@ MIN_N), geometria `exit_atr` + regra de linha intacta em
 paridade `exit_variant` nas 3 variantes x (puro, gated) em
 `test_signal_r1.py`, pass-through `exit_variant` no servico vivo;
 suite VisionMap verde.
+
+---
+
+## D38 - Saida hibrida hmin/p50: PROMOVIDA como default da R1
+
+**Data:** 2026-12-20  **Status:** decidido (usuario, na retomada)
+
+**Decisao:** o default de saida da R1 passa a ser o hibrido **hmin/p50**
+(SL = da linha, TP = o mais proximo entre a proxima linha e o alvo p50
+da tabela, com guarda MIN_RR=1,5). Wiring nos 4 pontos, paridade
+mantida: `DEFAULT_EXIT_MODE="hmin"`/`DEFAULT_EXIT_VARIANT="p50"` em
+`backtest_compare.py` consumidos por (1) CLI `--exit`/`--exit-variant`
+do backtest, (2) `gen_mode_heuristic`, (3)
+`signal_r1.heuristic_signal_at`, (4) `LiveFeatureService.r1_signal`.
+`--exit linha` continua disponivel (reversao = 1 flag) e a populacao de
+entradas NAO muda (o drop e sempre o da regra de linha); horizontais e
+zonas sem spec continuam saindo de linha por fallback.
+
+**Experimento** (spread 0,20, gates D36 `ma_cross,ltf`, 33.346 barras
+M15 2025-07-18 -> 2026-12-15, modo B-heuristica, criterio D24
+pre-registrado: netR > +37,29 · PF >= 1,45 · n >= 120 · maxDD <= 10,7):
+
+| Saida | n | WR | PF | netR | expect | maxDD | hold |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| linha (baseline) | 133 | 39,1% | 1,45 | +37,29 | 0,28 | 8,95 | 5,8 |
+| **hmin p50 (promovido)** | **133** | **39,8%** | **1,51** | **+41,50** | **0,31** | **7,07** | 5,8 |
+| hmin p75 | 133 | 39,1% | 1,45 | +37,29 | 0,28 | 8,95 | 5,8 |
+| hdist p50 | 119 | 36,1% | 1,53 | +40,95 | 0,34 | 10,69 | 6,9 |
+| hdist p75 | 98 | 32,7% | 1,40 | +27,23 | 0,28 | 10,69 | 9,2 |
+
+hmin/p50 passa nos 4 criterios e e **dominante sobre a linha em TODAS
+as metricas** com as mesmas entradas e mesmo SL (133 trades identicos,
+32 em diagonais = 8 zonas); hmin so encurta TP (nunca alonga), por isso
+o hold fica 5,8 e o maxDD cai 8,95 -> 7,07.
+
+**Fragilidade (registrada, decisao consciente):** o ganho inteiro
+(+4,21R) vem de **EXATAMENTE 1 trade dos 133** — flip de -1R (atingiria
+o SL) para +3,21R (saiu no alvo p50 antes); nos outros 31 trades de
+diagonal a proxima linha era mais proxima que o alvo p50 (guarda/min nao
+alteram nada). Selecao in-sample de 4 variantes = viés de multipla
+comparacao. O criterio pre-registrado passou, mas a evidencia e fina —
+monitorar; se o default nao se sustentar em amostra futura, reverter com
+`--exit linha`/`exit_mode="linha"`.
+
+**Alternativas rejeitadas:**
+- nao promover / INCONC (melhora = 1 trade, frágil, in-sample): perde
+  o unico candidato que passou no criterio com dominancia total sem
+  trocar entradas/SL — a fragilidade fica documentada + reversivel;
+- hdist (SL de linha + TP dist): falha n (119 < 120), maxDD 10,69
+  colado no teto e hold 5,8 -> 6,9 (a causa do D37 persiste no TP dist);
+- hmin p75: no-op (0 trades com TP diferente — alvo p75 nunca fica mais
+  perto que a proxima linha), identico a linha;
+- so opt-in no backtest (vivo continua linha): quebra a paridade
+  vivo/backtest (teste novo falharia) e o EA executaria outra saida que
+  a medida.
+
+**Validacao:** paridade hibrida 2 modos x p50/p75 x puro/gated (8) +
+pass-through vivo em `test_signal_r1.py`, geometria/guarda/fallback/
+populacao em `test_backtest_compare.py`, baselines de paridade explícitos
+com `exit_mode="linha"`; suítes VisionMap + PythonAI verdes antes do
+commit. Relatorios: `VisionMap/output/escala/bt_exit_*.md` (gitignored);
+detalhe em `Docs/status/HANDOFF-HIBRIDOS-D38-20261220.md`.

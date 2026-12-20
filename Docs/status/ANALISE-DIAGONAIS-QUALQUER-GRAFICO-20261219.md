@@ -194,3 +194,45 @@
   dataset EURUSD/M30 hoje.
 - Experimentos futuros só com pedido: híbrido (TP = min(linha, dist)),
   stop de linha + alvo dist, ou alvo como fração da próxima linha.
+
+### 7.5 Híbridos hmin/hdist (D38) — PROMOVIDO hmin/p50 (2026-12-20)
+
+- **Feito (Fase 1):** `EXIT_MODES` + `exit_mode` `{linha,dist,hmin,hdist}`
+  em `backtest_compare._make_signal`/`gen_mode_heuristic` (hmin = SL de
+  linha + TP = o mais próximo entre linha e dist; hdist = SL de linha +
+  TP de dist; guarda MIN_RR; população = linha por construção; sem spec =
+  fallback linha) + `signal_r1`/`live_features` pass-through; CLI `--exit`
+  4 escolhas. Testes: geometria/guarda/fallback/população + paridade
+  híbrida 2 modos × p50/p75 × puro/gated (8) + pass-through vivo.
+- **Backtest A/B (harness do D37: spread 0,20 · gates D36 · 33.346 barras
+  M15 2025-07-18 → 2026-12-15; critério D24 pré-registrado: netR > +37,29 ·
+  PF ≥ 1,45 · n ≥ 120 · maxDD ≤ 10,7):**
+
+| Saída | n | WR | PF | netR | expect | maxDD | hold |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| linha (baseline) | 133 | 39,1% | 1,45 | +37,29 | 0,28 | 8,95 | 5,8 |
+| **hmin p50** | **133** | **39,8%** | **1,51** | **+41,50** | **0,31** | **7,07** | 5,8 |
+| hmin p75 | 133 | 39,1% | 1,45 | +37,29 | 0,28 | 8,95 | 5,8 |
+| hdist p50 | 119 | 36,1% | 1,53 | +40,95 | 0,34 | 10,69 | 6,9 |
+| hdist p75 | 98 | 32,7% | 1,40 | +27,23 | 0,28 | 10,69 | 9,2 |
+
+- **Veredito: PROMOVER hmin/p50 como default da R1 (D38, decisão do
+  usuário na retomada).** Passa nos 4 critérios e é dominante sobre a
+  linha em todas as métricas com **as mesmas entradas e mesmo SL**
+  (133 trades idênticos; 32 em diagonais = 8 zonas). hmin/p75 = no-op
+  (0 TP diferentes); hdist p50 falha n (119 < 120) e hdist p75 falha
+  PF/netR/n.
+- **⚠ Fragilidade registrada:** o ganho inteiro (+4,21R) vem de
+  **exatamente 1 trade dos 133** — flip de −1R (atingiria o SL) para
+  +3,21R (saiu no alvo p50 antes); nos outros 31 de diagonal a próxima
+  linha era mais próxima. Seleção in-sample de 4 variantes = viés de
+  múltipla comparação. Monitorar; reversão = `--exit linha` /
+  `exit_mode="linha"`.
+- **Wiring:** `DEFAULT_EXIT_MODE="hmin"`/`DEFAULT_EXIT_VARIANT="p50"`
+  consumidos por CLI `--exit`, `gen_mode_heuristic`,
+  `heuristic_signal_at` e `r1_signal` (paridade mantida; baselines de
+  teste explícitos com `exit_mode="linha"`); 2 testes novos (default
+  promovido nos 2 lados + assinatura do serviço vivo).
+- **Suítes:** VisionMap **319 passed** + PythonAI **212 passed + 1
+  skipped**. Relatórios: `VisionMap/output/escala/bt_exit_*.md`
+  (gitignored); detalhe: `Docs/status/HANDOFF-HIBRIDOS-D38-20261220.md`.

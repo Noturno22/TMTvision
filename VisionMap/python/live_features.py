@@ -25,6 +25,10 @@ from VisionMap.python.feature_builder import (
     FeatureBuilder,
     map_context,
 )
+from VisionMap.python.backtest_compare import (
+    DEFAULT_EXIT_MODE,
+    DEFAULT_EXIT_VARIANT,
+)
 from VisionMap.python.heur_gates import (
     DEFAULT_HEUR_GATES,
     build_gate_contexts,
@@ -441,7 +445,8 @@ class LiveFeatureService:
         return ctxs
 
     def r1_signal(self, *, symbol: str, bar_time,
-                  exit_variant: str | None = None) -> dict | None:
+                  exit_variant: str | None = DEFAULT_EXIT_VARIANT,
+                  exit_mode: str = DEFAULT_EXIT_MODE) -> dict | None:
         """Sinal R1 da última barra FECHADA <= `bar_time`.
 
         Retorna o payload de `signal_r1.signal_payload` quando há setup,
@@ -452,7 +457,14 @@ class LiveFeatureService:
         garantida por teste de paridade.
 
         `exit_variant` (D37): variante da saida condicionada da R1
-        (p50/tgt75/p75, `diag_exit`); `None` = saida de linha (original).
+        (p50/tgt75/p75, `diag_exit`); default D38 = `p50`; `None` = sem
+        spec (saida de linha quando `exit_mode` nao aproveita).
+
+        `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"`` — modo da
+        saida da R1 (hibridos com guarda MIN_RR); default D38 = `hmin`
+        (promovido), `exit_mode="linha"` = regra original; modo invalido =
+        ValueError dentro do sinal -> `None` (mesmo tratamento de gate
+        indisponivel).
         """
         from VisionMap.python.signal_r1 import (
             heuristic_signal_at,
@@ -482,7 +494,8 @@ class LiveFeatureService:
                                       self._builder.atr14, i,
                                       gates=DEFAULT_HEUR_GATES,
                                       gate_ctxs=gate_ctxs,
-                                      exit_variant=exit_variant)
+                                      exit_variant=exit_variant,
+                                      exit_mode=exit_mode)
         except Exception:
             return None                    # gate indisponivel = sem sinal
         return signal_payload(sig)

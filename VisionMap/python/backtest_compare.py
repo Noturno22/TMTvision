@@ -62,6 +62,9 @@ MIN_RR = 1.5               # RR minimo da regra atual
 MAX_HOLD_BARS = 96         # time-stop ~24h de M15
 HEUR_MAX_DIST_ATR = 1.0    # zona a no max 1.0*ATR do preco (heuristica R1)
 HEUR_MAX_BARS_SINCE = 12   # toque nas ultimas 12 barras (heuristica R1)
+EXIT_MODES = ("linha", "dist", "hmin", "hdist")   # saidas da R1 (D37/D38)
+DEFAULT_EXIT_MODE = "hmin"       # D38: hmin/p50 promovido (usuario 2026-12-20)
+DEFAULT_EXIT_VARIANT = "p50"     # variante do modo hibrido/dist (D38)
 MODE_A = "A_fixo"
 MODE_B_ORACLE = "B_teto_oracle"
 MODE_B_HEUR = "B_heuristica"
@@ -143,15 +146,31 @@ def _tp_beyond(lines: list[float], entry: float, risk: float,
 
 def _make_signal(i: int, direction: int, level: float, close: float,
                  atr_i: float, lines: list[float], zone_id: str,
-                 exit_atr: tuple[float, float] | None = None) -> Signal | None:
-    """Signal de entrada; SL/TP por linha (default) ou por `exit_atr`.
+                 exit_atr: tuple[float, float] | None = None,
+                 exit_mode: str = "linha") -> Signal | None:
+    """Signal de entrada; SL/TP por linha (default), dist ou hibridos.
 
     `exit_atr = (target_atr, stop_atr)` (D37, `diag_exit`): alvo/stop em
-    múltiplos de ATR a partir do close da entrada, sem `_tp_beyond`/MIN_RR
-    (a distribuição decide o RR). Default (`None`) mantém a regra de linha:
-    SL = level ± SL_ATR_MULT*ATR, TP = 1ª linha além de MIN_RR*risk.
+    multiplos de ATR a partir do close da entrada.
+
+    `exit_mode` (D38):
+    - ``"linha"``: regra atual — SL = level ± SL_ATR_MULT*ATR, TP = 1a
+      linha alem de MIN_RR*risk (populacao baseline);
+    - ``"dist"``: SL/TP do `exit_atr` (sem `_tp_beyond`/MIN_RR, a
+      distribuicao decide o RR); sem spec (`None`) = fallback linha;
+    - ``"hmin"``: SL de linha + TP = o mais proximo entre linha e dist
+      (conserta "TP ignora a proxima linha" e "alvo longo trava");
+    - ``"hdist"``: SL de linha (stop curto 0,5–1,5 ATR) + TP de dist
+      (conserta stop longo 1,27/2,20 ATR da tabela).
+
+    Nos hibridos o TP so troca se passar na guarda MIN_RR (>= entry +
+    MIN_RR*risk no sentido do trade); senao mantem o TP de linha. A
+    populacao e a da regra de linha POR CONSTRUCAO: o drop e sempre o de
+    linha (n de entradas preservado).
     """
-    if exit_atr is not None:
+    if exit_mode not in EXIT_MODES:
+        raise ValueError(f"modo de saida desconhecido: {exit_mode!r}")
+    if exit_mode == "dist" and exit_atr is not None:
         target_atr, stop_atr = exit_atr
         if not (target_atr > 0 and stop_atr > 0):
             return None
@@ -162,6 +181,7 @@ def _make_signal(i: int, direction: int, level: float, close: float,
             entry_bar=i, direction=direction, level=level, zone_id=zone_id,
             entry=close, sl=sl, tp=tp, rr=target_atr / stop_atr,
         )
+    #-- linha: default e base dos hibridos --------------------------------
     if direction > 0:
         sl = level - SL_ATR_MULT * atr_i
         risk = close - sl
@@ -177,6 +197,18 @@ def _make_signal(i: int, direction: int, level: float, close: float,
         return None
     if direction < 0 and not (tp < close):
         return None
+    if exit_mode in ("hmin", "hdist") and exit_atr is not None:
+        target_atr, _stop_atr = exit_atr
+        if target_atr > 0:
+            tp_dist = close + direction * target_atr * atr_i
+            if exit_mode == "hmin":
+                tp_h = (min(tp, tp_dist) if direction > 0
+                        else max(tp, tp_dist))
+            else:
+                tp_h = tp_dist
+            need = close + direction * MIN_RR * risk
+            if (tp_h >= need) if direction > 0 else (tp_h <= need):
+                tp = tp_h
     return Signal(
         entry_bar=i, direction=direction, level=level, zone_id=zone_id,
         entry=close, sl=sl, tp=tp, rr=abs(tp - close) / risk,
@@ -319,7 +351,8 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                        builder: FeatureBuilder, *,
                        gates: tuple[str, ...] = (),
                        gate_ctxs: dict | None = None,
-                       exit_variant: str | None = None) -> list[Signal]:
+                       exit_variant: str | None = DEFAULT_EXIT_VARIANT,
+                       exit_mode: str = DEFAULT_EXIT_MODE) -> list[Signal]:
     """Causal (variante vencedora R1 do sweep 2): zona a <=1.0*ATR com
     toque recente (touch_count_50 >= 1, bars_since_touch <= 12) +
     confirmacao de vela de reacao na linha (`_reaction`).
@@ -332,10 +365,19 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
     `exit_variant` (D37, `diag_exit`): variante de saida condicionada
     (p50/tgt75/p75) para DIAGONAIS com célula calibrada; horizontais e
     células sem spec continuam com a saída de linha (população idêntica ao
-    baseline). `None` = saída de linha em tudo (comportamento original).
+    baseline). `None` = sem spec (saida de linha quando `exit_mode` nao
+    aproveita — no default D38 (`hmin`/`p50`) os hibridos usam o p50).
+
+    `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"`` — mesma
+    semantica de `_make_signal` (hibridos SL de linha + guarda MIN_RR,
+    populacao = linha por construcao). Default `hmin` (D38 promovido);
+    `exit_mode="linha"` = regra original. So a R1 usa a saida; os demais
+    modos continuam na regra de linha.
     """
     if gates and gate_ctxs is None:
         gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder)
+    if exit_mode not in EXIT_MODES:
+        raise ValueError(f"modo de saida desconhecido: {exit_mode!r}")
     if exit_variant is not None and exit_variant not in VARIANT_SPEC:
         raise ValueError(f"variante de saida desconhecida: {exit_variant!r}")
     n = len(m15)
@@ -385,7 +427,8 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
             d, lv, z, _conf, _cs = max(below, key=lambda t: (t[3], t[0]))
             if _reaction(o, h, l, c, lv, +1, tol):
                 sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id,
-                                   exit_atr=_dist_exit(exit_variant, +1, z, _cs))
+                                   exit_atr=_dist_exit(exit_variant, +1, z, _cs),
+                                   exit_mode=exit_mode)
                 if sig is not None:
                     sig.source = z.source
                     sig_z = z
@@ -395,7 +438,8 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                 d, lv, z, _conf, _cs = min(above, key=lambda t: (-t[3], t[0]))
                 if _reaction(o, h, l, c, lv, -1, tol):
                     sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id,
-                                       exit_atr=_dist_exit(exit_variant, -1, z, _cs))
+                                       exit_atr=_dist_exit(exit_variant, -1, z, _cs),
+                                       exit_mode=exit_mode)
                     if sig is not None:
                         sig.source = z.source
                         sig_z = z
@@ -731,22 +775,39 @@ def render_report(results: list[ModeResult], meta: dict,
     spread = float(meta.get("spread", 0.0) or 0.0)
     comm = float(meta.get("commission_r", 0.0) or 0.0)
     cost_on = spread > 0 or comm > 0
+    exit_mode = meta.get("exit", "linha")
+    exit_variant = meta.get("exit_variant")
+    if exit_mode == "linha":
+        saida_txt = (
+            f"> Saida: REGRAS DAS LINHAS em todos os modos: "
+            f"SL={SL_ATR_MULT}*ATR alem da zona, "
+            f"TP=1a linha alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} "
+            f"barras, 1 posicao por vez, SL vence empate na mesma barra.")
+    elif exit_mode == "dist":
+        saida_txt = (
+            f"> Saida: R1 (B-heuristica) com tabela D37 `--exit dist` "
+            f"variante {exit_variant} (alvo/stop em ATR do close, "
+            f"diagonais com célula calibrada; horizontais/sem spec = linha). "
+            f"Demais modos: linha (SL={SL_ATR_MULT}*ATR da zona, TP=1a linha "
+            f"alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} barras).")
+    else:  # hmin / hdist (D38)
+        tp_txt = ("o mais proximo entre a 1a linha alem de MIN_RR e o "
+                  "alvo da tabela" if exit_mode == "hmin"
+                  else "o alvo da tabela D37")
+        saida_txt = (
+            f"> Saida: R1 hibrida `--exit {exit_mode}` variante "
+            f"{exit_variant} (D38): SL = da linha ({SL_ATR_MULT}*ATR alem "
+            f"da zona, stop curto 0,5-1,5 ATR), TP = {tp_txt} com guarda "
+            f"MIN_RR (sem ela, TP de linha); diagonais com célula "
+            f"calibrada; horizontais/sem spec = linha; populacao = linha. "
+            f"Demais modos: linha (time-stop={MAX_HOLD_BARS} barras).")
     lines = [
         "# BACKTEST COMPARATIVO - VisionMap Fase 1",
         "",
         f"> Gerado: {meta['created_at']} periodo {meta['period_start']} -> "
         f"{meta['period_end']} | {meta['bars']} barras M15 | "
         f"warmup={meta['warmup']} | ZoneMap+grid (D6)",
-        (f"> Saida: REGRAS DAS LINHAS em todos os modos: "
-         f"SL={SL_ATR_MULT}*ATR alem da zona, "
-         f"TP=1a linha alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} "
-         f"barras, 1 posicao por vez, SL vence empate na mesma barra."
-         if meta.get("exit", "linha") == "linha" else
-         f"> Saida: R1 (B-heuristica) com tabela D37 `--exit dist` "
-         f"variante {meta.get('exit_variant')} (alvo/stop em ATR do close, "
-         f"diagonais com célula calibrada; horizontais/sem spec = linha). "
-         f"Demais modos: linha (SL={SL_ATR_MULT}*ATR da zona, TP=1a linha "
-         f"alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} barras)."),
+        saida_txt,
         (f"> Custos por trade: spread={spread} (preco) + comissao={comm} R "
          f"-> metricas LIQUIDAS" if cost_on else
          "> Custos: NENHUM (metricas brutas) - usar com spread real antes "
@@ -798,8 +859,10 @@ def render_report(results: list[ModeResult], meta: dict,
         "- Gates heur (AND na R1): "
         + (", ".join(meta.get("heur_gates") or []) or "nenhum (R1 pura)"),
         "- Saida da R1: "
-        + (f"tabela D37 dist/{meta.get('exit_variant')}"
-           if meta.get("exit") == "dist" else "linha (regra atual)"),
+        + ("linha (regra atual)" if exit_mode == "linha" else
+           f"tabela D37 dist/{exit_variant}" if exit_mode == "dist" else
+           f"hibrida {exit_mode}/{exit_variant} (SL de linha, TP com "
+           f"guarda MIN_RR)"),
     ]
 
     if sweep:
@@ -911,12 +974,15 @@ def main(argv=None) -> int:
     ap.add_argument("--heur-gate", default=",".join(DEFAULT_HEUR_GATES),
                     help="gates AND sobre a R1 (default D36: ma_cross,ltf); "
                          "vazio = R1 pura")
-    ap.add_argument("--exit", choices=("linha", "dist"), default="linha",
-                    help="saida da R1: linha = regra atual (SL da zona + "
-                         "1a linha alem de MIN_RR); dist = alvo/stop da "
-                         "tabela condicionada D37 (so diagonais)")
+    ap.add_argument("--exit", choices=EXIT_MODES, default=DEFAULT_EXIT_MODE,
+                    help="saida da R1 (default D38: hmin = SL de linha + TP "
+                         "min(linha,dist) com guarda MIN_RR); linha = regra "
+                         "original (SL da zona + 1a linha alem de MIN_RR); "
+                         "dist = alvo/stop da tabela condicionada D37 (so "
+                         "diagonais); hdist = SL de linha + TP dist com "
+                         "guarda MIN_RR (hibridos D38)")
     ap.add_argument("--exit-variant", choices=sorted(VARIANT_SPEC),
-                    default="p50",
+                    default=DEFAULT_EXIT_VARIANT,
                     help="variante da saida dist: p50 (alvo/stop p50), "
                          "tgt75 (alvo p75/stop p50), p75 (ambos p75)")
     ap.add_argument("--max-open", type=int, default=1,
@@ -959,7 +1025,7 @@ def main(argv=None) -> int:
     print(f"M15: {len(m15)} barras {m15.index[0]} -> {m15.index[-1]}",
           file=sys.stderr)
     cost = dict(spread=args.spread, commission_r=args.commission_r)
-    exit_variant = args.exit_variant if args.exit == "dist" else None
+    exit_variant = args.exit_variant if args.exit != "linha" else None
     gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder,
                                     m5=m5)
     signals = {
@@ -968,7 +1034,8 @@ def main(argv=None) -> int:
         MODE_B_ORACLE: gen_mode_oracle(m15, source, atr, n_label=args.n_label),
         MODE_B_HEUR: gen_mode_heuristic(m15, source, atr, builder,
                                         gates=gates, gate_ctxs=gate_ctxs,
-                                        exit_variant=exit_variant),
+                                        exit_variant=exit_variant,
+                                        exit_mode=args.exit),
     }
     cand_by_bar = None
     if not args.no_model:
@@ -1039,7 +1106,7 @@ def main(argv=None) -> int:
         "n_label_bars": args.n_label,
         "heur_gates": list(gates),
         "exit": args.exit,
-        "exit_variant": (args.exit_variant if args.exit == "dist"
+        "exit_variant": (args.exit_variant if args.exit != "linha"
                          else None),
         "max_open": max_open,
         "max_trades_per_day": int(args.max_trades_per_day),

@@ -11,6 +11,15 @@ Ground truth da Fase 0 (gate D2/D10):
   preço + 11 âncoras do eixo de datas de `magic/bigmap até 2030.png`
   (mapa-mãe do XAUUSD até 2030; medição 2026-12-18; fit s/px=224238.6,
   0.3853 px/dia ≈140.7 px/ano, resíduo máx 1.24px ≈0.5 dia).
+- Passo 2 (2026-12-20, `HANDOFF-VISIONMAP-DIAGONAIS-PASSO2-20261220.md`):
+  3 mapas de diagonais de `magic/diagonais/` — M5 (2 linhas), M15 (5) e
+  M30 (7) — com `REF_LEVELS_M5/M15/M30`, `TIME_ANCHORS_M5/M15/M30` e
+  `ROI_OVERRIDES` novos. Taxa do fit = 1.00 nos 3 (evidência OCR +
+  matching de string inteira + interpolação no handoff §3).
+- **Ordem dos needles importa:** o stem do M5 (`mapa estudi de reacao a
+  linhas`) é *prefixo* do stem do M15 (`... - continue`) — o needle do
+  M15 DEVE vir antes do M5 em `_MAP_DISPATCH`/`ROI_OVERRIDES` (match =
+  `needle in key`, primeira ocorrência vence).
 - `map_calibration(path)` devolve `(ref_levels, time_anchors)` por mapa;
   default = mapa principal.
 """
@@ -52,6 +61,25 @@ REF_LEVELS_BIGMAP = [
     2942.508, 2610.291, 2281.957, 2007.940,
 ]
 
+# Diagonais M5 (`mapa estudi de reacao a linhas.png`, 1275x536): 2 linhas
+# ref; fit y→preço a=-0.149977 step=25.721, 2/2 rate=1.00, max dy 0.00px.
+REF_LEVELS_M5 = [
+    3693.521, 3667.800,
+]
+
+# Diagonais M15 (`... - continue.png`, 1288x574): 5 linhas ref;
+# fit a=-0.250957 step=23.418, 5/5 rate=1.00, max dy 0.24px.
+REF_LEVELS_M15 = [
+    3722.430, 3693.521, 3667.684, 3646.684, 3626.645,
+]
+
+# Diagonais M30 (`1. XUUSD m30 - boas reaçõ es....png`, 1293x547): 7 linhas
+# ref; fit a=-0.399003 step=20.360, 7/7 rate=1.00, max dy 0.44px.
+REF_LEVELS_M30 = [
+    3745.732, 3727.363, 3693.521, 3667.365, 3646.684,
+    3626.645, 3608.050,
+]
+
 # Âncoras de tempo da aula (pixels medidos; caixas B1/B3/B4 centradas ±0.2 px).
 TIME_ANCHORS_XUUSD_AULA = [
     (53.0, "2026-11-09T00:00:00+00:00"),
@@ -66,12 +94,84 @@ TIME_ANCHORS_XUUSD_AULA = [
     (1132.0, "2026-11-25T00:00:00+00:00"),
 ]
 
+# Diagonais M5: px = centro da caixa/linha vertical do eixo de datas.
+# Validado contra dataset/XAUUSD_M15.csv: 92.5px/3h (gap 22:00h 61.5px = 24
+# barras M5 ✓); âncoras >2026-12-15 04:45 ficam fora do índice do dataset
+# (touch_audit._bar_position → None) e são puladas — sobram 4 válidas.
+TIME_ANCHORS_M5 = [
+    (214, "2026-12-14T18:00:00+00:00"),
+    (306.5, "2026-12-14T21:00:00+00:00"),
+    (368, "2026-12-15T00:00:00+00:00"),
+    (460, "2026-12-15T03:00:00+00:00"),
+    (552.5, "2026-12-15T06:00:00+00:00"),
+    (644.5, "2026-12-15T09:00:00+00:00"),
+    (738, "2026-12-15T12:00:00+00:00"),
+    (830, "2026-12-15T15:00:00+00:00"),
+    (922, "2026-12-15T18:00:00+00:00"),
+    (1014, "2026-12-15T21:00:00+00:00"),
+    (1107.5, "2026-12-16T00:00:00+00:00"),
+    (1196, "2026-12-16T03:00:00+00:00"),
+]
+
+# Diagonais M15: 40.5px/3h = 3.375 px/barra M15 ✓ (dataset seg–qui 92 barras,
+# sex 88, sáb 0, dom 4 abre 23:00 — eixo = índice de barra, fds ausente).
+TIME_ANCHORS_M15 = [
+    (101, "2026-12-14T13:30:00+00:00"),
+    (234, "2026-12-15T00:00:00+00:00"),
+    (274.5, "2026-12-15T03:00:00+00:00"),
+    (316.5, "2026-12-15T06:00:00+00:00"),
+    (358, "2026-12-15T09:00:00+00:00"),
+    (400.5, "2026-12-15T12:00:00+00:00"),
+    (442.5, "2026-12-15T15:00:00+00:00"),
+    (483.5, "2026-12-15T18:00:00+00:00"),
+    (553.5, "2026-12-16T00:00:00+00:00"),
+    (594.5, "2026-12-16T03:00:00+00:00"),
+    (636.5, "2026-12-16T06:00:00+00:00"),
+    (678, "2026-12-16T09:00:00+00:00"),
+    (720.5, "2026-12-16T12:00:00+00:00"),
+    (761.5, "2026-12-16T15:00:00+00:00"),
+    (803.5, "2026-12-16T18:00:00+00:00"),
+    (873, "2026-12-17T00:00:00+00:00"),
+    (914, "2026-12-17T03:00:00+00:00"),
+    (956, "2026-12-17T06:00:00+00:00"),
+    (998, "2026-12-17T09:00:00+00:00"),
+    (1039.5, "2026-12-17T12:00:00+00:00"),
+    (1081.5, "2026-12-17T15:00:00+00:00"),
+    (1123.5, "2026-12-17T18:00:00+00:00"),
+    (1165, "2026-12-17T21:00:00+00:00"),
+    (1207, "2026-12-18T00:00:00+00:00"),
+]
+
+# Diagonais M30: sem XAUUSD_M30.csv — gap inferido do M15 (597→825 = 92
+# barras sex × 2.478 = 228px ✓; 825+44×2.4565 ≈ 933 ≈ 934 primeira barra
+# dom 12/20 23:00 ✓; 1062→1142 = 32 barras (16h) = 80px ✓).
+TIME_ANCHORS_M30 = [
+    (62, "2026-12-09T07:00:00+00:00"),
+    (141, "2026-12-10T00:00:00+00:00"),
+    (254, "2026-12-11T00:00:00+00:00"),
+    (423.5, "2026-12-14T12:00:00+00:00"),
+    (597, "2026-12-16T00:00:00+00:00"),
+    (721, "2026-12-17T02:00:00+00:00"),
+    (825, "2026-12-18T00:00:00+00:00"),
+    (933, "2026-12-20T23:00:00+00:00"),
+    (1062, "2026-12-22T00:00:00+00:00"),
+    (1142, "2026-12-22T16:00:00+00:00"),
+]
+
 # Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
 # a linha vertical do professor (x=844, col_den=0.934) engana a borda direita;
 # gráfico real termina em x=1137 (gap 0.01 em 1138). Só (x0,y0,x1,y1) — y1=552
 # é estável (detectado igual com x1=843/1137/1190).
+# Passo 2: nas 3 diagonais detect_chart_roi FALHA (x1=74/99/1139); x1 = borda
+# direita real das linhas (onde começam os rótulos de preço): m5=1206,
+# m15=1223, m30=1230; y1 inclui a última linha ref sem pegar o eixo de tempo.
+# Validado: detect_horizontal_lines devolve EXATAMENTE as refs (nenhuma extra).
+# ORDEM: needle do M15 ANTES do M5 (stem do M5 é prefixo do M15 — §docstring).
 ROI_OVERRIDES = {
     "xuusd h1": (0, 0, 1137, 552),
+    "diagonais - continue": (0, 0, 1223, 550),
+    "mapa estudi de reacao a linhas": (0, 0, 1206, 507),
+    "m30": (0, 0, 1230, 504),
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
@@ -106,10 +206,16 @@ TIME_ANCHORS_BIGMAP = [
 ]
 
 # Dispatch por substring do stem (lowercase) — D16.
+# ORDEM: needle do M15 ("diagonais - continue") ANTES do M5 ("mapa estudi de
+# reacao a linhas") — o stem do M5 é prefixo do M15 e `needle in key` vence
+# pela primeira ocorrência (Passo 2, §docstring). "m30" é único.
 _MAP_DISPATCH = {
     "mapa big view": (REF_LEVELS_BIG_VIEW, TIME_ANCHORS_BIG_VIEW),
     "xuusd h1": (REF_LEVELS_XUUSD_AULA, TIME_ANCHORS_XUUSD_AULA),
     "bigmap": (REF_LEVELS_BIGMAP, TIME_ANCHORS_BIGMAP),
+    "diagonais - continue": (REF_LEVELS_M15, TIME_ANCHORS_M15),
+    "mapa estudi de reacao a linhas": (REF_LEVELS_M5, TIME_ANCHORS_M5),
+    "m30": (REF_LEVELS_M30, TIME_ANCHORS_M30),
 }
 
 

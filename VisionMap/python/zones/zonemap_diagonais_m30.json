@@ -1,0 +1,1030 @@
+{
+  "$schema": "visionmap.zonemap.v1",
+  "version": 1,
+  "source": "magic\\diagonais\\1. XUUSD m30 - boas reações ( marce todos os toque em diagonais e aprenda as reacoes.png",
+  "created_at": "2026-12-20T08:56:05.798013Z",
+  "image_size": {
+    "w": 1293,
+    "h": 547
+  },
+  "roi": {
+    "x0": 0,
+    "y0": 0,
+    "x1": 1230,
+    "y1": 504
+  },
+  "chart_center": {
+    "pixel_x": 260.3,
+    "left": "passado",
+    "right": "futuro",
+    "vertical": null
+  },
+  "price_scale": {
+    "min": 3604.9659,
+    "max": 3806.0632,
+    "step": 20.36,
+    "y_top": 0,
+    "y_bottom": 504,
+    "a": -0.399003,
+    "b": 3806.0632
+  },
+  "time_range": {
+    "start": "2026-12-08T07:24:38.847728Z",
+    "end": "2026-12-23T23:08:51.744887Z"
+  },
+  "time_scale": {
+    "start": "2026-12-08T07:24:38.847728Z",
+    "end": "2026-12-23T23:08:51.744887Z",
+    "x_left": 0,
+    "x_right": 1230,
+    "step_px": 367.0,
+    "step_bars": 448.4392
+  },
+  "horizontals": [
+    {
+      "id": "H0",
+      "price": 3745.814,
+      "pixel_y": 151.0,
+      "support_px": 1225,
+      "confidence": 0.995
+    },
+    {
+      "id": "H1",
+      "price": 3727.26,
+      "pixel_y": 197.5,
+      "support_px": 1225,
+      "confidence": 0.995
+    },
+    {
+      "id": "H2",
+      "price": 3693.544,
+      "pixel_y": 282.0,
+      "support_px": 1225,
+      "confidence": 0.995
+    },
+    {
+      "id": "H3",
+      "price": 3667.21,
+      "pixel_y": 348.0,
+      "support_px": 1225,
+      "confidence": 0.995
+    },
+    {
+      "id": "H4",
+      "price": 3646.861,
+      "pixel_y": 399.0,
+      "support_px": 1225,
+      "confidence": 0.995
+    },
+    {
+      "id": "H5",
+      "price": 3626.712,
+      "pixel_y": 449.5,
+      "support_px": 1225,
+      "confidence": 0.995
+    },
+    {
+      "id": "H6",
+      "price": 3607.958,
+      "pixel_y": 496.5,
+      "support_px": 1225,
+      "confidence": 0.995
+    }
+  ],
+  "verticals": [
+    {
+      "id": "V0",
+      "time": "2026-12-09T02:11:51.492586Z",
+      "pixel_x": 61.5,
+      "support_px": 473,
+      "confidence": 0.937
+    },
+    {
+      "id": "V1",
+      "time": "2026-12-13T18:18:26.817542Z",
+      "pixel_x": 428.5,
+      "support_px": 497,
+      "confidence": 0.984
+    },
+    {
+      "id": "V2",
+      "time": "2026-12-17T11:21:15.665577Z",
+      "pixel_x": 720.0,
+      "support_px": 500,
+      "confidence": 0.99
+    },
+    {
+      "id": "V3",
+      "time": "2026-12-22T20:06:46.719359Z",
+      "pixel_x": 1141.5,
+      "support_px": 500,
+      "confidence": 0.99
+    }
+  ],
+  "diagonals": [
+    {
+      "id": "D0",
+      "anchor": "bot",
+      "anchor_point": {
+        "x": 285.0,
+        "y": 299.0
+      },
+      "from": {
+        "x": 285.0,
+        "y": 299.0
+      },
+      "to": {
+        "x": 295.0,
+        "y": 224.0
+      },
+      "ratio": 4.0,
+      "ratio_estimated": false,
+      "angle_deg": -75.96,
+      "support_px": 76,
+      "confidence": 0.82
+    },
+    {
+      "id": "D1",
+      "anchor": "bot",
+      "anchor_point": {
+        "x": 296.0,
+        "y": 266.0
+      },
+      "from": {
+        "x": 296.0,
+        "y": 266.0
+      },
+      "to": {
+        "x": 309.0,
+        "y": 169.0
+      },
+      "ratio": 4.0,
+      "ratio_estimated": false,
+      "angle_deg": -75.96,
+      "support_px": 98,
+      "confidence": 0.718
+    },
+    {
+      "id": "D2",
+      "anchor": "bot",
+      "anchor_point": {
+        "x": 20.0,
+        "y": 127.0
+      },
+      "from": {
+        "x": 20.0,
+        "y": 127.0
+      },
+      "to": {
+        "x": 125.0,
+        "y": 5.0
+      },
+      "ratio": 0.5,
+      "ratio_estimated": false,
+      "angle_deg": -26.57,
+      "support_px": 161,
+      "confidence": 0.6
+    },
+    {
+      "id": "D3",
+      "anchor": "bot",
+      "anchor_point": {
+        "x": 6.2,
+        "y": 480.5
+      },
+      "from": {
+        "x": 6.2,
+        "y": 480.5
+      },
+      "to": {
+        "x": 1031.1,
+        "y": 3.1
+      },
+      "ratio": 0.25,
+      "ratio_estimated": false,
+      "angle_deg": -14.04,
+      "support_px": 1131,
+      "confidence": 0.981
+    },
+    {
+      "id": "D4",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 344.0,
+        "y": 199.0
+      },
+      "from": {
+        "x": 344.0,
+        "y": 199.0
+      },
+      "to": {
+        "x": 448.0,
+        "y": 321.0
+      },
+      "ratio": 0.5,
+      "ratio_estimated": false,
+      "angle_deg": 26.57,
+      "support_px": 160,
+      "confidence": 0.688
+    },
+    {
+      "id": "D5",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 798.0,
+        "y": 237.0
+      },
+      "from": {
+        "x": 798.0,
+        "y": 237.0
+      },
+      "to": {
+        "x": 850.2,
+        "y": 338.4
+      },
+      "ratio": 1.0,
+      "ratio_estimated": false,
+      "angle_deg": 45.0,
+      "support_px": 114,
+      "confidence": 0.811
+    },
+    {
+      "id": "D6",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 798.5,
+        "y": 220.7
+      },
+      "from": {
+        "x": 798.5,
+        "y": 220.7
+      },
+      "to": {
+        "x": 897.1,
+        "y": 433.5
+      },
+      "ratio": 1.0,
+      "ratio_estimated": false,
+      "angle_deg": 45.0,
+      "support_px": 235,
+      "confidence": 0.722
+    },
+    {
+      "id": "D7",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 571.9,
+        "y": 203.7
+      },
+      "from": {
+        "x": 571.9,
+        "y": 203.7
+      },
+      "to": {
+        "x": 690.1,
+        "y": 459.0
+      },
+      "ratio": 1.0,
+      "ratio_estimated": false,
+      "angle_deg": 45.0,
+      "support_px": 281,
+      "confidence": 0.607
+    },
+    {
+      "id": "D8",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 620.0,
+        "y": 291.9
+      },
+      "from": {
+        "x": 620.0,
+        "y": 291.9
+      },
+      "to": {
+        "x": 672.0,
+        "y": 409.0
+      },
+      "ratio": 1.0,
+      "ratio_estimated": false,
+      "angle_deg": 45.0,
+      "support_px": 128,
+      "confidence": 0.944
+    },
+    {
+      "id": "D9",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 635.0,
+        "y": 350.0
+      },
+      "from": {
+        "x": 635.0,
+        "y": 350.0
+      },
+      "to": {
+        "x": 688.2,
+        "y": 475.1
+      },
+      "ratio": 1.0,
+      "ratio_estimated": false,
+      "angle_deg": 45.0,
+      "support_px": 136,
+      "confidence": 0.686
+    },
+    {
+      "id": "D10",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 855.0,
+        "y": 322.0
+      },
+      "from": {
+        "x": 855.0,
+        "y": 322.0
+      },
+      "to": {
+        "x": 896.0,
+        "y": 425.0
+      },
+      "ratio": 1.0,
+      "ratio_estimated": false,
+      "angle_deg": 45.0,
+      "support_px": 111,
+      "confidence": 0.821
+    },
+    {
+      "id": "D11",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 195.4,
+        "y": 41.1
+      },
+      "from": {
+        "x": 195.4,
+        "y": 41.1
+      },
+      "to": {
+        "x": 270.4,
+        "y": 411.9
+      },
+      "ratio": 2.0,
+      "ratio_estimated": false,
+      "angle_deg": 63.43,
+      "support_px": 378,
+      "confidence": 0.821
+    },
+    {
+      "id": "D12",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 214.0,
+        "y": 163.0
+      },
+      "from": {
+        "x": 214.0,
+        "y": 163.0
+      },
+      "to": {
+        "x": 235.0,
+        "y": 270.0
+      },
+      "ratio": 2.0,
+      "ratio_estimated": false,
+      "angle_deg": 63.43,
+      "support_px": 109,
+      "confidence": 0.75
+    },
+    {
+      "id": "D13",
+      "anchor": "top",
+      "anchor_point": {
+        "x": 434.0,
+        "y": 238.7
+      },
+      "from": {
+        "x": 434.0,
+        "y": 238.7
+      },
+      "to": {
+        "x": 453.7,
+        "y": 378.9
+      },
+      "ratio": 4.0,
+      "ratio_estimated": false,
+      "angle_deg": 75.96,
+      "support_px": 142,
+      "confidence": 0.896
+    }
+  ],
+  "zones": [],
+  "validation": {
+    "ref_levels_matched": 7,
+    "ref_levels_total": 7,
+    "match_rate": 1.0,
+    "passed": true,
+    "discarded_candidates": 0
+  },
+  "nodes": [
+    {
+      "id": "N0",
+      "pixel_x": 713.6,
+      "pixel_y": 151.0,
+      "price": 3745.814,
+      "time": "2026-12-17T09:23:38.559443200Z",
+      "lines": [
+        "H0",
+        "D3"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N1",
+      "pixel_x": 217.6,
+      "pixel_y": 151.0,
+      "price": 3745.814,
+      "time": "2026-12-11T01:53:29.294234624Z",
+      "lines": [
+        "H0",
+        "D11"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N2",
+      "pixel_x": 305.2,
+      "pixel_y": 197.5,
+      "price": 3727.26,
+      "time": "2026-12-12T04:38:11.180207872Z",
+      "lines": [
+        "H1",
+        "D1"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N3",
+      "pixel_x": 613.8,
+      "pixel_y": 197.5,
+      "price": 3727.26,
+      "time": "2026-12-16T02:53:56.016340736Z",
+      "lines": [
+        "H1",
+        "D3"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N4",
+      "pixel_x": 227.0,
+      "pixel_y": 197.5,
+      "price": 3727.26,
+      "time": "2026-12-11T04:45:52.513858304Z",
+      "lines": [
+        "H1",
+        "D11"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N5",
+      "pixel_x": 220.8,
+      "pixel_y": 197.5,
+      "price": 3727.26,
+      "time": "2026-12-11T02:51:04.677552128Z",
+      "lines": [
+        "H1",
+        "D12"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N6",
+      "pixel_x": 287.3,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-11T23:09:51.115145984Z",
+      "lines": [
+        "H2",
+        "D0"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N7",
+      "pixel_x": 432.3,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-13T19:28:58.706831872Z",
+      "lines": [
+        "H2",
+        "D3"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N8",
+      "pixel_x": 414.8,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-13T14:06:31.313383424Z",
+      "lines": [
+        "H2",
+        "D4"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N9",
+      "pixel_x": 821.2,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-18T18:15:29.365402880Z",
+      "lines": [
+        "H2",
+        "D5"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N10",
+      "pixel_x": 826.9,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-18T20:00:38.909450752Z",
+      "lines": [
+        "H2",
+        "D6"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N11",
+      "pixel_x": 608.2,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-16T01:11:14.103144704Z",
+      "lines": [
+        "H2",
+        "D7"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N12",
+      "pixel_x": 244.1,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-11T09:59:08.257045504Z",
+      "lines": [
+        "H2",
+        "D11"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N13",
+      "pixel_x": 440.1,
+      "pixel_y": 282.0,
+      "price": 3693.544,
+      "time": "2026-12-13T21:50:47.317571840Z",
+      "lines": [
+        "H2",
+        "D13"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N14",
+      "pixel_x": 290.7,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-12T00:11:58.323073536Z",
+      "lines": [
+        "H3",
+        "D3"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N15",
+      "pixel_x": 857.5,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-19T05:21:09.189394432Z",
+      "lines": [
+        "H3",
+        "D6"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N16",
+      "pixel_x": 638.7,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-16T10:31:18.170991872Z",
+      "lines": [
+        "H3",
+        "D7"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N17",
+      "pixel_x": 644.9,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-16T12:25:00.100296192Z",
+      "lines": [
+        "H3",
+        "D8"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N18",
+      "pixel_x": 865.3,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-19T07:45:19.114337024Z",
+      "lines": [
+        "H3",
+        "D10"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N19",
+      "pixel_x": 257.5,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-11T14:03:48.955866112Z",
+      "lines": [
+        "H3",
+        "D11"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N20",
+      "pixel_x": 449.4,
+      "pixel_y": 348.0,
+      "price": 3667.21,
+      "time": "2026-12-14T00:40:45.984382720Z",
+      "lines": [
+        "H3",
+        "D13"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N21",
+      "pixel_x": 181.2,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-10T14:45:11.662896640Z",
+      "lines": [
+        "H4",
+        "D3"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N22",
+      "pixel_x": 881.1,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-19T12:34:16.223896064Z",
+      "lines": [
+        "H4",
+        "D6"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N23",
+      "pixel_x": 662.3,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-16T17:44:04.950692096Z",
+      "lines": [
+        "H4",
+        "D7"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N24",
+      "pixel_x": 667.6,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-16T19:20:05.750274048Z",
+      "lines": [
+        "H4",
+        "D8"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N25",
+      "pixel_x": 655.8,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-16T15:45:15.274802944Z",
+      "lines": [
+        "H4",
+        "D9"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N26",
+      "pixel_x": 885.7,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-19T13:57:24.453416448Z",
+      "lines": [
+        "H4",
+        "D10"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N27",
+      "pixel_x": 267.8,
+      "pixel_y": 399.0,
+      "price": 3646.861,
+      "time": "2026-12-11T17:12:53.132227584Z",
+      "lines": [
+        "H4",
+        "D11"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N28",
+      "pixel_x": 72.8,
+      "pixel_y": 449.5,
+      "price": 3626.711,
+      "time": "2026-12-09T05:38:05.460172288Z",
+      "lines": [
+        "H5",
+        "D3"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N29",
+      "pixel_x": 685.7,
+      "pixel_y": 449.5,
+      "price": 3626.711,
+      "time": "2026-12-17T00:52:37.154120704Z",
+      "lines": [
+        "H5",
+        "D7"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N30",
+      "pixel_x": 677.3,
+      "pixel_y": 449.5,
+      "price": 3626.711,
+      "time": "2026-12-16T22:18:52.395892992Z",
+      "lines": [
+        "H5",
+        "D9"
+      ],
+      "kinds": [
+        "H",
+        "D"
+      ]
+    },
+    {
+      "id": "N31",
+      "pixel_x": 61.5,
+      "pixel_y": 78.8,
+      "price": 3774.629,
+      "time": "2026-12-09T02:11:51.492585984Z",
+      "lines": [
+        "V0",
+        "D2"
+      ],
+      "kinds": [
+        "V",
+        "D"
+      ]
+    },
+    {
+      "id": "N32",
+      "pixel_x": 61.5,
+      "pixel_y": 454.7,
+      "price": 3624.62,
+      "time": "2026-12-09T02:11:51.492585984Z",
+      "lines": [
+        "V0",
+        "D3"
+      ],
+      "kinds": [
+        "V",
+        "D"
+      ]
+    },
+    {
+      "id": "N33",
+      "pixel_x": 428.5,
+      "pixel_y": 283.8,
+      "price": 3692.829,
+      "time": "2026-12-13T18:18:27.926128640Z",
+      "lines": [
+        "V1",
+        "D3"
+      ],
+      "kinds": [
+        "V",
+        "D"
+      ]
+    },
+    {
+      "id": "N34",
+      "pixel_x": 428.5,
+      "pixel_y": 298.1,
+      "price": 3687.11,
+      "time": "2026-12-13T18:18:27.926128640Z",
+      "lines": [
+        "V1",
+        "D4"
+      ],
+      "kinds": [
+        "V",
+        "D"
+      ]
+    },
+    {
+      "id": "N35",
+      "pixel_x": 720.0,
+      "pixel_y": 148.0,
+      "price": 3747.006,
+      "time": "2026-12-17T11:21:15.665577216Z",
+      "lines": [
+        "V2",
+        "D3"
+      ],
+      "kinds": [
+        "V",
+        "D"
+      ]
+    },
+    {
+      "id": "N36",
+      "pixel_x": 419.8,
+      "pixel_y": 287.9,
+      "price": 3691.204,
+      "time": "2026-12-13T15:38:10.223698432Z",
+      "lines": [
+        "D3",
+        "D4"
+      ],
+      "kinds": [
+        "D",
+        "D"
+      ]
+    },
+    {
+      "id": "N37",
+      "pixel_x": 577.0,
+      "pixel_y": 214.6,
+      "price": 3720.422,
+      "time": "2026-12-15T15:39:36.230193920Z",
+      "lines": [
+        "D3",
+        "D7"
+      ],
+      "kinds": [
+        "D",
+        "D"
+      ]
+    },
+    {
+      "id": "N38",
+      "pixel_x": 260.3,
+      "pixel_y": 362.1,
+      "price": 3661.574,
+      "time": "2026-12-11T14:56:10.809290496Z",
+      "lines": [
+        "D3",
+        "D11"
+      ],
+      "kinds": [
+        "D",
+        "D"
+      ]
+    },
+    {
+      "id": "N39",
+      "pixel_x": 445.1,
+      "pixel_y": 317.6,
+      "price": 3679.348,
+      "time": "2026-12-13T23:22:25.134878208Z",
+      "lines": [
+        "D4",
+        "D13"
+      ],
+      "kinds": [
+        "D",
+        "D"
+      ]
+    }
+  ]
+}

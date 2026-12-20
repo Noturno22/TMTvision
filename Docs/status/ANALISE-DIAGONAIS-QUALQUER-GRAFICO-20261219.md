@@ -236,3 +236,50 @@
 - **Suítes:** VisionMap **319 passed** + PythonAI **212 passed + 1
   skipped**. Relatórios: `VisionMap/output/escala/bt_exit_*.md`
   (gitignored); detalhe: `Docs/status/HANDOFF-HIBRIDOS-D38-20261220.md`.
+
+### 7.6 Scale-out 50/50 (D40) — FERRAMENTA, default segue hmin/p50 (2026-12-20)
+
+- **Diagnostico do gap (passo 1):** nos 31 trades com spec da janela de
+  referencia, o alvo dist fica **p50 = +1,69 ATR** mais longe que a
+  proxima linha (razao dist/linha p50 = 1,91x); so 1/31 fica mais perto.
+  Guarda MIN_RR passa 31/31 (nao e o limitante — e a distancia). A
+  troca efetiva do hmin naquele mapa = **1 trade** (bar 32758, flip
+  sl->tp, +4,21R). Os 133 trades estao todos em 2026-11-25 -> 2026-12-15
+  = janela do zonemap_ref; a selecao das 4 variantes do D37/D38 foi em
+  **21 dias**.
+- **OOS bigmap (passo 2, `--zonemap zonemap_bigmap.json`, janela
+  2022-09 -> 2029-04, independente da selecao):**
+
+| saida | n | WR | PF | netR | maxDD |
+|---|---:|---:|---:|---:|---:|
+| linha | 461 | 12,8% | 0,94 | -24,21 | 64,76 |
+| hmin/p50 | 468 | 15,0% | 1,00 | **+0,97** | 63,61 |
+| scale | 461 | 15,2% | 0,98 | -8,90 | **61,46** |
+
+  Flips linha->hmin (459 comuns): 129 com TP diferente (vs 1/131 no ref)
+  — 13 `sl->tp` (+~60R) vs 9 capados `time->tp` (-~33R), liquido +25R.
+  **hmin >= linha nos 2 mapas**, mas no bigmap os dois ~ breakeven e a
+  tabela p50 foi calibrada nos episodios do proprio bigmap (meio
+  in-sample) — ressalva.
+- **Scale-out 50/50 (passo 3, D40):** SL de linha; 50% fecha no
+  TP1 = min(linha, dist) com guarda MIN_RR; 50% segue com o MESMO SL ate
+  TP2 = linha; sem spec/dist>=linha/guarda falha -> saida unica de linha.
+  Um `Trade` por posicao (media ponderada, custo 1x, `reason` `tp+tp`/
+  `tp+sl`/...); posicao ocupa `max_open` ate a perna final; SL vence
+  empate na mesma barra.
+
+| mapa | n | WR | PF | netR | maxDD |
+|---|---:|---:|---:|---:|---:|
+| ref (133) scale | 133 | **39,9%** | 1,48 | +39,40 | 7,07 |
+| bigmap (461) scale | 461 | **15,2%** | 0,98 | -8,90 | **61,46** |
+
+  Sintese: scale = **mais vencedores** (WR +0,8pp ref / +2,4pp bigmap) e
+  melhor DD; netR fica entre linha e hmin nos 2 mapas (**hmin segue
+  lider em netR**). Por isso D40 = ferramenta, nao default.
+- **Code:** `EXIT_MODES += "scale"`, `Signal.tp2`, ramo `_make_signal`,
+  `simulate` com slots/legs, CLI `--exit scale`; `signal_r1` so
+  docstring (vivo usa so `tp`=TP1 ate wiring de saida parcial); 7
+  testes novos, **suite VisionMap 333 passed**. Relatorios
+  `VisionMap/output/escala/bt_exit_scale_ref.md` e
+  `oos_bigmap_scale.md` (gitignored); detalhe:
+  `Docs/status/HANDOFF-SCALEOUT-D38-20261220.md`.

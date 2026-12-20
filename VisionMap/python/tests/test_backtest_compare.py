@@ -451,3 +451,143 @@ def test_gen_mode_heuristic_rejects_unknown_exit_variant():
     with pytest.raises(ValueError):
         _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
                      exit_mode="xxx")
+
+
+#-- scale-out 50/50 (D38 passo 3) ----------------------------------------------
+def _set_bar(m15, i, *, high=None, low=None, close=None):
+    if high is not None:
+        m15.iat[i, 1] = float(high)
+    if low is not None:
+        m15.iat[i, 2] = float(low)
+    if close is not None:
+        m15.iat[i, 3] = float(close)
+
+
+def _scale_signal(entry_bar=60):
+    """buy: entry 2000, SL 1994 (risco 6), TP1=2015 (dist 1,5 ATR),
+    TP2=2030 (linha). Guarda MIN_RR: need=2009 <= 2015."""
+    return _make_signal(entry_bar, +1, 1999.0, 2000.0, 10.0, [2030.0], "z1",
+                        exit_atr=(1.5, 1.0), exit_mode="scale")
+
+
+def test_make_signal_scale_sets_split_targets():
+    """scale: TP1 = dist mais perto (50%), TP2 = linha (50%), SL de linha."""
+    # buy: linha 3700 (longe) x dist 4,0397 ATR = 3640,397 (mais perto)
+    sig = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3700.0], "z1",
+                       exit_atr=(4.0397, 1.2675), exit_mode="scale")
+    assert sig is not None
+    assert sig.sl == pytest.approx(3599.0 - 0.5 * 10.0)      # SL de linha
+    assert sig.tp == pytest.approx(3600.0 + 4.0397 * 10.0)   # TP1 = dist
+    assert sig.tp2 == pytest.approx(3700.0)                  # TP2 = linha
+    assert sig.rr == pytest.approx((3640.397 - 3600.0) / 6.0)
+
+    # sell espelhado: dist 3559,603 mais perto que a linha 3500
+    sig2 = _make_signal(60, -1, 3601.0, 3600.0, 10.0, [3500.0], "z1",
+                        exit_atr=(4.0397, 1.2675), exit_mode="scale")
+    assert sig2 is not None
+    assert sig2.sl == pytest.approx(3601.0 + 0.5 * 10.0)
+    assert sig2.tp == pytest.approx(3600.0 - 4.0397 * 10.0)
+    assert sig2.tp2 == pytest.approx(3500.0)
+
+
+def test_make_signal_scale_degrades_to_line():
+    """Sem split quando: dist >= linha, guarda MIN_RR falha ou sem spec."""
+    # dist (3640,397) mais longe que a linha (3635) -> saida unica
+    sig = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                       exit_atr=(4.0397, 1.2675), exit_mode="scale")
+    assert sig is not None
+    assert sig.tp == pytest.approx(3635.0)
+    assert sig.tp2 == 0.0
+
+    # guarda MIN_RR falha (tp_dist 3605 < need 3609) -> mantem linha
+    sig2 = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3700.0], "z1",
+                        exit_atr=(0.5, 1.2675), exit_mode="scale")
+    assert sig2 is not None
+    assert sig2.tp == pytest.approx(3700.0)
+    assert sig2.tp2 == 0.0
+
+    # sem spec (None) = identico a linha (populacao preservada)
+    linha = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1")
+    sem_spec = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                            exit_mode="scale")
+    assert (sem_spec.sl, sem_spec.tp, sem_spec.tp2) == (linha.sl, linha.tp, 0.0)
+
+    # sem linha alem de MIN_RR: linha dropa -> scale dropa junto
+    assert _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3605.0], "z1",
+                        exit_atr=(4.0397, 1.2675),
+                        exit_mode="scale") is None
+
+
+def test_simulate_scale_out_split_then_far_tp():
+    """50% fecha no TP1 (barra 63), 50% no TP2 (barra 64): 1 trade."""
+    m15 = _make_m15(120, start=2000.0)
+    _set_bar(m15, 63, high=2016.0)   # atinge TP1 (2015), nao TP2
+    _set_bar(m15, 64, high=2031.0)   # atinge TP2 (2030)
+    sig = _scale_signal()
+    assert sig.tp == pytest.approx(2015.0) and sig.tp2 == pytest.approx(2030.0)
+    res = simulate(MODE_B_HEUR, [sig], m15)
+    assert res.n_trades == 1
+    t = res.trades[0]
+    # r = 0.5*(15/6) + 0.5*(30/6) = 1.25 + 2.50
+    assert t.r == pytest.approx(3.75)
+    assert t.reason == "tp+tp"
+    assert t.exit_bar == 64
+    assert t.exit_price == pytest.approx(0.5 * 2015.0 + 0.5 * 2030.0)
+
+    # custo cobrado UMA unica vez (nao por perna)
+    net = simulate(MODE_B_HEUR, [sig], m15, spread=1.2)
+    cost = 1.2 / 6.0
+    assert net.trades[0].cost_r == pytest.approx(cost)
+    assert net.trades[0].r_net == pytest.approx(3.75 - cost)
+
+
+def test_simulate_scale_out_partial_then_sl():
+    """Depois do TP1, o SL original fecha o resto (50%): trade ainda positivo."""
+    m15 = _make_m15(120, start=2000.0)
+    _set_bar(m15, 63, high=2016.0)   # parcial no TP1
+    _set_bar(m15, 65, low=1990.0)    # SL (1994) no resto
+    res = simulate(MODE_B_HEUR, [_scale_signal()], m15)
+    assert res.n_trades == 1
+    t = res.trades[0]
+    # r = 0.5*(15/6) + 0.5*(-6/6) = 1.25 - 0.50 = +0.75 (vencedor)
+    assert t.r == pytest.approx(0.75)
+    assert t.reason == "tp+sl"
+    assert t.exit_bar == 65
+    assert t.r_net > 0
+
+
+def test_simulate_scale_out_partial_then_time():
+    """Depois do TP1, sem TP2: time-stop fecha o resto (50%)."""
+    m15 = _make_m15(200, start=2000.0)
+    _set_bar(m15, 63, high=2016.0)   # parcial no TP1
+    # barras 64.. nao atingem TP2 (2030) nem SL (1994); time em 60+96=156
+    res = simulate(MODE_B_HEUR, [_scale_signal()], m15)
+    assert res.n_trades == 1
+    t = res.trades[0]
+    # r = 0.5*(15/6) + 0.5*(2000-2000)/6 = 1.25
+    assert t.r == pytest.approx(1.25)
+    assert t.reason == "tp+time"
+    assert t.exit_bar == 156
+
+
+def test_simulate_scale_out_same_bar_both_targets():
+    """Barra cobre TP1 e TP2: as 2 pernas fecham na mesma barra."""
+    m15 = _make_m15(120, start=2000.0)
+    _set_bar(m15, 63, high=2031.0)   # TP1 (2015) e TP2 (2030) na mesma barra
+    res = simulate(MODE_B_HEUR, [_scale_signal()], m15)
+    assert res.n_trades == 1
+    t = res.trades[0]
+    assert t.r == pytest.approx(3.75)
+    assert t.reason == "tp+tp"
+    assert t.exit_bar == 63
+
+
+def test_simulate_scale_out_sl_wins_same_bar_as_tp1():
+    """Regra do repo: SL vence o empate na mesma barra (fecha 100% no SL)."""
+    m15 = _make_m15(120, start=2000.0)
+    _set_bar(m15, 63, high=2016.0, low=1990.0)  # TP1 e SL na mesma barra
+    res = simulate(MODE_B_HEUR, [_scale_signal()], m15)
+    assert res.n_trades == 1
+    t = res.trades[0]
+    assert t.reason == "sl"
+    assert t.r == pytest.approx(-1.0)

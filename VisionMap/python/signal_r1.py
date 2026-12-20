@@ -56,10 +56,12 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
     `p50` (D38); `None` = sem spec (saida de linha quando `exit_mode`
     nao aproveita).
 
-    `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"`` — mesma
+    `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"|"scale"`` — mesma
     semantica/`_make_signal` do backtest (paridade testada nos 2 modos
     hibridos x p50/p75 x puro/gated). Default `hmin` (D38 promovido);
-    `exit_mode="linha"` = regra original.
+    `exit_mode="linha"` = regra original. `scale` (passo 3) seta
+    `Signal.tp2` (2a perna) — o simulate e quem divide em 50/50; o vivo
+    usa so `tp` (TP1) ate o wiring de saida parcial.
     """
     if gates and gate_ctxs is None:
         raise ValueError(

@@ -1172,3 +1172,69 @@ fallback legacy preservado (6 asserts originais intactos),
 nos indices de teste, `feature_columns` respeitado, guarda BREAK/colunas
 faltantes). Suítes **VisionMap 326 passed + PythonAI 212 passed (1
 skipped)**.
+---
+
+## D40 - Saida scale-out 50/50: FERRAMENTA (nao default)
+
+**Data:** 2026-12-20  **Status:** decidido (usuario, "scale-out 50/50") + implementado
+
+**Decisao:** o modo `scale` entra como FERRAMENTA de experimentacao em
+`backtest_compare` - o default da R1 CONTINUA **hmin/p50 do D38**
+(`DEFAULT_EXIT_MODE="hmin"`). O vivo usa so o `tp` (TP1) ate existir
+wiring de saida parcial no EA; nao ha mudanca de comportamento no bot.
+
+**O que e:** SL continua o da linha; 50% da posicao fecha no
+TP1 = min(linha, dist) (com guarda MIN_RR=1,5); os 50% seguem com o
+MESMO SL ate TP2 = a linha. Sem spec, dist >= linha ou guarda falhando
+-> tp2=0 = saida unica de linha (populacao = linha por construcao).
+
+**Implementacao (3 arquivos):**
+- `backtest_compare.py`: `EXIT_MODES += "scale"`; `Signal.tp2: float
+  = 0.0`; `_make_signal` ramo scale (divide so se dist estritamente
+  mais perto E passa na guarda; `tp2, tp = tp, tp_near`);
+  `simulate` com slots de posicao (sig/entry_bar/frac/legs) e `_close`
+  combinando pernas - **UM `Trade` por posicao** (r = media ponderada,
+  custo 1x, `reason` `tp+tp`/`tp+sl`/`tp+time`/`tp+eod`, exit medio
+  ponderado); posicao ocupa a vaga `max_open` ate a perna final; **SL
+  vence empate na mesma barra**; ordem por barra SL -> TP1 -> TP2 ->
+  time; `render_report` + CLI `--exit scale` + docstring do
+  `gen_mode_heuristic`.
+- `signal_r1.py`: so docstring (modos + nota: vivo usa so `tp`=TP1 ate
+  o wiring de saida parcial).
+- `tests/test_backtest_compare.py`: 7 testes novos (geometria split
+  buy+sell, degradacoes dist>=linha/guarda/sem spec/populacao,
+  simulate split->TP2, parcial->SL vira vencedor +0,75R, parcial->time,
+  mesma barra, SL vence empate).
+
+**Backtests (spread 0,20, gates D36, variante p50):**
+
+| mapa | saida | n | WR | PF | netR | maxDD |
+|---|---|---:|---:|---:|---:|---:|
+| ref (133) | linha | 133 | 39,1% | 1,45 | +37,29 | 8,95 |
+| ref (133) | hmin/p50 (default D38) | 133 | 39,8% | 1,51 | +41,50 | 7,07 |
+| ref (133) | **scale** | 133 | **39,9%** | 1,48 | +39,40 | **7,07** |
+| bigmap (461) | linha | 461 | 12,8% | 0,94 | -24,21 | 64,76 |
+| bigmap (461) | hmin/p50 | 468 | 15,0% | 1,00 | **+0,97** | 63,61 |
+| bigmap (461) | **scale** | 461 | **15,2%** | 0,98 | -8,90 | **61,46** |
+
+Trade-off registrado: scale da **mais vencedores e melhor DD** (WR
++0,8pp ref / +2,4pp bigmap) mas netR fica entre linha e hmin nos 2
+mapas - hmin segue lider em netR. OOS bigmap (janela 2022-09 -> 2029-04,
+independente da selecao de 21 dias do D37/D38): hmin >= linha nos 2
+mapas (+0,97 vs -24,21), porem os dois ~ breakeven no bigmap e a
+tabela p50 foi calibrada nos episodios do proprio bigmap (meio
+in-sample) - ressalva registrada.
+
+**Alternativas rejeitadas:**
+- promover scale como default: hmin lider em netR nos 2 mapas e o
+  wiring de 2 pernas no vivo exigiria saida parcial no EA (fora de
+  escopo ate pedido);
+- escala 70/30 ou fracoes variaveis: sem evidencia; 50/50 foi a
+  especificacao escolhida pelo usuario;
+- posicao/fracao por conf_score: especulativo, sem dados.
+
+**Validacao:** 7 testes novos em `test_backtest_compare.py` + suite
+inteira (**333 passed**); relatorios
+`VisionMap/output/escala/bt_exit_scale_ref.md` e
+`oos_bigmap_scale.md` (gitignored); detalhe em
+`Docs/status/HANDOFF-SCALEOUT-D38-20261220.md`.

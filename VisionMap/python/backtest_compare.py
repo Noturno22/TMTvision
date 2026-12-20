@@ -62,7 +62,7 @@ MIN_RR = 1.5               # RR minimo da regra atual
 MAX_HOLD_BARS = 96         # time-stop ~24h de M15
 HEUR_MAX_DIST_ATR = 1.0    # zona a no max 1.0*ATR do preco (heuristica R1)
 HEUR_MAX_BARS_SINCE = 12   # toque nas ultimas 12 barras (heuristica R1)
-EXIT_MODES = ("linha", "dist", "hmin", "hdist")   # saidas da R1 (D37/D38)
+EXIT_MODES = ("linha", "dist", "hmin", "hdist", "scale")  # saidas da R1 (D37/D38)
 DEFAULT_EXIT_MODE = "hmin"       # D38: hmin/p50 promovido (usuario 2026-12-20)
 DEFAULT_EXIT_VARIANT = "p50"     # variante do modo hibrido/dist (D38)
 MODE_A = "A_fixo"
@@ -93,6 +93,7 @@ class Signal:
     entry: float = 0.0
     sl: float = 0.0
     tp: float = 0.0
+    tp2: float = 0.0       # 2a perna do scale-out (0 = saida unica)
     rr: float = 0.0
     score: float = 0.0      # P(REJECT) no modo C; 0 nos demais
     source: str = ""        # zonemap
@@ -161,11 +162,16 @@ def _make_signal(i: int, direction: int, level: float, close: float,
     - ``"hmin"``: SL de linha + TP = o mais proximo entre linha e dist
       (conserta "TP ignora a proxima linha" e "alvo longo trava");
     - ``"hdist"``: SL de linha (stop curto 0,5–1,5 ATR) + TP de dist
-      (conserta stop longo 1,27/2,20 ATR da tabela).
+      (conserta stop 1,27/2,20 ATR da tabela);
+    - ``"scale"``: scale-out 50/50 (D38 passo 3) — SL de linha; 50% da
+      posicao fecha no TP1 = o mais proximo entre linha e dist (guarda
+      MIN_RR) e os outros 50% seguem ate o TP2 = linha. Se o dist nao e
+      mais perto que a linha (ou a guarda falha) => sem split (tp2=0,
+      saida unica de linha).
 
     Nos hibridos o TP so troca se passar na guarda MIN_RR (>= entry +
     MIN_RR*risk no sentido do trade); senao mantem o TP de linha. A
-    populacao e a da regra de linha POR CONSTRUCAO: o drop e sempre o de
+    populacao e da regra de linha POR CONSTRUCAO: o drop e sempre o de
     linha (n de entradas preservado).
     """
     if exit_mode not in EXIT_MODES:
@@ -209,9 +215,22 @@ def _make_signal(i: int, direction: int, level: float, close: float,
             need = close + direction * MIN_RR * risk
             if (tp_h >= need) if direction > 0 else (tp_h <= need):
                 tp = tp_h
+    tp2 = 0.0
+    if exit_mode == "scale" and exit_atr is not None:
+        target_atr, _stop_atr = exit_atr
+        if target_atr > 0:
+            tp_dist = close + direction * target_atr * atr_i
+            tp_near = (min(tp, tp_dist) if direction > 0
+                       else max(tp, tp_dist))
+            need = close + direction * MIN_RR * risk
+            # so divide se o dist for MAIS PERTO que a linha E passar na
+            # guarda; senao saida unica de linha (tp2=0)
+            if ((tp_near >= need) if direction > 0 else (tp_near <= need)) \
+                    and tp_near != tp:
+                tp2, tp = tp, tp_near
     return Signal(
         entry_bar=i, direction=direction, level=level, zone_id=zone_id,
-        entry=close, sl=sl, tp=tp, rr=abs(tp - close) / risk,
+        entry=close, sl=sl, tp=tp, tp2=tp2, rr=abs(tp - close) / risk,
     )
 
 
@@ -368,9 +387,10 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
     baseline). `None` = sem spec (saida de linha quando `exit_mode` nao
     aproveita — no default D38 (`hmin`/`p50`) os hibridos usam o p50).
 
-    `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"`` — mesma
+    `exit_mode` (D38): ``"linha"|"dist"|"hmin"|"hdist"|"scale"`` — mesma
     semantica de `_make_signal` (hibridos SL de linha + guarda MIN_RR,
-    populacao = linha por construcao). Default `hmin` (D38 promovido);
+    populacao = linha por construcao; scale = 50% no TP1 + 50% ate a
+    linha). Default `hmin` (D38 promovido);
     `exit_mode="linha"` = regra original. So a R1 usa a saida; os demais
     modos continuam na regra de linha.
     """
@@ -577,6 +597,17 @@ def filter_source(signals: list[Signal], source: str) -> list[Signal]:
 
 
 #-- simulador (idêntico p/ todos os modos) -----------------------------------
+class _Open:
+    """Posicao em aberto no simulate (suporta scale-out parcial)."""
+    __slots__ = ("sig", "entry_bar", "frac", "legs")
+
+    def __init__(self, sig: "Signal", entry_bar: int) -> None:
+        self.sig = sig
+        self.entry_bar = entry_bar
+        self.frac = 1.0            # fracao restante da posicao
+        self.legs: list[tuple[float, float, int, str]] = []  # parciais
+
+
 def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
              spread: float = 0.0, commission_r: float = 0.0,
              max_open: int = 1,
@@ -590,6 +621,14 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
     (1 por zona, sem duplicar direção na mesma zona).
     Guardrails opcionais (dia = day_ids[i]): stop-day por perda acumulada,
     limite de trades/dia e limite de perdas consecutivas; bloqueio por zona/dir.
+
+    Scale-out (D38 passo 3, `Signal.tp2 > 0`): 50% fecha no TP1 (`tp`)
+    e os 50% restantes seguem com o MESMO SL ate o TP2 (`tp2`)/time-stop.
+    O trade emite UM `Trade` combinado (r = media ponderada das pernas,
+    custo cobrado uma unica vez, `reason` = "tp+tp"/"tp+sl"/"tp+time",
+    `exit_price` = media ponderada, `exit_bar` = barra do fechamento
+    final). A posicao segue ocupando a vaga de `max_open` ate a perna
+    final fechar.
     """
     n = len(m15)
     highs = m15["high"].to_numpy(float)
@@ -602,7 +641,7 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
         by_bar.setdefault(s.entry_bar, []).append(s)
 
     result = ModeResult(mode=mode)
-    open_positions: list[tuple[Signal, int]] = []  # (signal, entry_bar)
+    open_positions: list[_Open] = []
     day_stats: dict[str, dict[str, float | int | bool]] = {}
 
     def _day(i: int) -> str | None:
@@ -633,17 +672,23 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
             return True
         return False
 
-    def _close(pos: Signal, j: int, price: float, reason: str) -> None:
+    def _close(op: _Open, j: int, price: float, reason: str) -> None:
+        pos = op.sig
         risk = pos.entry - pos.sl if pos.direction > 0 else pos.sl - pos.entry
         if risk <= 0:
             return
-        r = pos.direction * (price - pos.entry) / risk
+        legs = op.legs + [(op.frac, float(price), j, reason)]
+        r = sum(f * pos.direction * (p - pos.entry) / risk
+                for f, p, _j, _rs in legs)
         cost = (spread / risk) + commission_r
         r_net = float(r - cost)
+        exit_price = sum(f * p for f, p, _j, _rs in legs)
+        reason_s = "+".join(rs for _f, _p, _j, rs in legs)
         result.trades.append(Trade(
             mode=mode, direction=pos.direction, entry_bar=pos.entry_bar,
             entry=pos.entry, sl=pos.sl, tp=pos.tp, zone_id=pos.zone_id,
-            exit_bar=j, exit_price=float(price), r=float(r), reason=reason,
+            exit_bar=j, exit_price=float(exit_price), r=float(r),
+            reason=reason_s,
             source=pos.source, score=pos.score, cost_r=float(cost),
             r_net=r_net,
         ))
@@ -662,41 +707,69 @@ def simulate(mode: str, signals: list[Signal], m15: pd.DataFrame, *,
 
     max_open = max(1, int(max_open))
     for i in range(n):
-        still_open: list[tuple[Signal, int]] = []
-        for open_sig, entry_bar in open_positions:
-            if i <= entry_bar:
-                still_open.append((open_sig, entry_bar))
+        still_open: list[_Open] = []
+        for op in open_positions:
+            if i <= op.entry_bar:
+                still_open.append(op)
                 continue
-            d, sl, tp = open_sig.direction, open_sig.sl, open_sig.tp
+            d, sl = op.sig.direction, op.sig.sl
             hit_sl = lows[i] <= sl if d > 0 else highs[i] >= sl
-            hit_tp = highs[i] >= tp if d > 0 else lows[i] <= tp
             if hit_sl:
-                _close(open_sig, i, sl, "sl")
-            elif hit_tp:
-                _close(open_sig, i, tp, "tp")
-            elif i - entry_bar >= MAX_HOLD_BARS:
-                _close(open_sig, i, float(closes[i]), "time")
+                _close(op, i, sl, "sl")
+                continue
+            if op.legs:
+                # 1a perna (50%) ja fechou: resto vai pro TP2 ou time-stop
+                tp2 = op.sig.tp2
+                hit_tp2 = highs[i] >= tp2 if d > 0 else lows[i] <= tp2
+                if hit_tp2:
+                    _close(op, i, tp2, "tp")
+                elif i - op.entry_bar >= MAX_HOLD_BARS:
+                    _close(op, i, float(closes[i]), "time")
+                else:
+                    still_open.append(op)
+                continue
+            tp = op.sig.tp
+            hit_tp = highs[i] >= tp if d > 0 else lows[i] <= tp
+            if hit_tp:
+                if op.sig.tp2 > 0.0:
+                    # scale-out: 50% fecha no TP1; 50% segue ate TP2
+                    op.legs.append((0.5, float(tp), i, "tp"))
+                    op.frac = 0.5
+                    tp2 = op.sig.tp2
+                    hit_tp2 = highs[i] >= tp2 if d > 0 else lows[i] <= tp2
+                    if hit_tp2:
+                        _close(op, i, tp2, "tp")
+                        continue
+                    if i - op.entry_bar >= MAX_HOLD_BARS:
+                        _close(op, i, float(closes[i]), "time")
+                        continue
+                    still_open.append(op)
+                    continue
+                _close(op, i, tp, "tp")
+            elif i - op.entry_bar >= MAX_HOLD_BARS:
+                _close(op, i, float(closes[i]), "time")
             else:
-                still_open.append((open_sig, entry_bar))
+                still_open.append(op)
         open_positions = still_open
 
         day = _day(i)
         if i in by_bar and len(open_positions) < max_open and i < n - 1 and not _blocked(day):
-            open_keys = {(p.zone_id, p.direction) for p, _ in open_positions}
+            open_keys = {(p.sig.zone_id, p.sig.direction)
+                         for p in open_positions}
             for s in by_bar[i]:
                 if len(open_positions) >= max_open or _blocked(day):
                     break
                 key = (s.zone_id, s.direction)
                 if key in open_keys:
                     continue
-                open_positions.append((s, i))
+                open_positions.append(_Open(s, i))
                 open_keys.add(key)
                 if day is not None:
                     st = _stats(day)
                     st["trades"] = int(st["trades"]) + 1
 
-    for open_sig, _entry_bar in open_positions:
-        _close(open_sig, n - 1, float(closes[-1]), "eod")
+    for op in open_positions:
+        _close(op, n - 1, float(closes[-1]), "eod")
 
     rs = [t.r_net for t in result.trades]
     result.total_r_gross = float(sum(t.r for t in result.trades))
@@ -790,6 +863,15 @@ def render_report(results: list[ModeResult], meta: dict,
             f"diagonais com célula calibrada; horizontais/sem spec = linha). "
             f"Demais modos: linha (SL={SL_ATR_MULT}*ATR da zona, TP=1a linha "
             f"alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} barras).")
+    elif exit_mode == "scale":
+        saida_txt = (
+            f"> Saida: R1 scale-out 50/50 `--exit scale` variante "
+            f"{exit_variant} (D38 passo 3): SL = da linha "
+            f"({SL_ATR_MULT}*ATR alem da zona); 50% da posicao fecha no "
+            f"TP1 = o mais proximo entre a 1a linha alem de MIN_RR e o "
+            f"alvo da tabela (guarda MIN_RR) e 50% seguem ate o TP2 = "
+            f"linha; sem spec/dist >= linha = saida unica de linha "
+            f"(populacao = linha). time-stop={MAX_HOLD_BARS} barras.")
     else:  # hmin / hdist (D38)
         tp_txt = ("o mais proximo entre a 1a linha alem de MIN_RR e o "
                   "alvo da tabela" if exit_mode == "hmin"
@@ -861,6 +943,8 @@ def render_report(results: list[ModeResult], meta: dict,
         "- Saida da R1: "
         + ("linha (regra atual)" if exit_mode == "linha" else
            f"tabela D37 dist/{exit_variant}" if exit_mode == "dist" else
+           f"scale-out 50/50 {exit_variant} (TP1=min(linha,dist) 50%, "
+           f"TP2=linha 50%, SL de linha)" if exit_mode == "scale" else
            f"hibrida {exit_mode}/{exit_variant} (SL de linha, TP com "
            f"guarda MIN_RR)"),
     ]
@@ -980,7 +1064,8 @@ def main(argv=None) -> int:
                          "original (SL da zona + 1a linha alem de MIN_RR); "
                          "dist = alvo/stop da tabela condicionada D37 (so "
                          "diagonais); hdist = SL de linha + TP dist com "
-                         "guarda MIN_RR (hibridos D38)")
+                         "guarda MIN_RR (hibridos D38); scale = scale-out "
+                         "50/50 (TP1=min(linha,dist) 50% + TP2=linha 50%)")
     ap.add_argument("--exit-variant", choices=sorted(VARIANT_SPEC),
                     default=DEFAULT_EXIT_VARIANT,
                     help="variante da saida dist: p50 (alvo/stop p50), "

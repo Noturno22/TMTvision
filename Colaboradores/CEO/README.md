@@ -8,6 +8,83 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **retomada «minha vez» — commit D39 + estudos item
+  5/6, CONCLUÍDOS, nada commitado dos estudos**): (1) **commit `c1274b9`**
+  [VISIONMAP] da opção (b)/D39 (stage handoff §9.5, suíte 326 verde
+  antes, push OK). (2) Item 3 detectado **em voo na sessão paralela**
+  (scale-out/D40 — concluído por ela, `HANDOFF-SCALEOUT-D38`); não toquei.
+  (3) **Item 5/6 = estudos só-análise concluídos** em 620 episódios →
+  `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md` (doc novo, meu):
+  along-slope rejeitado como direção (quebra 33,9% vs salva 16,9%);
+  inclinação = **confiança/filtro** (win do label monotônico por
+  |angle| 59,7→86,7%; D2 = diagonal ruim; melhor célula rising/abaixo
+  73,1%); perna até TP = first-touch **12–16 barras** (corte 40 escondia
+  89); reversão vs continuidade **por diagonal/ângulo** (pooled 0,95x
+  esconde 80/20↔33/67). Resposta «ele aprendeu?»: modelo aprende
+  zona→label, **não** direção. Handoff §4/§9.6 marcados. **Pendente:**
+  commit (só com pedido) + próximos de código (colunas angle/first-touch,
+  gate |angle|≥30°/D2 via `TREINO:`+sweep quando `backtest_compare`
+  liberar).
+- 2026-12-20 (sessão **Fase 2 calibração M5/H1 — INTERROMPIDA pelo usuário
+  «salve tudo em md e pare»; itens 1–2 CONCLUÍDOS, item 3 em andamento,
+  NADA commitado desta sessão**): (1) estudos `touch_audit`+`diag_leg_study`
+  em `XAUUSD_M5` (22 toques/13 diag, fit 0.13px, válidas 20/22: sell
+  low0-1 **+2.69** / buy **−1.88**) e `XAUUSD_H1` (21/8, fit **3.91158
+  px/bar**, válidas 17/21: sell **+6.77** / buy **−3.41**; `--since
+  2026-10-20` falha o guard → usar 2026-10-01) + escala bigmap M5/H1
+  (583/5 e 177/5 toques; M5 buy +0.97 n249 / sell +1.44 n203, sell total
+  +1.51 vs buy +0.90; H1 ~0; BREAK > REJECT nos dois); (2) backtests R1
+  `--no-model spread 0.20 exit hmin/p50`: **M5 n206/WR34%/PF1.43/
+  +60.52R/DD15.80R** (baseline M15 133/39.8%/1.51/+41.50/7.07), **H1
+  n32/PF1.13/+2.65R** (amostra pequena, não conclusivo); ressalvas:
+  ltf degenerado no M5, n_label 60 barras = 5h M5/60h H1, time-stop 96
+  = 8h/96h, warmup 850 = 7d/35d; relatórios
+  `VisionMap/output/escala/bt_tf_{m5,h1}.md` (gitignored); (3)
+  **calibração `magic/diagonais/new estudo.png` (4h) MEDIDA, código NÃO
+  escrito** — `detect_chart_roi` (0,0,1171,520); 5 h-lines: y50-53 =
+  **4228.589** (OCR "4278" ambíguo — fit linear prova 4228), y118 dashed
+  = 4167.409, y335.5 = 3962.441, y393 = 3909.175, y479.5 = **3827.640
+  (OCR ✓)**; grid cinza do TV NÃO é linha (excluir); badge 3865.700 =
+  preço atual (não entra); tol do fit ≈38px (folgada → validar resíduo
+  manual, máx 1.3px); rodapé de tempo: 5 âncoras visuais (07→06 Nov)
+  com OCR pendente; y0 da ROI precisa descer p/ 46. Handoff completo:
+  `Docs/status/HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md` (**§3.3 =
+  próximos passos exatos**). Sujo alheio intacto: MQL5/**, Dashboard/**,
+  magic/** (leitura OK), mapnew/, model.py (D39 paralela).
+- 2026-12-20 (sessão **fluxo hmin/scale-out passo 1-3 — retomada;
+  docs D40/§7.6 CONCLUÍDOS, commit pendente**): fluxo escolhido pelo
+  usuário «1 e 2 depois 3». **Docs (retomada):** **DECISIONS D40**
+  (scale-out 50/50 = FERRAMENTA, default segue hmin/p50 do D38, tabelas
+  2 mapas, trade-off WR/DD vs netR, vivo só TP1 até wiring) + **ANALISE
+  §7.6** (gap/OOS/tabelas); blocos reescritos em UTF-8 (Add-Content do
+  PS5.1 gravou em ANSI — `fix_d40_encoding.py` em Temp, diff = só
+  acréscimos); suíte VisionMap **333 passed** re-rodada após docs.
+  **(1) Diagnóstico do gap** (`%TEMP%\opencode\gap_diag.py` →
+  `VisionMap/output/escala/gap_diag.txt`): nos 133 trades do ref, 31
+  com spec, gap p50 **+1,69 ATR** (alvo p50 ~1,9× mais longo que a
+  próxima linha), guarda MIN_RR passa 31/31, **só 1/31** dist mais
+  perto = o flip +4,21R do D38 (bar 32758); **achado: os 133 trades
+  estão todos em 2026-11-25→12-15 = janela do zonemap_ref (21 dias)**.
+  **(2) OOS bigmap** (`--zonemap zonemap_bigmap`, 17 meses): linha
+  −24,21/PF0,94 vs **hmin +0,97/PF1,00** (461/468 trades, 129 TPs
+  diferentes, 13 sl→tp vs 9 capados time→tp, +25R); mecanismo
+  depende do mapa. **(3) Scale-out 50/50 implementado** (`EXIT_MODES`
+  += scale, `Signal.tp2`, `_Open`/legs no `simulate` com 1 Trade
+  combinado + custo 1×, render/CLI/docstrings): **7 testes novos,
+  suíte VisionMap 333 passed**; backtests scale: ref n133 WR39,9%
+  PF1,48 **+39,40** DD7,07 · bigmap n461 WR15,2% PF0,98 −8,90
+  DD61,46 (mais vencedores e melhor DD; netR entre linha e hmin).
+  Veredito do usuário = **promover hmin/p50** (=D38 já commitado
+  `3245662` — conferido, nada a reverter). **Nada commitado desta
+  sessão:** `backtest_compare.py` (scale), `signal_r1.py` (docstring),
+  `tests/test_backtest_compare.py` (+7), dica, este README, handoff
+   novo `Docs/status/HANDOFF-SCALEOUT-D38-20261220.md` + `DECISIONS.md`
+   (D40) + `ANALISE-DIAGONAIS` (§7.6). **Próximo
+   exato:** commit com pedido (stage: `backtest_compare.py`,
+   `signal_r1.py`, `tests/test_backtest_compare.py`, DECISIONS D40,
+   ANALISE §7.6, HANDOFF-SCALEOUT, este README, dica); depois N0–N3 +
+   alavancagem/contrato; MQL5 teto
+   3% só com pedido. Sessão paralela ativa (D39 `c1274b9`).
 - 2026-12-20 (sessão **retomada «minha vez» — item 4 opção (b) do gate,
   CONCLUÍDA, nada commitado**): **D39** implementado —
   `model.evaluate_booster_on_folds` (eval-only nos MESMOS folds do
@@ -271,41 +348,51 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
-- **Opção (b) do `promotion_check` (D39) FEITA e COMMITADA** na
-  retomada 2026-12-20 (pedido do usuário; stage handoff §9.5).
-- **Próximo: item 3** — melhorar as saídas do híbrido (D38 já
-  commitado `3245662`; fragilidade = 1 trade de 133).
-- **D38 híbridos:** veredito **já escrito e commitado** (`3245662` +
-  merge `a4f6dce`, hmin/p50 = default) — fragilidade 1 trade dos 133
-  registrada; **melhorar as saídas** é o próximo (item 3).
+- **Fase 2 M5/H1 (esta sessão, salva 2026-12-20):** itens 1–2 prontos
+  (estudos + backtests, §acima); **item 3 parado na medição** — próximo
+  exato = handoff `HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md` §3.3
+  (re-OCR 3 boxes + rodapé → escrever `ref_levels.py` → testes →
+  `zone_extractor` rate≥0.7 → `touch_audit` H1 → docs §7.6 → commit c/
+  pedido). Nada commitado desta sessão.
+- **Sessão paralela scale-out/D40:** docs D40/§7.6 + commit pendentes
+  (handoff `HANDOFF-SCALEOUT-D38-20261220.md` §4).
+- **Opção (b) do `promotion_check` (D39) FEITA e COMMITADA** (`c1274b9`).
 - **D13 bigmap:** concluído, commitado (`b9e9b47`) e confirmado visualmente.
 
 ## Pendências / bloqueios
-- ~~Commit da opção (b)~~ **FEITO** (retomada 2026-12-20, stage =
-  handoff `HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md` §9.5).
-- **Item 3 — melhorar as saídas do híbrido** (D38 commitado; ganho =
-  1 trade de 133): ideias no handoff §5 (condicionais extras, n de
-  trades/margem, walk-forward out-of-sample da variante).
-- **Item 5/6 — direção por inclinação + pernas até TP + reversão vs
-  continuidade** (feedback D9#3): registrar como `TREINO:` no
-  `dica.txt` antes de começar (handoff §4).
+- ~~Commit da opção (b)~~ **FEITO** (`c1274b9`, stage handoff §9.5).
+- **Commit dos estudos item 5/6 (pedido pendente):** stage exato =
+  `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md` (novo),
+  `Docs/status/HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md`
+  (§4/§9.6), `dica.txt`, `Colaboradores/CEO/README.md` — NÃO incluir
+  `DECISIONS.md`/`ANALISE-DIAGONAIS`/`backtest_compare`/`signal_r1`/
+  `test_backtest_compare` (sessão D40), MQL5/**, Dashboard/**, magic/**,
+  `mapnew/`, `_tmp_patch7.py`.
+- **Próximos de código do item 5/6 (só com pedido/`TREINO:`):** colunas
+  `angle_deg`/first-touch em `touch_audit`/`diag_leg_study` + testes;
+  gate confiança `|angle| ≥ 30°`/filtro D2 via sweep D24 — **esperar
+  `backtest_compare` liberar** (sessão D40 com o arquivo sujo).
 - **Afinação/wiring KEEP `ma_cross ∧ ltf`** = tarefas `TREINO:` da
   Fortuna (§1.1) — não é comigo.
 - Runs A/B GUI + auditoria 4.3 (humana ≥20 toques) = com o usuário.
 - Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-> **Estado completo salvo 2026-12-20 (sessão opção b):**
-> `Docs/status/HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md`
-> **§9** (código/testes/smoke/D39/stage §9.5/próximos §9.6) — o §3 do
-> mesmo handoff está marcado FEITO.
+> **Fase 2 M5/H1 salva 2026-12-20:** `Docs/status/HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md`
+> (**§3.3 = próximos passos exatos** da calibração `new estudo.png`;
+> §1–§2 = estudos/backtests já concluídos). Pendências paralelas:
+> D40/§7.6 + commit scale-out (`HANDOFF-SCALEOUT-D38-20261220.md` §4);
+> estado opção (b) em `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §9.
 1. `.\sync.ps1` + `git status` + anunciar no `dica.txt`.
-2. ~~Commit da opção (b)~~ **FEITO** na retomada 2026-12-20 (stage
-   §9.5 do handoff; suíte VisionMap 326 + PythonAI 212 verdes).
-3. Item 3: melhorar saídas do híbrido (D38 já commitado `3245662`).
-4. Item 5/6 (§4 do handoff): direção por inclinação da diagonal,
+2. **Fase 2 item 3:** re-OCR 3 boxes de preço + rodapé de tempo →
+   `REF_LEVELS_NEW_ESTUDO`/`TIME_ANCHORS_NEW_ESTUDO`/`ROI_OVERRIDES`
+   (y0=46)/`_MAP_DISPATCH` em `ref_levels.py` + teste →
+   `zone_extractor` (rate ≥ 0.7) → `touch_audit` no índice H1 →
+   docs `ANALISE-DIAGONAIS` §7.6 (tabelas M5/H1) → commit só com pedido.
+3. Pendências da sessão scale-out (D40 + §7.6 + commit) = sessão paralela.
+4. Item 5/6 (§4 do handoff TESTES-AFINACOES): direção por inclinação,
    pernas até o TP, reversão vs continuidade → `TREINO:`.
-5. Métrica do gate: sem pendência (D39 implementado).
+5. Métrica do gate: sem pendência (D39 commitado `c1274b9`).
 
 ---
 

@@ -8,6 +8,20 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **D13 bigmap** — retomada do handoff no passo 5,
+  **CONCLUÍDA, nada commitado**): diagonal manual **D13**
+  `(20,277)→(925,502)` ratio 0.5 (pedido do usuário: H10/D8 → rótulo
+  "2") no `zonemap_bigmap.json` + `label_offset` no `render_overlay`
+  (`zone_extractor.py`) + teste novo `test_render_overlay_label_offset`
+  (janela do controle 36→38 pela sessão Passo 2 — caixas PASSADO/FUTURO
+  terminam na y37). Nodes 147→**163**; overlay regenerado
+  `H=16 D=14 N=163`; verificação numérica: vermelho contínuo
+  **0,9735** (> 0,95; resto = rótulo/magneta/chart center por design),
+  D13 em (200,337) + D8 intacto, `ZoneMap.model_validate` OK; suíte
+  **305 passed**. Detalhe: `HANDOFF-LINHA-D13-BIGMAP-20261220.md` §4.
+  **Pendente:** commit só com pedido (atenção: `test_zone_extractor.py`
+  contém 3 testes da Fortuna junto). D13 não detectada na imagem →
+  `manual: true`; re-extração futura apaga (religar registro manual).
 - 2026-12-20 (sessão **item 2 diagonais** — CONCLUÍDO, **D37**,
   nada commitado): saída condicionada da R1 implementada e testada —
   `VisionMap/python/diag_exit.py` (tabela 620 episódios, direção × banda

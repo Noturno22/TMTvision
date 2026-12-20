@@ -14,9 +14,15 @@ from VisionMap.python.ref_levels import (
     REF_LEVELS,
     REF_LEVELS_BIG_VIEW,
     REF_LEVELS_BIGMAP,
+    REF_LEVELS_M15,
+    REF_LEVELS_M30,
+    REF_LEVELS_M5,
     REF_LEVELS_XUUSD_AULA,
     TIME_ANCHORS_BIG_VIEW,
     TIME_ANCHORS_BIGMAP,
+    TIME_ANCHORS_M15,
+    TIME_ANCHORS_M30,
+    TIME_ANCHORS_M5,
     TIME_ANCHORS_XUUSD_AULA,
     map_calibration,
     map_roi,
@@ -221,6 +227,28 @@ def test_render_overlay_uses_chart_center_pixel_x():
     assert _count_color(out[:, 200], (0, 255, 255)) == 0
 
 
+def test_render_overlay_label_offset():
+    img = _blank(400, 300)
+    zm = {
+        "roi": {"x0": 0, "y0": 0, "x1": 399, "y1": 299},
+        "horizontals": [], "verticals": [], "zones": [],
+        "diagonals": [
+            {"id": "D0", "from": {"x": 10.0, "y": 10.0},
+             "to": {"x": 310.0, "y": 60.0}, "ratio": 0.5,
+             "label_offset": [150, 40]},
+        ],
+    }
+    out = render_overlay(zm, img)
+    # caixa preta do rotulo deslocada perto de (10+150, 10+40)
+    # (linha 38+ porque as caixas PASSADO/FUTURO terminam na linha 37)
+    win = out[38:56, 150:230]
+    assert _count_color(win, (0, 0, 0)) > 50
+    # sem offset a mesma janela fica limpa (controle)
+    zm["diagonals"][0].pop("label_offset")
+    out2 = render_overlay(zm, img)
+    assert _count_color(out2[38:56, 150:230], (0, 0, 0)) == 0
+
+
 def test_endpoint_gann_scale_from_diagonal_nodes():
     cands = [
         {"from": {"x": 150.0, "y": 53.0}, "to": {"x": 1023.0, "y": 567.0}},
@@ -315,6 +343,69 @@ def test_map_roi_override_somente_aula():
     # sem override nos mapas existentes
     assert map_roi("magic/mapa até 21 dez.png") is None
     assert map_roi("magic/mapa big view.png") is None
+    assert map_roi("outra imagem qualquer.png") is None
+
+
+# Stems reais das 3 imagens de magic/diagonais/ (Passo 2 — 2026-12-20).
+_M5_IMG = "magic/diagonais/mapa estudi de reacao a linhas.png"
+_M15_IMG = ("magic/diagonais/mapa estudi de reacao a linhas diagonais - "
+            "continue.png")
+_M30_IMG = ("magic/diagonais/1. XUUSD m30 - boas reaçõ es ( marce todos os "
+            "toque em diagonais e aprenda as reacoes.png")
+
+
+def test_map_calibration_dispatch_diagonais_m5_m15_m30():
+    refs, anchors = map_calibration(_M5_IMG)
+    assert refs is REF_LEVELS_M5
+    assert anchors is TIME_ANCHORS_M5
+    assert len(refs) == 2
+    assert refs == sorted(refs, reverse=True)
+    assert len(anchors) == 12
+
+    refs, anchors = map_calibration(_M15_IMG)
+    assert refs is REF_LEVELS_M15
+    assert anchors is TIME_ANCHORS_M15
+    assert len(refs) == 5
+    assert refs == sorted(refs, reverse=True)
+    assert len(anchors) == 24
+
+    refs, anchors = map_calibration(_M30_IMG)
+    assert refs is REF_LEVELS_M30
+    assert anchors is TIME_ANCHORS_M30
+    assert len(refs) == 7
+    assert refs == sorted(refs, reverse=True)
+    assert len(anchors) == 10
+
+    # âncoras em ordem crescente de x e datas monotônicas nos 3
+    for anchors in (TIME_ANCHORS_M5, TIME_ANCHORS_M15, TIME_ANCHORS_M30):
+        assert [a[0] for a in anchors] == sorted(a[0] for a in anchors)
+        assert [a[1] for a in anchors] == sorted(a[1] for a in anchors)
+    # case-insensitive
+    assert map_calibration(_M15_IMG.upper())[0] is REF_LEVELS_M15
+
+
+def test_map_calibration_ordem_needles_m5_vs_m15():
+    """Stem do M5 é prefixo do M15 — M15 precisa casar primeiro (§1 do handoff)."""
+    # se o needle do M5 viesse antes, o M15 cairia no calibration do M5
+    assert map_calibration(_M15_IMG)[0] is REF_LEVELS_M15
+    assert map_calibration(_M5_IMG)[0] is REF_LEVELS_M5
+    # e o M5 não pode casar no needle do M15
+    assert "diagonais - continue" not in _M5_IMG.lower()
+    # outros mapas seguem no default / dispatch antigo
+    assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
+    assert map_calibration("magic/mapa big view.png")[0] is REF_LEVELS_BIG_VIEW
+    assert map_calibration("magic/bigmap até 2030.png")[0] is REF_LEVELS_BIGMAP
+
+
+def test_map_roi_override_diagonais_m5_m15_m30():
+    assert map_roi(_M5_IMG) == (0, 0, 1206, 507)
+    assert map_roi(_M15_IMG) == (0, 0, 1223, 550)
+    assert map_roi(_M30_IMG) == (0, 0, 1230, 504)
+    # ordem dos needles também vale para ROI_OVERRIDES
+    assert map_roi(_M15_IMG.upper()) == (0, 0, 1223, 550)
+    # sem override nos demais mapas
+    assert map_roi("magic/mapa até 21 dez.png") is None
+    assert map_roi("magic/bigmap até 2030.png") is None
     assert map_roi("outra imagem qualquer.png") is None
 
 

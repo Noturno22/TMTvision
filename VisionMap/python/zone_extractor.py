@@ -754,7 +754,9 @@ def render_overlay(zm: dict, img: np.ndarray) -> np.ndarray:
         p2 = (int(round(dg["to"]["x"])), int(round(dg["to"]["y"])))
         cv2.line(out, p1, p2, (0, 0, 255), 2, cv2.LINE_AA)
         cv2.circle(out, p1, 4, (0, 0, 255), -1, cv2.LINE_AA)
-        _text(p1[0] + 7, p1[1] + 18, f"{dg['id']} r={dg.get('ratio')}", (0, 0, 255))
+        ox, oy = dg.get("label_offset") or (7, 18)
+        _text(p1[0] + int(ox), p1[1] + int(oy),
+              f"{dg['id']} r={dg.get('ratio')}", (0, 0, 255))
 
     for zn in zm.get("zones", []):
         zx1, zx2 = int(zn["x1"]), int(zn["x2"])

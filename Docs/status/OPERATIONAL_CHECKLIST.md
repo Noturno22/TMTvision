@@ -74,7 +74,8 @@ build BOOM-only). Fonte: `MQL5/Quan5.mq5`, `BoomStrategyEngine.mqh`, `BoomManage
 - [x] **DD semanal**: `InpMaxWeeklyDrawdownPct=20.0`.
 - [x] **Consecutivos**: `InpMaxConsecLosses=3` → cooldown `InpCooldownMinutes=60`.
 - [x] **Box por perna**: risco 1 perna a volume mínimo > `saldo×InpMaxRiskPerLegPct(3%)`
-      → fallback 1 perna a min-lot (se < metade do stop-equity), senão HARD block.
+      → com `InpRiskPerLegHardBlock=true` (default) **HARD block** (regra N0); `false` =
+      fallback 1 perna a min-lot (se < metade do stop-equity), senão HARD block.
 - [x] **Lote**: `InpRiskPerTradePct=1.5%` do saldo; legs adaptativos; margem ≥
       `InpRiskMarginBuffer=3.0 × margem do lote`.
 - [x] **Max open**: BOOM = `InpBoomMaxOpenTrades(1) + InpBoomMaxAddOns(2) [+1 cycle]`.
@@ -150,10 +151,14 @@ posições de `InpMaxOpenTrades` cabem em $100 (margem×buffer = $44,40);
 1:100 bloquearia qualquer trade (buffer ×3 = $111).
 
 **Alertas:**
-- ⚠ **N0 = warning-only hoje:** `InpMaxRiskPerLegPct=3.0` é só alerta
-  (`RobotConfig.mqh:206`, nunca bloqueia) — em N0 a régua de 3% é
-  **manual** até haver change MQL5 (bloqueio em N0) com pedido
-  específico do usuário + log de compilação novo.
+- ✅ **Teto 3% em N0 virou regra (2026-12-20, pedido do usuário):** novo
+  input `InpRiskPerLegHardBlock` (default **true**, `RobotConfig.mqh:207`)
+  — trade é **bloqueado** quando o risco da perna a min-lote excede
+  `InpMaxRiskPerLegPct` (N0: "sem trade se SL implica >3%"); `false`
+  (se o usuário ligar em N1+) = fallback min-lote legado. Commit
+  `69ff8ad` [MQL5], compile log novo `0 errors, 0 warnings`.
+  **Pendente:** validação de comportamento no Strategy Tester (N0:
+  SL D>$3 em 0.01 lote deve bloquear).
 - ⚠ Itens §5 e §8 acima ("DD diário removido") estão **desatualizados**
   vs worktree atual (`RobotConfig.mqh:201` = 10.0 "REGRA: 10%/dia,
   mesmo em banca de $100") — stream MQL5 confirmar na próxima

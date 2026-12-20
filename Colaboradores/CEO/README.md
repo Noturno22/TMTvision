@@ -8,6 +8,40 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **retomada D38 — «minha vez», CONCLUÍDA, nada
+  commitado**): veredito **D38 = PROMOVER hmin/p50** escrito no
+  `DECISIONS.md` (decisão do usuário; fragilidade = 1 trade dos 133
+  registrada, reversão = `--exit linha`). **Wiring:** `DEFAULT_EXIT_MODE`
+  `"hmin"`/`DEFAULT_EXIT_VARIANT` `"p50"` em `backtest_compare` → CLI
+  `--exit`, `gen_mode_heuristic`, `heuristic_signal_at`, `r1_signal`
+  (paridade mantida; baselines de teste explícitos `exit_mode="linha"`) +
+  2 testes novos (default promovido nos 2 lados + assinatura do serviço
+  vivo). **ANALISE-DIAGONAIS §7.5** com a tabela/critério D24/fragilidade
+  + handoff `HANDOFF-HIBRIDOS-D38` atualizado. Suítes **VisionMap 319 +
+  PythonAI 212 passed**. **Pendente:** commit (pedido do usuário — stage
+  listado no handoff). Depois: Fase 2 (calibração `magic/diagonais` p/
+  M5/H1). Não tocar: Passo 2/MQL5/Dashboard/magic alheios.
+- 2026-12-20 (sessão **Fase 0+1 do plano D37** — **INTERROMPIDA pelo
+  usuário «salve tudo em md e pare»**; Fase 0 commitada, Fase 1 fechada
+  em código/testes/backtests, **D38 não escrito**): (1) Fase 0 = 3
+  commits pushados (`9f2a7e4` bar_index, `2342af5` D37, `698bba2` docs).
+  (2) Híbridos D38 em `backtest_compare`/`signal_r1`/`live_features`:
+  `EXIT_MODES` + `exit_mode` `{linha,dist,hmin,hdist}` — hmin = SL de
+  linha + TP min(linha,dist), hdist = SL de linha + TP dist, guarda
+  MIN_RR, população = linha por construção, fail-fast; CLI `--exit` 4
+  escolhas. (3) Testes: geometria/guarda/fallback/população + paridade
+  híbrida 2 modos × p50/p75 × puro/gated (8) + pass-through vivo —
+  suítes **VisionMap 317 passed + PythonAI 212 passed**. (4) 4
+  backtests (harness D37): **hmin/p50 PASSA o critério D24** (n133 ·
+  PF 1,51 · +41,50 · maxDD 7,07 vs linha 133/1,45/+37,29/8,95), hmin/p75
+  = no-op idêntico à linha, hdist p50/p75 falham (n 119/98, DD 10,69);
+  **⚠ ganho do hmin/p50 = 1 trade dos 133** (flip −1R→+3,21R) — frágil,
+  in-sample. **Próximo exato:** re­ler FIM do DECISIONS e escrever D38
+  (veredito: promover hmin/p50 vs não promover por frágil — decidir na
+  retomada com o usuário) + ANALISE §7.5 + dica/README + commit. Detalhe:
+  `Docs/status/HANDOFF-HIBRIDOS-D38-20261220.md`. Nada da Fase 1
+  commitado. Não tocar: Passo 2 (Fortuna) em `ref_levels`/`zone_extractor`
+  + `HANDOFF-LINHA-D13`/`HANDOFF-PASSO2` alheios.
 - 2026-12-20 (sessão **D13 bigmap** — retomada do handoff no passo 5,
   **CONCLUÍDA, nada commitado**): diagonal manual **D13**
   `(20,277)→(925,502)` ratio 0.5 (pedido do usuário: H10/D8 → rótulo
@@ -19,9 +53,12 @@
   **0,9735** (> 0,95; resto = rótulo/magneta/chart center por design),
   D13 em (200,337) + D8 intacto, `ZoneMap.model_validate` OK; suíte
   **305 passed**. Detalhe: `HANDOFF-LINHA-D13-BIGMAP-20261220.md` §4.
-  **Pendente:** commit só com pedido (atenção: `test_zone_extractor.py`
-  contém 3 testes da Fortuna junto). D13 não detectada na imagem →
-  `manual: true`; re-extração futura apaga (religar registro manual).
+  **Commitado e pushado: `b9e9b47`; overlay confirmado pelo usuário**
+  («ok agora sim») — lição: **nunca declarar overlay/feature pronto sem
+  verificar que TODOS os elementos pedidos estão desenhados** (erro
+  anterior: «quase perfeito» com a diagonal do usuário faltando — não
+  repetir). D13 não detectada na imagem → `manual: true`;
+  re-extração futura apaga (religar registro manual).
 - 2026-12-20 (sessão **item 2 diagonais** — CONCLUÍDO, **D37**,
   nada commitado): saída condicionada da R1 implementada e testada —
   `VisionMap/python/diag_exit.py` (tabela 620 episódios, direção × banda
@@ -211,44 +248,50 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
-- **Fase C do PLANO-TREINO-DIAGONAIS-AULA**: parte 1 (multi-zonemap)
-  pronta e commitada; **parte 2 (`auto_zonemap.py`) não começou** —
-  direção do usuário: gerar zonemap dos EXTREMOS igual aos humanos,
-  nada de `grid_auto`. Mapas/imagens novos do usuário em `magic/`
-  (ex.: `super big 2022 to 2029.jpeg`) — extração com `zone_extractor`
-  fica para depois; `magic/` é stream B (não commitar daqui).
+- **Direção do usuário (2026-12-20): «precisamos de testes e
+  afinações»** + «sem pedido pode fazer tudo que quiser» (autorização
+  genérica registrada no `dica.txt`; MQL5 segue com a Fortuna §1).
+- **D38 híbridos:** 4 backtests prontos (hmin/p50 passa mas ganho = 1
+  trade de 133 = frágil) — veredito **não escrito** (interrompido:
+  «salve tudo em md e pare»); estado em
+  `HANDOFF-HIBRIDOS-D38-20261220.md`.
+- **D13 bigmap:** concluído, commitado (`b9e9b47`) e confirmado visualmente.
 
 ## Pendências / bloqueios
-- **Wiring dos KEEP** (próximo ciclo dos gates, aguarda direção do
-  usuário): efeito combinado `ma_cross ∧ ltf` na R1 (sweep conjunto) e
-  decisão se entram no modo heurístico padrão — `HEUR-GATES` §próxima
-  ação. Parked enquanto roda o stream de treino.
-- Pendências opcionais: amend D25 (`ote`) e D27 (`rsi_div`) só se os
-  gates importarem no fim (ver `HEUR-GATES` §próxima ação).
-- Fase 5 (merge+retrain) bloqueada até o payoff do item 4 abaixo;
-  4.3 (auditoria humana ≥20 toques vs `touch_overlay.png`) pendente.
+- **D38 (próximo número do DECISIONS — reler o FIM na hora):** escrever
+  veredito dos híbridos (promover hmin/p50 vs não promover por
+  fragilidade) + ANALISE §7.5 + commit da Fase 1 (arquivos sujos:
+  `backtest_compare`/`signal_r1`/`live_features` + testes).
+- **Métrica do `promotion_check`** (decisão minha/recomendação): opção
+  (b) — reavaliar o ativo v2 **no dataset novo** e comparar
+  candidate-vs-incumbente no mesmo teste (apples-to-apples); alternativa
+  (a) trocar acc bruto por margin. Detalhe:
+  `ANALISE-REGRESSAO-V3-20261219.md` §Conclusão 5.
+- **Testes e afinações (direção do usuário):** 1) fix da métrica +
+  teste do gate; 2) afinação/wiring dos KEEP `ma_cross ∧ ltf`
+  (Fortuna §1.1); 3) fechar lacunas de suíte (PythonAI 212 /
+  VisionMap 317).
+- Runs A/B GUI + auditoria 4.3 (humana ≥20 toques) = com o usuário.
+- Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-1. `git pull origin feature/boom-strategy` + `git status` (sujo das
-   outras streams: `magic/*.png|jpeg` do usuário, `Dashboard/` etc. —
-   NÃO mexer, NÃO commitar).
-2. **Parte 2 — `VisionMap/python/auto_zonemap.py`**: antes de codar,
-   estudar `zonemap_ref.json` + `zonemap_xuusd_aula.json` (o gerador
-   tem que emitir o MESMO contrato `visionmap.zonemap.v1`: horizontals,
-   diagonals `from/to` em px, `nodes` com `price/time/lines/kinds`,
-   `price_scale`/`time_scale` sintéticos, `validation.passed=true`).
-   Algoritmo: pivots fractais 2-2 (`pivots_2_2` de `heur_gates.py`) por
-   janela causal (ex.: 30 dias, dados ≤ fim da janela) → horizontais
-   clusterizadas (≥2 toques) + diagonais por pares de extremos (filtros:
-   sep. mínima, top-N por toques) + nós analíticos D×H/D×D.
-3. `test_auto_zonemap.py` (positivo+negativo) + suíte verde.
-4. **Payoff Fase 5**: `auto_zonemap` p/ 12 meses → `zone_walker
-   --zonemap <auto...>` → merge com aula → `retrain --dry-run` →
-   gate estatístico + econômico (`backtest_compare` modo C).
-5. Antes dos commits de decisão: `DECISIONS.md` — releer o FIM e
-   anexar **D30** (multi-zonemap) e **D31** (auto-extremos reabre "só
-   mapa humano"; semântica de janela = mesma da aula). dica.txt já tem
-   o bloco de estado desta sessão.
+> **Estado completo salvo 2026-12-20:**
+> `Docs/status/HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md`
+> (decisões 1–6 do usuário, plano da opção (b) no `promotion_check`,
+> feedback D9#3/direção/pernas até TP, itens 3/5/6).
+1. `.\sync.ps1` + `git status` (sujo das outras streams — NÃO mexer,
+   NÃO commitar).
+2. **D38:** reler o FIM do `DECISIONS.md` (cuidado: sessão Fase 0+1
+   quer D38 p/ híbridos — se já escrito, usar o próximo) → veredito +
+   `ANALISE-...-20261219.md` §7.5 + dica/README + commit (pedido
+   pendente).
+3. **Métrica `promotion_check`:** aplicar a opção (b) (reavaliar v2 no
+   dataset novo) ou (a) margin — conforme decisão → `retrain.py` +
+   teste positivo/negativo + suíte verde.
+4. **Afinação dos KEEP:** sweep/afinação `ma_cross` (frescor K) e
+   wiring `ltf` → `HEUR-GATES` §próxima ação (tarefas `TREINO:` da
+   Fortuna, §1.1).
+5. Overlay/D13: sem pendência (fechado em `b9e9b47`).
 
 ---
 

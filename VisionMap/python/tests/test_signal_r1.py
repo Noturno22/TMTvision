@@ -8,7 +8,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from VisionMap.python.backtest_compare import gen_mode_heuristic
+from VisionMap.python.backtest_compare import (
+    DEFAULT_EXIT_MODE,
+    DEFAULT_EXIT_VARIANT,
+    gen_mode_heuristic,
+)
 from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.heur_gates import (
     DEFAULT_HEUR_GATES,
@@ -187,25 +191,113 @@ def test_parity_with_backtest_dist_exit(gates, variant):
 
     expected = gen_mode_heuristic(m15, source, atr, builder,
                                   gates=gates, gate_ctxs=ctxs,
-                                  exit_variant=variant)
+                                  exit_variant=variant, exit_mode="dist")
     assert expected, "cenario sem sinal — teste fraco"
 
     got = []
     for i in range(DEFAULT_WARMUP, len(m15)):
         sig = heuristic_signal_at(builder, source, atr, i,
                                   gates=gates, gate_ctxs=ctxs,
-                                  exit_variant=variant)
+                                  exit_variant=variant, exit_mode="dist")
         if sig is not None:
             got.append(sig)
     assert [_key(s) for s in got] == [_key(s) for s in expected]
 
     # a saida D37 difere da de linha em ao menos um sinal
     line = gen_mode_heuristic(m15, source, atr, builder,
-                              gates=gates, gate_ctxs=ctxs)
+                              gates=gates, gate_ctxs=ctxs,
+                              exit_mode="linha", exit_variant=None)
     line_by_bar = {s.entry_bar: s for s in line}
     assert any(s.entry_bar in line_by_bar
                and abs(s.sl - line_by_bar[s.entry_bar].sl) > 1e-9
                for s in expected), "nenhuma saida dist aplicada"
+
+
+@pytest.mark.parametrize("gates", [(), DEFAULT_HEUR_GATES])
+@pytest.mark.parametrize("mode", ["hmin", "hdist"])
+@pytest.mark.parametrize("variant", ["p50", "p75"])
+def test_parity_with_backtest_hybrid_exit(gates, mode, variant):
+    """Paridade dos hibridos D38: 2 modos x p50/p75 x puro/gated.
+
+    Populacao = linha (mesmas entradas barra a barra), SL = linha em
+    todos os sinais e TP hibrido difere do de linha em ao menos um sinal
+    (spec aplicado); sem isso o teste nao exercita o caminho novo.
+    """
+    m15 = _m15_touch()
+    h1 = _h1_rising(m15)
+    source = _Source([_Zone("D0", LEVEL, kind="diagonal"),
+                      _Zone("H1", TARGET)])
+    atr = atr_series(m15, 14).to_numpy(float)
+    builder = FeatureBuilder(m15, h1)
+    ctxs = build_gate_contexts(m15, atr, gates, builder=builder,
+                               m5=_m5_series(m15, "sine"))
+
+    expected = gen_mode_heuristic(m15, source, atr, builder,
+                                  gates=gates, gate_ctxs=ctxs,
+                                  exit_variant=variant, exit_mode=mode)
+    assert expected, "cenario sem sinal — teste fraco"
+
+    got = []
+    for i in range(DEFAULT_WARMUP, len(m15)):
+        sig = heuristic_signal_at(builder, source, atr, i,
+                                  gates=gates, gate_ctxs=ctxs,
+                                  exit_variant=variant, exit_mode=mode)
+        if sig is not None:
+            got.append(sig)
+    assert [_key(s) for s in got] == [_key(s) for s in expected]
+
+    line = gen_mode_heuristic(m15, source, atr, builder,
+                              gates=gates, gate_ctxs=ctxs,
+                              exit_mode="linha", exit_variant=None)
+    # populacao identica a de linha (n de entradas preservado por constr.)
+    assert [s.entry_bar for s in expected] == [s.entry_bar for s in line]
+    line_by_bar = {s.entry_bar: s for s in line}
+    # SL hibrido e SEMPRE o de linha
+    assert all(abs(s.sl - line_by_bar[s.entry_bar].sl) < 1e-9
+               for s in expected)
+    # ao menos um TP hibrido difere do de linha (spec aplicado)
+    assert any(abs(s.tp - line_by_bar[s.entry_bar].tp) > 1e-9
+               for s in expected), "nenhum TP hibrido aplicado"
+
+
+def test_default_exit_promoted_to_hmin_p50():
+    """D38: default promovido — sem kwargs = hmin/p50 nos DOIS lados.
+
+    Cena DIAGONAL (unica em que o spec alcanca): a chamada com os defaults
+    tem que ser identica a `exit_mode="hmin", exit_variant="p50"`
+    explicito, popular igual a linha e aplicar o TP hibrido em ao menos
+    um sinal — se algum lado regredir para `linha`, o teste quebra.
+    """
+    assert DEFAULT_EXIT_MODE == "hmin" and DEFAULT_EXIT_VARIANT == "p50"
+    m15 = _m15_touch()
+    h1 = _h1_rising(m15)
+    source = _Source([_Zone("D0", LEVEL, kind="diagonal"),
+                      _Zone("H1", TARGET)])
+    atr = atr_series(m15, 14).to_numpy(float)
+    builder = FeatureBuilder(m15, h1)
+
+    dflt = gen_mode_heuristic(m15, source, atr, builder)
+    expl = gen_mode_heuristic(m15, source, atr, builder,
+                              exit_mode=DEFAULT_EXIT_MODE,
+                              exit_variant=DEFAULT_EXIT_VARIANT)
+    line = gen_mode_heuristic(m15, source, atr, builder,
+                              exit_mode="linha", exit_variant=None)
+    assert dflt, "cenario sem sinal — teste fraco"
+    assert [_key(s) for s in dflt] == [_key(s) for s in expl]
+
+    got = []
+    for i in range(DEFAULT_WARMUP, len(m15)):
+        sig = heuristic_signal_at(builder, source, atr, i)   # defaults
+        if sig is not None:
+            got.append(sig)
+    assert [_key(s) for s in got] == [_key(s) for s in dflt]
+
+    # populacao = linha; SL = linha; TP hibrido aplicado em >= 1 sinal
+    assert [s.entry_bar for s in dflt] == [s.entry_bar for s in line]
+    line_by_bar = {s.entry_bar: s for s in line}
+    assert all(abs(s.sl - line_by_bar[s.entry_bar].sl) < 1e-9 for s in dflt)
+    assert any(abs(s.tp - line_by_bar[s.entry_bar].tp) > 1e-9
+               for s in dflt), "default nao aplicou o TP hibrido"
 
 
 class _StubCtx:
@@ -408,7 +500,7 @@ def test_live_service_r1_signal_exit_variant_passthrough(tmp_path: Path):
     bt = m15.index[-1] + pd.Timedelta(minutes=15)
 
     payload = service.r1_signal(symbol="XAUUSD", bar_time=bt,
-                                exit_variant="p50")
+                                exit_variant="p50", exit_mode="dist")
     assert payload
     TradeSignal(**payload)                  # geometria valida (pydantic)
 
@@ -416,6 +508,31 @@ def test_live_service_r1_signal_exit_variant_passthrough(tmp_path: Path):
     # (mesmo tratamento de "gate indisponivel = sem sinal")
     assert service.r1_signal(symbol="XAUUSD", bar_time=bt,
                              exit_variant="xxx") is None
+
+
+def test_live_service_r1_signal_exit_mode_passthrough(tmp_path: Path):
+    """D38: `exit_mode` hibrido chega ao sinal vivo e mantem o contrato."""
+    m15 = _m15_touch()
+    service = _service(tmp_path, m15)
+    bt = m15.index[-1] + pd.Timedelta(minutes=15)
+
+    payload = service.r1_signal(symbol="XAUUSD", bar_time=bt,
+                                exit_mode="hmin", exit_variant="p50")
+    assert payload
+    TradeSignal(**payload)                  # geometria valida (pydantic)
+
+    # modo invalido: ValueError dentro do sinal -> servico devolve None
+    assert service.r1_signal(symbol="XAUUSD", bar_time=bt,
+                             exit_mode="xxx") is None
+
+
+def test_live_service_r1_signal_defaults_are_promoted():
+    """D38: `r1_signal` tambem nasce com os defaults hmin/p50 (paridade)."""
+    import inspect
+
+    params = inspect.signature(LiveFeatureService.r1_signal).parameters
+    assert params["exit_mode"].default == DEFAULT_EXIT_MODE
+    assert params["exit_variant"].default == DEFAULT_EXIT_VARIANT
 
 
 def test_live_service_gate_contexts_cached_per_bar(tmp_path: Path):

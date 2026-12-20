@@ -312,10 +312,10 @@ def test_simulate_blocks_zone_dir_and_respects_daily_loss_limit():
 
 #-- saida condicionada D37 (diag_exit) ---------------------------------------
 def test_make_signal_exit_atr_geometry():
-    """`exit_atr` define SL/TP pelo close em ATR (D37), sem MIN_RR."""
+    """`exit_mode="dist"`: SL/TP pelo close em ATR (D37), sem MIN_RR."""
     # buy: entry 3600, atr 10, alvo 4,0397 ATR / stop 1,2675 ATR
     sig = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
-                       exit_atr=(4.0397, 1.2675))
+                       exit_atr=(4.0397, 1.2675), exit_mode="dist")
     assert sig is not None
     assert sig.sl == pytest.approx(3600.0 - 1.2675 * 10.0)
     assert sig.tp == pytest.approx(3600.0 + 4.0397 * 10.0)
@@ -323,14 +323,21 @@ def test_make_signal_exit_atr_geometry():
 
     # sell: geometria espelhada
     sig2 = _make_signal(60, -1, 3601.0, 3600.0, 10.0, [3570.0], "z1",
-                        exit_atr=(4.0, 1.3))
+                        exit_atr=(4.0, 1.3), exit_mode="dist")
     assert sig2 is not None
     assert sig2.sl == pytest.approx(3600.0 + 1.3 * 10.0)
     assert sig2.tp == pytest.approx(3600.0 - 4.0 * 10.0)
 
     # invalido: sem risco positivo -> None
     assert _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
-                        exit_atr=(0.0, 1.2675)) is None
+                        exit_atr=(0.0, 1.2675),
+                        exit_mode="dist") is None
+
+    # dist sem spec (None) = fallback linha (D37)
+    linha = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1")
+    fb = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                      exit_mode="dist")
+    assert (fb.sl, fb.tp) == (linha.sl, linha.tp)
 
 
 def test_make_signal_default_still_line_rule():
@@ -341,6 +348,73 @@ def test_make_signal_default_still_line_rule():
     assert sig is not None
     assert sig.sl == pytest.approx(1990.0 - 0.5 * 10.0)   # SL_ATR_MULT
     assert sig.tp == pytest.approx(2030.0)                 # 1a linha alem
+
+
+#-- hibridos D38 (hmin/hdist) ------------------------------------------------
+def test_make_signal_hmin_takes_nearer_target():
+    """hmin: SL de linha + TP = o mais proximo entre linha e dist."""
+    # buy: linha 3700 (longe) x dist 4,0397 ATR = 3640,397 (mais perto)
+    sig = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3700.0], "z1",
+                       exit_atr=(4.0397, 1.2675), exit_mode="hmin")
+    assert sig is not None
+    assert sig.sl == pytest.approx(3599.0 - 0.5 * 10.0)     # SL de linha
+    assert sig.tp == pytest.approx(3600.0 + 4.0397 * 10.0)  # dist mais perto
+    assert sig.rr == pytest.approx(40.397 / 6.0)             # risk de linha
+
+    # linha (3635) mais perto que o dist (3640,397) -> TP de linha
+    sig2 = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                        exit_atr=(4.0397, 1.2675), exit_mode="hmin")
+    assert sig2 is not None
+    assert sig2.tp == pytest.approx(3635.0)
+
+    # sell espelhado: dist 3559,603 mais perto que a linha 3500
+    sig3 = _make_signal(60, -1, 3601.0, 3600.0, 10.0, [3500.0], "z1",
+                        exit_atr=(4.0397, 1.2675), exit_mode="hmin")
+    assert sig3 is not None
+    assert sig3.sl == pytest.approx(3601.0 + 0.5 * 10.0)
+    assert sig3.tp == pytest.approx(3600.0 - 4.0397 * 10.0)
+
+
+def test_make_signal_hybrid_min_rr_guard():
+    """Guarda MIN_RR: TP hibrido so aplica se >= entry + MIN_RR*risk."""
+    # buy: risk 6 -> need 3609; tp_dist 3605 falha -> mantem TP de linha
+    sig = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3700.0], "z1",
+                       exit_atr=(0.5, 1.2675), exit_mode="hmin")
+    assert sig is not None
+    assert sig.tp == pytest.approx(3700.0)
+
+    # hdist idem: tp_dist 3605 < need -> TP de linha
+    sig2 = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3700.0], "z1",
+                        exit_atr=(0.5, 1.2675), exit_mode="hdist")
+    assert sig2 is not None
+    assert sig2.tp == pytest.approx(3700.0)
+
+    # fronteira exata (tp_dist == need = 3609) -> aplica
+    sig3 = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3700.0], "z1",
+                        exit_atr=(0.9, 1.2675), exit_mode="hmin")
+    assert sig3 is not None
+    assert sig3.tp == pytest.approx(3609.0)
+
+
+def test_make_signal_hybrid_fallback_and_population():
+    """Sem spec = linha; drop identico ao de linha (n de entradas igual)."""
+    linha = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1")
+    hmin = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                        exit_mode="hmin")
+    hdist = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                         exit_mode="hdist")
+    assert (hmin.sl, hmin.tp) == (linha.sl, linha.tp)   # fallback sem spec
+    assert (hdist.sl, hdist.tp) == (linha.sl, linha.tp)
+
+    # sem linha alem de MIN_RR: linha dropa -> hibrido dropa junto
+    # (populacao = linha por construcao, D38)
+    assert _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3605.0], "z1") is None
+    assert _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3605.0], "z1",
+                        exit_atr=(4.0397, 1.2675),
+                        exit_mode="hmin") is None
+    assert _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3605.0], "z1",
+                        exit_atr=(4.0397, 1.2675),
+                        exit_mode="hdist") is None
 
 
 def test_dist_exit_gated_by_zone_kind_and_cell():
@@ -362,7 +436,7 @@ def test_dist_exit_gated_by_zone_kind_and_cell():
 
 
 def test_gen_mode_heuristic_rejects_unknown_exit_variant():
-    """Fail-fast: variante inválida levanta ValueError antes do loop."""
+    """Fail-fast: variante/modo invalidos levantam ValueError antes do loop."""
     from VisionMap.python.backtest_compare import gen_mode_heuristic
     from VisionMap.python.feature_builder import FeatureBuilder
 
@@ -372,3 +446,8 @@ def test_gen_mode_heuristic_rejects_unknown_exit_variant():
     builder = FeatureBuilder(m15, None)
     with pytest.raises(ValueError):
         gen_mode_heuristic(m15, source, atr, builder, exit_variant="xxx")
+    with pytest.raises(ValueError):
+        gen_mode_heuristic(m15, source, atr, builder, exit_mode="xxx")
+    with pytest.raises(ValueError):
+        _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                     exit_mode="xxx")

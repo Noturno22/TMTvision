@@ -21,17 +21,20 @@ from VisionMap.python.backtest_compare import (
     HEUR_MAX_BARS_SINCE,
     HEUR_MAX_DIST_ATR,
     Signal,
+    _dist_exit,
     _make_signal,
     _reaction,
 )
 from VisionMap.python.heur_gates import apply_gates
 from VisionMap.python.labels import TOL_ATR_MULT
 from VisionMap.python.diag_confluence import confluence_score
+from VisionMap.python.diag_exit import VARIANT_SPEC
 
 
 def heuristic_signal_at(builder, source, atr, i: int, *,
                         gates: tuple[str, ...] = (),
-                        gate_ctxs: dict | None = None) -> Signal | None:
+                        gate_ctxs: dict | None = None,
+                        exit_variant: str | None = None) -> Signal | None:
     """Sinal R1 da barra FECHADA `i`; `None` se nao ha setup nesta barra.
 
     `builder`/`source`/`atr` sao os mesmos objetos do backtest
@@ -42,11 +45,18 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
     troca lado). Os contextos sao pre-computados (`build_gate_contexts`,
     1x por run/barra nova — ver `LiveFeatureService._r1_gate_contexts`);
     sem `gate_ctxs` com `gates` nao-vazio e erro do chamador.
+
+    `exit_variant` (D37, `diag_exit`): variante da saida condicionada
+    (p50/tgt75/p75) — mesma regra/`_dist_exit` do
+    `backtest_compare.gen_mode_heuristic` (paridade testada). `None` =
+    saida de linha (comportamento original).
     """
     if gates and gate_ctxs is None:
         raise ValueError(
             "gates exigem gate_ctxs pre-computado (build_gate_contexts, "
             "1x por run)")
+    if exit_variant is not None and exit_variant not in VARIANT_SPEC:
+        raise ValueError(f"variante de saida desconhecida: {exit_variant!r}")
     atr_i = float(atr[i])
     if not (atr_i > 0):
         return None
@@ -76,29 +86,33 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
             continue
         touch_conf = int(stats["touch_count_200"]) + (10 if recent_touch else 0)
         conf = touch_conf
+        cscore: int | None = None
         if is_diag:
             # direcao presumida pelo lado da linha: close acima -> buy
             extra = confluence_score(builder, atr, i, +1 if d > 0 else -1)
-            conf += 20 * int(extra["conf_score"])
-        cands.append((d, lv, z, conf))
+            cscore = int(extra["conf_score"])
+            conf += 20 * cscore
+        cands.append((d, lv, z, conf, cscore))
 
     sig = None
     sig_z = None
     below = [t for t in cands if t[0] > 0]
     if below:
         # mais distante (|d|) como R1; confluencia desempata
-        d, lv, z, _conf = max(below, key=lambda t: (t[3], t[0]))
+        d, lv, z, _conf, _cs = max(below, key=lambda t: (t[3], t[0]))
         if _reaction(o, h, l, close, lv, +1, tol):
-            sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
+            sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id,
+                               exit_atr=_dist_exit(exit_variant, +1, z, _cs))
             if sig is not None:
                 sig.source = z.source
                 sig_z = z
     if sig is None:
         above = [t for t in cands if t[0] < 0]
         if above:
-            d, lv, z, _conf = min(above, key=lambda t: (-t[3], t[0]))
+            d, lv, z, _conf, _cs = min(above, key=lambda t: (-t[3], t[0]))
             if _reaction(o, h, l, close, lv, -1, tol):
-                sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
+                sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id,
+                                   exit_atr=_dist_exit(exit_variant, -1, z, _cs))
                 if sig is not None:
                     sig.source = z.source
                     sig_z = z

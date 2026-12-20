@@ -308,3 +308,67 @@ def test_simulate_blocks_zone_dir_and_respects_daily_loss_limit():
     limited = simulate(MODE_C_MODEL, [s3, s4], m15b, day_ids=day_ids, daily_loss_limit_r=0.5)
     assert len(limited.trades) == 1
     assert limited.trades[0].zone_id == "z1"
+
+
+#-- saida condicionada D37 (diag_exit) ---------------------------------------
+def test_make_signal_exit_atr_geometry():
+    """`exit_atr` define SL/TP pelo close em ATR (D37), sem MIN_RR."""
+    # buy: entry 3600, atr 10, alvo 4,0397 ATR / stop 1,2675 ATR
+    sig = _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                       exit_atr=(4.0397, 1.2675))
+    assert sig is not None
+    assert sig.sl == pytest.approx(3600.0 - 1.2675 * 10.0)
+    assert sig.tp == pytest.approx(3600.0 + 4.0397 * 10.0)
+    assert sig.rr == pytest.approx(4.0397 / 1.2675)
+
+    # sell: geometria espelhada
+    sig2 = _make_signal(60, -1, 3601.0, 3600.0, 10.0, [3570.0], "z1",
+                        exit_atr=(4.0, 1.3))
+    assert sig2 is not None
+    assert sig2.sl == pytest.approx(3600.0 + 1.3 * 10.0)
+    assert sig2.tp == pytest.approx(3600.0 - 4.0 * 10.0)
+
+    # invalido: sem risco positivo -> None
+    assert _make_signal(60, +1, 3599.0, 3600.0, 10.0, [3635.0], "z1",
+                        exit_atr=(0.0, 1.2675)) is None
+
+
+def test_make_signal_default_still_line_rule():
+    """Sem `exit_atr`, a regra de linha (SL da zona + MIN_RR) nao muda."""
+    m15 = _make_m15(120, start=2000.0)
+    close = float(m15["close"].iloc[60])
+    sig = _make_signal(60, 1, 1990.0, close, 10.0, [2030.0], "z1")
+    assert sig is not None
+    assert sig.sl == pytest.approx(1990.0 - 0.5 * 10.0)   # SL_ATR_MULT
+    assert sig.tp == pytest.approx(2030.0)                 # 1a linha alem
+
+
+def test_dist_exit_gated_by_zone_kind_and_cell():
+    """`_dist_exit`: so diagonal com célula calibrada; resto = linha."""
+    from VisionMap.python.backtest_compare import _dist_exit
+
+    diag = _Zone("D0", 3600.0, kind="diagonal")
+    horiz = _Zone("H0", 3600.0, kind="horizontal")
+
+    assert _dist_exit(None, +1, diag, 1) is None          # variante desligada
+    assert _dist_exit("p50", +1, horiz, 1) is None        # horizontal nao estudada
+    assert _dist_exit("p50", +1, diag, 4) is None         # high: n=7 < MIN_N
+    assert _dist_exit("p50", +1, diag, None) is None      # cscore desconhecido
+
+    spec = _dist_exit("p50", -1, diag, 1)                 # sell low
+    assert spec == (pytest.approx(4.0397), pytest.approx(1.2675))
+    spec_buy = _dist_exit("p75", +1, diag, 0)             # buy low p75
+    assert spec_buy == (pytest.approx(4.9208), pytest.approx(4.3818))
+
+
+def test_gen_mode_heuristic_rejects_unknown_exit_variant():
+    """Fail-fast: variante inválida levanta ValueError antes do loop."""
+    from VisionMap.python.backtest_compare import gen_mode_heuristic
+    from VisionMap.python.feature_builder import FeatureBuilder
+
+    m15 = _make_m15(120, start=2000.0)
+    atr = np.full(len(m15), 10.0)
+    source = _FakeSource([_Zone("H0", 2000.0)])
+    builder = FeatureBuilder(m15, None)
+    with pytest.raises(ValueError):
+        gen_mode_heuristic(m15, source, atr, builder, exit_variant="xxx")

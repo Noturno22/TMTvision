@@ -167,6 +167,47 @@ def test_parity_with_backtest(gates):
         assert len(got) < len(pure)
 
 
+@pytest.mark.parametrize("gates", [(), DEFAULT_HEUR_GATES])
+@pytest.mark.parametrize("variant", ["p50", "tgt75", "p75"])
+def test_parity_with_backtest_dist_exit(gates, variant):
+    """Paridade com `exit_variant` (D37): mesma saida dist nos dois lados.
+
+    Cenario com zona DIAGONAL (a unica que a tabela alcanca) + horizontal;
+    ao menos um sinal deve sair com geometria D37 (senao o teste nao
+    exercita o caminho novo).
+    """
+    m15 = _m15_touch()
+    h1 = _h1_rising(m15)
+    source = _Source([_Zone("D0", LEVEL, kind="diagonal"),
+                      _Zone("H1", TARGET)])
+    atr = atr_series(m15, 14).to_numpy(float)
+    builder = FeatureBuilder(m15, h1)
+    ctxs = build_gate_contexts(m15, atr, gates, builder=builder,
+                               m5=_m5_series(m15, "sine"))
+
+    expected = gen_mode_heuristic(m15, source, atr, builder,
+                                  gates=gates, gate_ctxs=ctxs,
+                                  exit_variant=variant)
+    assert expected, "cenario sem sinal — teste fraco"
+
+    got = []
+    for i in range(DEFAULT_WARMUP, len(m15)):
+        sig = heuristic_signal_at(builder, source, atr, i,
+                                  gates=gates, gate_ctxs=ctxs,
+                                  exit_variant=variant)
+        if sig is not None:
+            got.append(sig)
+    assert [_key(s) for s in got] == [_key(s) for s in expected]
+
+    # a saida D37 difere da de linha em ao menos um sinal
+    line = gen_mode_heuristic(m15, source, atr, builder,
+                              gates=gates, gate_ctxs=ctxs)
+    line_by_bar = {s.entry_bar: s for s in line}
+    assert any(s.entry_bar in line_by_bar
+               and abs(s.sl - line_by_bar[s.entry_bar].sl) > 1e-9
+               for s in expected), "nenhuma saida dist aplicada"
+
+
 class _StubCtx:
     """Ctx de teste: força o veredito do gate (sem depender dos dados)."""
 
@@ -358,6 +399,23 @@ def test_live_service_r1_signal_gated_by_default_gates(tmp_path: Path):
     payload = passing.r1_signal(symbol="XAUUSD", bar_time=bt)
     assert payload and payload["zone_id"] == "H0"
     TradeSignal(**payload)
+
+
+def test_live_service_r1_signal_exit_variant_passthrough(tmp_path: Path):
+    """D37: `exit_variant` chega ao sinal vivo e mantem o contrato."""
+    m15 = _m15_touch()
+    service = _service(tmp_path, m15)
+    bt = m15.index[-1] + pd.Timedelta(minutes=15)
+
+    payload = service.r1_signal(symbol="XAUUSD", bar_time=bt,
+                                exit_variant="p50")
+    assert payload
+    TradeSignal(**payload)                  # geometria valida (pydantic)
+
+    # variante invalida: ValueError dentro do sinal -> servico devolve None
+    # (mesmo tratamento de "gate indisponivel = sem sinal")
+    assert service.r1_signal(symbol="XAUUSD", bar_time=bt,
+                             exit_variant="xxx") is None
 
 
 def test_live_service_gate_contexts_cached_per_bar(tmp_path: Path):

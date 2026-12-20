@@ -45,6 +45,7 @@ from VisionMap.python.heur_gates import (
     build_gate_contexts,
 )
 from VisionMap.python.diag_confluence import confluence_score
+from VisionMap.python.diag_exit import VARIANT_SPEC, exit_for
 from VisionMap.python.labels import (
     LABEL_REJECT,
     N_LABEL_BARS,
@@ -141,7 +142,26 @@ def _tp_beyond(lines: list[float], entry: float, risk: float,
 
 
 def _make_signal(i: int, direction: int, level: float, close: float,
-                 atr_i: float, lines: list[float], zone_id: str) -> Signal | None:
+                 atr_i: float, lines: list[float], zone_id: str,
+                 exit_atr: tuple[float, float] | None = None) -> Signal | None:
+    """Signal de entrada; SL/TP por linha (default) ou por `exit_atr`.
+
+    `exit_atr = (target_atr, stop_atr)` (D37, `diag_exit`): alvo/stop em
+    múltiplos de ATR a partir do close da entrada, sem `_tp_beyond`/MIN_RR
+    (a distribuição decide o RR). Default (`None`) mantém a regra de linha:
+    SL = level ± SL_ATR_MULT*ATR, TP = 1ª linha além de MIN_RR*risk.
+    """
+    if exit_atr is not None:
+        target_atr, stop_atr = exit_atr
+        if not (target_atr > 0 and stop_atr > 0):
+            return None
+        risk = stop_atr * atr_i
+        sl = close - direction * risk
+        tp = close + direction * target_atr * atr_i
+        return Signal(
+            entry_bar=i, direction=direction, level=level, zone_id=zone_id,
+            entry=close, sl=sl, tp=tp, rr=target_atr / stop_atr,
+        )
     if direction > 0:
         sl = level - SL_ATR_MULT * atr_i
         risk = close - sl
@@ -277,10 +297,29 @@ def gen_mode_oracle(m15: pd.DataFrame, source, atr: np.ndarray, *,
     return sigs
 
 
+def _dist_exit(exit_variant: str | None, direction: int, zone,
+               cscore: int | None) -> tuple[float, float] | None:
+    """`(target_atr, stop_atr)` da tabela D37; `None` = saída de linha.
+
+    Só para DIAGONAIS com `cscore` conhecido e célula calibrada
+    (`diag_exit.exit_for`); horizontais/células sem spec → linha.
+    """
+    if not exit_variant or cscore is None:
+        return None
+    if getattr(zone, "kind", "") != "diagonal":
+        return None
+    spec = exit_for("buy" if direction > 0 else "sell",
+                    int(cscore), exit_variant)
+    if spec is None:
+        return None
+    return (spec.target_atr, spec.stop_atr)
+
+
 def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                        builder: FeatureBuilder, *,
                        gates: tuple[str, ...] = (),
-                       gate_ctxs: dict | None = None) -> list[Signal]:
+                       gate_ctxs: dict | None = None,
+                       exit_variant: str | None = None) -> list[Signal]:
     """Causal (variante vencedora R1 do sweep 2): zona a <=1.0*ATR com
     toque recente (touch_count_50 >= 1, bars_since_touch <= 12) +
     confirmacao de vela de reacao na linha (`_reaction`).
@@ -289,9 +328,16 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
     so entra se TODOS os gates passarem na direcao escolhida; a regra R1
     nunca e substituida (gated ⊆ pure por construcao; o gate nao tenta o
     outro lado). `gate_ctxs` permite reaproveitar o pre-computo.
+
+    `exit_variant` (D37, `diag_exit`): variante de saida condicionada
+    (p50/tgt75/p75) para DIAGONAIS com célula calibrada; horizontais e
+    células sem spec continuam com a saída de linha (população idêntica ao
+    baseline). `None` = saída de linha em tudo (comportamento original).
     """
     if gates and gate_ctxs is None:
         gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder)
+    if exit_variant is not None and exit_variant not in VARIANT_SPEC:
+        raise ValueError(f"variante de saida desconhecida: {exit_variant!r}")
     n = len(m15)
     closes = builder.close
     opens = m15["open"].to_numpy(float)
@@ -326,26 +372,30 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                 continue
             touch_conf = int(stats["touch_count_200"]) + (10 if recent_touch else 0)
             conf = touch_conf
+            cscore: int | None = None
             if is_diag:
                 extra = confluence_score(builder, atr, i, +1 if d > 0 else -1)
-                conf += 20 * int(extra["conf_score"])
-            cands.append((d, lv, z, conf))
+                cscore = int(extra["conf_score"])
+                conf += 20 * cscore
+            cands.append((d, lv, z, conf, cscore))
         sig = None
         sig_z = None
         below = [t for t in cands if t[0] > 0]
         if below:
-            d, lv, z, _conf = max(below, key=lambda t: (t[3], t[0]))
+            d, lv, z, _conf, _cs = max(below, key=lambda t: (t[3], t[0]))
             if _reaction(o, h, l, c, lv, +1, tol):
-                sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id)
+                sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id,
+                                   exit_atr=_dist_exit(exit_variant, +1, z, _cs))
                 if sig is not None:
                     sig.source = z.source
                     sig_z = z
         if sig is None:
             above = [t for t in cands if t[0] < 0]
             if above:
-                d, lv, z, _conf = min(above, key=lambda t: (-t[3], t[0]))
+                d, lv, z, _conf, _cs = min(above, key=lambda t: (-t[3], t[0]))
                 if _reaction(o, h, l, c, lv, -1, tol):
-                    sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id)
+                    sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id,
+                                       exit_atr=_dist_exit(exit_variant, -1, z, _cs))
                     if sig is not None:
                         sig.source = z.source
                         sig_z = z
@@ -687,9 +737,16 @@ def render_report(results: list[ModeResult], meta: dict,
         f"> Gerado: {meta['created_at']} periodo {meta['period_start']} -> "
         f"{meta['period_end']} | {meta['bars']} barras M15 | "
         f"warmup={meta['warmup']} | ZoneMap+grid (D6)",
-        f"> Saida identica nos modos: SL={SL_ATR_MULT}*ATR alem da zona, "
-        f"TP=1a linha alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} barras, "
-        f"1 posicao por vez, SL vence empate na mesma barra.",
+        (f"> Saida: REGRAS DAS LINHAS em todos os modos: "
+         f"SL={SL_ATR_MULT}*ATR alem da zona, "
+         f"TP=1a linha alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} "
+         f"barras, 1 posicao por vez, SL vence empate na mesma barra."
+         if meta.get("exit", "linha") == "linha" else
+         f"> Saida: R1 (B-heuristica) com tabela D37 `--exit dist` "
+         f"variante {meta.get('exit_variant')} (alvo/stop em ATR do close, "
+         f"diagonais com célula calibrada; horizontais/sem spec = linha). "
+         f"Demais modos: linha (SL={SL_ATR_MULT}*ATR da zona, TP=1a linha "
+         f"alem de {MIN_RR}*risco, time-stop={MAX_HOLD_BARS} barras)."),
         (f"> Custos por trade: spread={spread} (preco) + comissao={comm} R "
          f"-> metricas LIQUIDAS" if cost_on else
          "> Custos: NENHUM (metricas brutas) - usar com spread real antes "
@@ -740,6 +797,9 @@ def render_report(results: list[ModeResult], meta: dict,
         f"- Reacao de vela exigida (C): {meta.get('model_reaction', False)}",
         "- Gates heur (AND na R1): "
         + (", ".join(meta.get("heur_gates") or []) or "nenhum (R1 pura)"),
+        "- Saida da R1: "
+        + (f"tabela D37 dist/{meta.get('exit_variant')}"
+           if meta.get("exit") == "dist" else "linha (regra atual)"),
     ]
 
     if sweep:
@@ -851,6 +911,14 @@ def main(argv=None) -> int:
     ap.add_argument("--heur-gate", default=",".join(DEFAULT_HEUR_GATES),
                     help="gates AND sobre a R1 (default D36: ma_cross,ltf); "
                          "vazio = R1 pura")
+    ap.add_argument("--exit", choices=("linha", "dist"), default="linha",
+                    help="saida da R1: linha = regra atual (SL da zona + "
+                         "1a linha alem de MIN_RR); dist = alvo/stop da "
+                         "tabela condicionada D37 (so diagonais)")
+    ap.add_argument("--exit-variant", choices=sorted(VARIANT_SPEC),
+                    default="p50",
+                    help="variante da saida dist: p50 (alvo/stop p50), "
+                         "tgt75 (alvo p75/stop p50), p75 (ambos p75)")
     ap.add_argument("--max-open", type=int, default=1,
                     help="portfólio: max posições simultâneas (1=desligado/original)")
     ap.add_argument("--max-trades-per-day", type=int, default=0,
@@ -891,6 +959,7 @@ def main(argv=None) -> int:
     print(f"M15: {len(m15)} barras {m15.index[0]} -> {m15.index[-1]}",
           file=sys.stderr)
     cost = dict(spread=args.spread, commission_r=args.commission_r)
+    exit_variant = args.exit_variant if args.exit == "dist" else None
     gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder,
                                     m5=m5)
     signals = {
@@ -898,7 +967,8 @@ def main(argv=None) -> int:
                           min_confluence=args.min_confluence),
         MODE_B_ORACLE: gen_mode_oracle(m15, source, atr, n_label=args.n_label),
         MODE_B_HEUR: gen_mode_heuristic(m15, source, atr, builder,
-                                        gates=gates, gate_ctxs=gate_ctxs),
+                                        gates=gates, gate_ctxs=gate_ctxs,
+                                        exit_variant=exit_variant),
     }
     cand_by_bar = None
     if not args.no_model:
@@ -968,6 +1038,9 @@ def main(argv=None) -> int:
         "source_filter": args.source,
         "n_label_bars": args.n_label,
         "heur_gates": list(gates),
+        "exit": args.exit,
+        "exit_variant": (args.exit_variant if args.exit == "dist"
+                         else None),
         "max_open": max_open,
         "max_trades_per_day": int(args.max_trades_per_day),
         "daily_loss_limit_r": float(args.daily_loss_limit_r),

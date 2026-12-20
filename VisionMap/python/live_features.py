@@ -440,7 +440,8 @@ class LiveFeatureService:
         self._gate_ctxs, self._gate_key = ctxs, key
         return ctxs
 
-    def r1_signal(self, *, symbol: str, bar_time) -> dict | None:
+    def r1_signal(self, *, symbol: str, bar_time,
+                  exit_variant: str | None = None) -> dict | None:
         """Sinal R1 da última barra FECHADA <= `bar_time`.
 
         Retorna o payload de `signal_r1.signal_payload` quando há setup,
@@ -449,6 +450,9 @@ class LiveFeatureService:
         simplesmente sem setup nesta barra). Mesma regra do backtest
         (`gen_mode_heuristic`) COM os gates padrão D36 (`ma_cross,ltf`),
         garantida por teste de paridade.
+
+        `exit_variant` (D37): variante da saida condicionada da R1
+        (p50/tgt75/p75, `diag_exit`); `None` = saida de linha (original).
         """
         from VisionMap.python.signal_r1 import (
             heuristic_signal_at,
@@ -477,7 +481,8 @@ class LiveFeatureService:
             sig = heuristic_signal_at(self._builder, source,
                                       self._builder.atr14, i,
                                       gates=DEFAULT_HEUR_GATES,
-                                      gate_ctxs=gate_ctxs)
+                                      gate_ctxs=gate_ctxs,
+                                      exit_variant=exit_variant)
         except Exception:
             return None                    # gate indisponivel = sem sinal
         return signal_payload(sig)

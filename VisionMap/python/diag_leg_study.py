@@ -53,8 +53,13 @@ def _leg_metrics(close: np.ndarray, high: np.ndarray, low: np.ndarray,
     j1 = min(i + horizon, len(close) - 1)
     if j1 < j0:
         return out
-    fav = direction * (high[j0:j1 + 1] - close[i]) / a
-    adv = direction * (close[i] - low[j0:j1 + 1]) / a
+    # extremos por lado: buy fav=high/adv=low; sell fav=low/adv=high
+    if direction > 0:
+        fav = (high[j0:j1 + 1] - close[i]) / a
+        adv = (close[i] - low[j0:j1 + 1]) / a
+    else:
+        fav = (close[i] - low[j0:j1 + 1]) / a
+        adv = (high[j0:j1 + 1] - close[i]) / a
     kf = int(np.argmax(fav)); ka = int(np.argmax(adv))
     return {
         "horizon": int(j1 - j0 + 1),

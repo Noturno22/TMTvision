@@ -23,6 +23,8 @@ from VisionMap.python.live_features import LiveFeatureService, default_service
 from VisionMap.python.resolve_outcomes import is_overdue, parse_bar_time
 from VisionMap.python.schemas import ScoreRequest, ScoreResponse, TradeSignal, ZoneDecision
 
+from api.ai_contract import AurumDecisionRequest, AurumDecisionResponse, make_decision
+
 router = APIRouter(prefix="/ai", tags=["ai"])
 
 ARTIFACTS = ROOT / "VisionMap" / "python" / "artifacts"
@@ -536,3 +538,14 @@ def score(request: ScoreRequest) -> ScoreResponse:
         approve=approve,
         signal=signal,
     )
+
+
+@router.post("/decision", response_model=AurumDecisionResponse)
+def decision(request: AurumDecisionRequest) -> AurumDecisionResponse:
+    """AURUM brain — intenção BUY/SELL/HOLD do contexto pré-computado.
+
+    Fail-safe do contrato (`api/ai_contract.py`): contexto inválido ou
+    incompleto retorna HOLD; o Risk Engine do MQL5 é a autoridade final
+    de veto sobre a execução.
+    """
+    return make_decision(request)

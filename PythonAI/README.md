@@ -63,6 +63,21 @@ from validation.import_mql5_log import import_log, write_rows
 write_rows(import_log("MQL5/Files/journal.log"), "Backtests/Data/verdicts.csv")
 ```
 
+## Histórico persistente (Supabase)
+
+O dashboard `/api/history` e `/api/performance` salvam os deals fechados no
+Supabase e voltam a ler da base quando o MT5 está offline.
+
+1. Rodar `PythonAI/db/migrations/0002_trade_history_supabase.sql` no SQL Editor
+   do projeto Supabase (cria `public.trade_history`, índices e RLS).
+2. Definir variáveis de ambiente antes de iniciar a API:
+   - `SUPABASE_URL` = URL do projeto;
+   - `SUPABASE_KEY` (ou `SUPABASE_SERVICE_ROLE_KEY`) = chave service_role;
+   - `SUPABASE_HISTORY_TABLE` = opcional, default `trade_history`.
+3. Resposta da API inclui `source`: `mt5` (sync recente) ou `supabase` (fallback).
+
+Nunca gravar chaves em `Config/` ou no repositório.
+
 ## Convenções
 
 - Timestamps naive = hora servidor Exness.

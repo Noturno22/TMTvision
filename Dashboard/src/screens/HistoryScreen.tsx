@@ -4,19 +4,34 @@ import { Card, Empty, Notice, Spinner, Badge } from '../components/ui'
 import { dt, money, num, profitTone, signed } from '../lib/format'
 import type { HistoryPayload } from '../lib/types'
 
-const DAYS_OPTIONS = [7, 14, 30, 90, 180]
+type PeriodOption = { label: string; days: number; period: string | null }
+
+const PERIODS: PeriodOption[] = [
+  { label: 'Hoje', days: 1, period: 'today' },
+  { label: '7 dias', days: 7, period: null },
+  { label: '14 dias', days: 14, period: null },
+  { label: '30 dias', days: 30, period: null },
+  { label: '90 dias', days: 90, period: null },
+  { label: '180 dias', days: 180, period: null },
+]
 
 export default function HistoryScreen() {
-  const [days, setDays] = useState(30)
+  const [selectedIndex, setSelectedIndex] = useState(
+    PERIODS.findIndex((option) => option.days === 30),
+  )
   const [data, setData] = useState<HistoryPayload | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const selected = PERIODS[selectedIndex]
 
   useEffect(() => {
     let alive = true
     setLoading(true)
     setError(null)
-    apiGet<HistoryPayload>(`/api/history?days=${days}`)
+    const query = selected.period
+      ? `period=${selected.period}`
+      : `days=${selected.days}`
+    apiGet<HistoryPayload>(`/api/history?${query}`)
       .then((res) => {
         if (alive) setData(res)
       })
@@ -32,7 +47,7 @@ export default function HistoryScreen() {
     return () => {
       alive = false
     }
-  }, [days])
+  }, [selectedIndex, selected])
 
   const totalPnl = data?.deals.reduce((sum, d) => sum + d.profit, 0) ?? 0
 
@@ -42,14 +57,14 @@ export default function HistoryScreen() {
         <span className="text-[11px] font-medium tracking-wide text-muted uppercase">
           Período
         </span>
-        {DAYS_OPTIONS.map((d) => (
+        {PERIODS.map((option, index) => (
           <button
-            key={d}
+            key={option.label}
             type="button"
-            onClick={() => setDays(d)}
-            className={`pill ${days === d ? 'bg-warn text-panel' : 'bg-panel2 text-muted hover:text-white'}`}
+            onClick={() => setSelectedIndex(index)}
+            className={`pill ${selectedIndex === index ? 'bg-warn text-panel' : 'bg-panel2 text-muted hover:text-white'}`}
           >
-            {d} dias
+            {option.label}
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2">
@@ -60,7 +75,7 @@ export default function HistoryScreen() {
 
       {error && (
         <Notice tone="error">
-          {error} — histórico depende da API do MetaTrader5 rodando com o terminal aberto.
+          {error} — histórico depende da API, do Supabase e do MetaTrader5 (terminal aberto).
         </Notice>
       )}
 
@@ -68,7 +83,11 @@ export default function HistoryScreen() {
         {loading ? (
           <Spinner label="Carregando histórico…" />
         ) : !data || data.deals.length === 0 ? (
-          <Empty>Nenhuma operação fechada nos últimos {days} dias.</Empty>
+          <Empty>
+            {selected.period === 'today'
+              ? 'Nenhuma operação fechada hoje.'
+              : `Nenhuma operação fechada nos últimos ${selected.days} dias.`}
+          </Empty>
         ) : (
           <div className="max-h-[70vh] overflow-auto">
             <table className="w-full text-left text-xs">

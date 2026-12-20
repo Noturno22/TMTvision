@@ -177,12 +177,15 @@ export interface Deal {
 
 export interface HistoryPayload {
   days: number
+  period?: string | null
   total: number
   deals: Deal[]
+  source?: string
 }
 
 export interface PerformancePayload {
   days: number
+  period?: string | null
   count: number
   wins: number
   winRate: number
@@ -192,6 +195,7 @@ export interface PerformancePayload {
   daily: { day: number; pnl: number }[]
   equity: { t: number; equity: number }[]
   generatedAt?: number
+  source?: string
 }
 
 export interface LiveEvent {

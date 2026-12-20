@@ -8,8 +8,8 @@
 - **Status:** ativo
 
 ## Última atividade
-- 2026-12-20 (sessão **retomada D38 — «minha vez», CONCLUÍDA, nada
-  commitado**): veredito **D38 = PROMOVER hmin/p50** escrito no
+- 2026-12-20 (sessão **retomada D38 — «minha vez», CONCLUÍDA,
+  commitada e pushada**): veredito **D38 = PROMOVER hmin/p50** escrito no
   `DECISIONS.md` (decisão do usuário; fragilidade = 1 trade dos 133
   registrada, reversão = `--exit linha`). **Wiring:** `DEFAULT_EXIT_MODE`
   `"hmin"`/`DEFAULT_EXIT_VARIANT` `"p50"` em `backtest_compare` → CLI
@@ -18,9 +18,13 @@
   2 testes novos (default promovido nos 2 lados + assinatura do serviço
   vivo). **ANALISE-DIAGONAIS §7.5** com a tabela/critério D24/fragilidade
   + handoff `HANDOFF-HIBRIDOS-D38` atualizado. Suítes **VisionMap 319 +
-  PythonAI 212 passed**. **Pendente:** commit (pedido do usuário — stage
-  listado no handoff). Depois: Fase 2 (calibração `magic/diagonais` p/
-  M5/H1). Não tocar: Passo 2/MQL5/Dashboard/magic alheios.
+  PythonAI 212 passed**. **Commit `3245662`** [VISIONMAP] D38 (corpo
+  documentado §4.3) + merge `a4f6dce` pushados — nota: sync paralelo da
+  Fortuna pushou o `150851d` (mesmo conteúdo) durante o meu amend;
+  history com commit duplicado + merge, **árvores idênticas** (diff
+  vazio), não reescrever (force-push proibido). Depois: Fase 2
+  (calibração `magic/diagonais` p/ M5/H1). Não tocar: Passo 2/MQL5/
+  Dashboard/magic alheios.
 - 2026-12-20 (sessão **Fase 0+1 do plano D37** — **INTERROMPIDA pelo
   usuário «salve tudo em md e pare»**; Fase 0 commitada, Fase 1 fechada
   em código/testes/backtests, **D38 não escrito**): (1) Fase 0 = 3

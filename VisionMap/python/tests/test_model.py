@@ -119,6 +119,67 @@ def test_select_task_rows_excludes_break():
         m.run_walkforward(df, compute_perm=False)
 
 
+class _ConstBooster:
+    """Booster fake: devolve sempre a mesma p(REJECT); conta as chamadas."""
+
+    def __init__(self, p: float) -> None:
+        self.p = p
+        self.predicted_sizes: list[int] = []
+
+    def predict(self, X):
+        self.predicted_sizes.append(len(X))
+        return np.full(len(X), self.p)
+
+
+def test_evaluate_booster_on_folds_same_folds_without_retrain():
+    df = _synthetic()
+    splits = m.walkforward_splits(df)
+    booster = _ConstBooster(0.9)  # prediz REJECT em tudo
+    out = m.evaluate_booster_on_folds(booster, df)
+
+    assert out["eval_only"] is True
+    assert out["summary"]["eval_only"] is True
+    assert out["summary"]["folds"] == len(splits)
+    # só preveu nos índices de TESTE de cada fold — nunca treinou
+    assert booster.predicted_sizes == [len(te) for _, te, _ in splits]
+    for fold, (_, te, month) in zip(out["folds"], splits):
+        assert fold["test_month"] == month
+        assert fold["n_test"] == len(te)
+        expected = float((df["label"].iloc[te] == LABEL_REJECT).mean())
+        assert fold["accuracy"] == pytest.approx(expected)
+        assert 0.0 <= fold["baseline"] <= 1.0
+        assert set(fold["f1"]) == {LABEL_NONE, LABEL_REJECT}
+    assert 0.0 <= out["summary"]["accuracy_mean"] <= 1.0
+    assert out["summary"]["accuracy_min"] <= out["summary"]["accuracy_mean"]
+
+
+def test_evaluate_booster_on_folds_honors_feature_columns_order():
+    df = _synthetic(rows=20)
+    seen: list[list[str]] = []
+
+    class _ColsBooster(_ConstBooster):
+        def predict(self, X):
+            seen.append(list(X.columns))
+            return super().predict(X)
+
+    cols = list(reversed(FEATURE_COLUMNS))
+    m.evaluate_booster_on_folds(_ColsBooster(0.5), df, feature_columns=cols)
+    assert seen and seen[0] == cols
+
+
+def test_evaluate_booster_on_folds_rejects_break_and_missing_cols():
+    df = _synthetic(rows=20)
+    df.loc[df.index[:5], "label"] = LABEL_BREAK
+    with pytest.raises(SystemExit):
+        m.evaluate_booster_on_folds(_ConstBooster(0.5), df)
+
+    df_ok = _synthetic(rows=20)
+    with pytest.raises(SystemExit):
+        m.evaluate_booster_on_folds(
+            _ConstBooster(0.5), df_ok, feature_columns=["col_inexistente"]
+        )
+
+
 def test_feature_order_contract_in_saved_meta(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "ARTIFACTS_DIR", tmp_path)
     df = _synthetic(rows=80)

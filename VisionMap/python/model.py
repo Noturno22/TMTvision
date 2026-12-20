@@ -462,6 +462,96 @@ def run_walkforward(
     }
 
 
+#-- eval-only (D39 / opção b): ativo nos MESMOS folds do dataset novo ----------
+def evaluate_booster_on_folds(
+    booster,
+    df: pd.DataFrame,
+    *,
+    min_train_months: int = MIN_TRAIN_MONTHS,
+    embargo_bars: int = EMBARGO_BARS,
+    feature_columns: list[str] | None = None,
+) -> dict:
+    """Avalia um booster já treinado nos MESMOS folds walk-forward do dataset.
+
+    Sem retreino (decisão D39, opção b do `promotion_check`): o modelo
+    ativo é aplicado aos folds gerados para o dataset que está sendo
+    avaliado, com as MESMAS métricas por fold do candidato (accuracy,
+    F1(REJECT), baseline = classe mais frequente do treino do fold) —
+    comparação apples-to-apples. O gate de treino (feature importance,
+    estabilidade etc.) NÃO é recalculado aqui: pertence ao candidato.
+
+    `feature_columns` = ordem com que o booster foi treinado (meta
+    `feature_columns` do ativo); default = FEATURE_COLUMNS congelado.
+    """
+    if (df["label"] == EXCLUDED_LABEL).any():
+        raise SystemExit(
+            f"dataset contém {EXCLUDED_LABEL}; use select_task_rows(df) "
+            "(decisão B: BREAK fora do alvo)"
+        )
+    unknown = set(df["label"].unique()) - set(ANALYSIS_LABELS)
+    if unknown:
+        raise SystemExit(f"labels desconhecidos: {sorted(unknown)}")
+    cols = list(feature_columns or FEATURE_COLUMNS)
+    missing = [c for c in cols if c not in df.columns]
+    if missing:
+        raise SystemExit(f"dataset sem colunas do modelo ativo: {missing}")
+    splits = walkforward_splits(
+        df,
+        min_train_months=min_train_months,
+        embargo_bars=embargo_bars,
+    )
+    if not splits:
+        raise SystemExit("nenhum fold walk-forward gerado")
+
+    from sklearn.metrics import f1_score
+
+    X = df[cols].copy()
+    if "session" in X.columns:
+        X["session"] = X["session"].astype("category")
+    y = (df["label"] == LABEL_REJECT).to_numpy(dtype=np.int64)
+
+    folds: list[dict] = []
+    for tr, te, month in splits:
+        # gate do candidato usa y_pred bruto (limiar 0.5) — espelhar aqui
+        p = np.asarray(booster.predict(X.iloc[te]), dtype=float)
+        if p.ndim > 1:
+            p = p[:, -1]
+        y_pred = (p >= 0.5).astype(np.int64)
+        y_true = y[te]
+        # mesmo baseline do candidato: classe majoritária de tr_fit
+        # (fatia usada no treino/early stopping — train_fold espelhado)
+        tr_fit, _ = _early_stop_slice(tr, df)
+        tr_labels, tr_counts = np.unique(y[tr_fit], return_counts=True)
+        baseline_class = int(tr_labels[np.argmax(tr_counts)])
+        acc = float((y_pred == y_true).mean())
+        baseline = float((y_true == baseline_class).mean())
+        f1s = f1_score(y_true, y_pred, labels=[0, 1], average=None,
+                       zero_division=0)
+        folds.append({
+            "test_month": month,
+            "accuracy": acc,
+            "baseline": baseline,
+            "margin_pp": (acc - baseline) * 100.0,
+            "f1": {c: float(v) for c, v in zip(CLASSES, f1s)},
+            "n_test": int(te.size),
+        })
+
+    accs = [f["accuracy"] for f in folds]
+    rej_f1 = [f["f1"][LABEL_REJECT] for f in folds]
+    margins = [f["margin_pp"] for f in folds]
+    summary = {
+        "task": TASK,
+        "eval_only": True,
+        "folds": len(folds),
+        "accuracy_mean": float(np.mean(accs)),
+        "accuracy_min": float(np.min(accs)),
+        "margin_pp_mean": float(np.mean(margins)),
+        "margin_pp_min": float(np.min(margins)),
+        "f1_reject_mean": float(np.mean(rej_f1)),
+    }
+    return {"summary": summary, "folds": folds, "eval_only": True}
+
+
 #-- artifacts -----------------------------------------------------------------
 def save_artifacts(
     result: dict,

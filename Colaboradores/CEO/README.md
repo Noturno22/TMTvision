@@ -8,6 +8,25 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **retomada «minha vez» — item 4 opção (b) do gate,
+  CONCLUÍDA, nada commitado**): **D39** implementado —
+  `model.evaluate_booster_on_folds` (eval-only nos MESMOS folds do
+  dataset novo, sem retreino, baseline `tr_fit` igual ao candidato) +
+  `retrain.evaluate_active_on_dataset` (falha → None/aviso) +
+  `promotion_check(..., current_new=)` com `comparison:
+  "same_dataset"|"legacy"` no check e no audit record (retrain +
+  run_weekly, retro-compatível). Testes **+7** (positivo/negativo/
+  fallback em `test_retrain`; folds/ordem/guardas em `test_model`);
+  suítes **VisionMap 326 + PythonAI 212 passed**. **Smoke real:** v2
+  reavaliado no fase5 = acc **0,7305** / F1 0,7188 / margin **22,69pp**
+  vs candidato v3 0,7149/0,7182/21,13 → com opção (b) o v3 **ainda não
+  promove** e o «melhor em margin» da ANALISE era também cross-dataset.
+  Docs: **DECISIONS D39** (D38 já commitado `3245662`/`a4f6dce`),
+  ANALISE-REGRESSAO §Status, handoff
+  `HANDOFF-TESTES-AFINACOES-METRICA-GATE` **§9** (stage exato §9.5).
+  **Commit da opção (b) pedido e feito na retomada 2026-12-20**
+  (stage §9.5, suíte 326 verde antes). Depois: item 3 (melhorar
+  saídas híbrido) + item 5/6 (§4 do handoff, via `TREINO:`).
 - 2026-12-20 (sessão **retomada D38 — «minha vez», CONCLUÍDA,
   commitada e pushada**): veredito **D38 = PROMOVER hmin/p50** escrito no
   `DECISIONS.md` (decisão do usuário; fragilidade = 1 trade dos 133
@@ -252,50 +271,41 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
-- **Direção do usuário (2026-12-20): «precisamos de testes e
-  afinações»** + «sem pedido pode fazer tudo que quiser» (autorização
-  genérica registrada no `dica.txt`; MQL5 segue com a Fortuna §1).
-- **D38 híbridos:** 4 backtests prontos (hmin/p50 passa mas ganho = 1
-  trade de 133 = frágil) — veredito **não escrito** (interrompido:
-  «salve tudo em md e pare»); estado em
-  `HANDOFF-HIBRIDOS-D38-20261220.md`.
+- **Opção (b) do `promotion_check` (D39) FEITA e COMMITADA** na
+  retomada 2026-12-20 (pedido do usuário; stage handoff §9.5).
+- **Próximo: item 3** — melhorar as saídas do híbrido (D38 já
+  commitado `3245662`; fragilidade = 1 trade de 133).
+- **D38 híbridos:** veredito **já escrito e commitado** (`3245662` +
+  merge `a4f6dce`, hmin/p50 = default) — fragilidade 1 trade dos 133
+  registrada; **melhorar as saídas** é o próximo (item 3).
 - **D13 bigmap:** concluído, commitado (`b9e9b47`) e confirmado visualmente.
 
 ## Pendências / bloqueios
-- **D38 (próximo número do DECISIONS — reler o FIM na hora):** escrever
-  veredito dos híbridos (promover hmin/p50 vs não promover por
-  fragilidade) + ANALISE §7.5 + commit da Fase 1 (arquivos sujos:
-  `backtest_compare`/`signal_r1`/`live_features` + testes).
-- **Métrica do `promotion_check`** (decisão minha/recomendação): opção
-  (b) — reavaliar o ativo v2 **no dataset novo** e comparar
-  candidate-vs-incumbente no mesmo teste (apples-to-apples); alternativa
-  (a) trocar acc bruto por margin. Detalhe:
-  `ANALISE-REGRESSAO-V3-20261219.md` §Conclusão 5.
-- **Testes e afinações (direção do usuário):** 1) fix da métrica +
-  teste do gate; 2) afinação/wiring dos KEEP `ma_cross ∧ ltf`
-  (Fortuna §1.1); 3) fechar lacunas de suíte (PythonAI 212 /
-  VisionMap 317).
+- ~~Commit da opção (b)~~ **FEITO** (retomada 2026-12-20, stage =
+  handoff `HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md` §9.5).
+- **Item 3 — melhorar as saídas do híbrido** (D38 commitado; ganho =
+  1 trade de 133): ideias no handoff §5 (condicionais extras, n de
+  trades/margem, walk-forward out-of-sample da variante).
+- **Item 5/6 — direção por inclinação + pernas até TP + reversão vs
+  continuidade** (feedback D9#3): registrar como `TREINO:` no
+  `dica.txt` antes de começar (handoff §4).
+- **Afinação/wiring KEEP `ma_cross ∧ ltf`** = tarefas `TREINO:` da
+  Fortuna (§1.1) — não é comigo.
 - Runs A/B GUI + auditoria 4.3 (humana ≥20 toques) = com o usuário.
 - Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-> **Estado completo salvo 2026-12-20:**
+> **Estado completo salvo 2026-12-20 (sessão opção b):**
 > `Docs/status/HANDOFF-TESTES-AFINACOES-METRICA-GATE-20261220.md`
-> (decisões 1–6 do usuário, plano da opção (b) no `promotion_check`,
-> feedback D9#3/direção/pernas até TP, itens 3/5/6).
-1. `.\sync.ps1` + `git status` (sujo das outras streams — NÃO mexer,
-   NÃO commitar).
-2. **D38:** reler o FIM do `DECISIONS.md` (cuidado: sessão Fase 0+1
-   quer D38 p/ híbridos — se já escrito, usar o próximo) → veredito +
-   `ANALISE-...-20261219.md` §7.5 + dica/README + commit (pedido
-   pendente).
-3. **Métrica `promotion_check`:** aplicar a opção (b) (reavaliar v2 no
-   dataset novo) ou (a) margin — conforme decisão → `retrain.py` +
-   teste positivo/negativo + suíte verde.
-4. **Afinação dos KEEP:** sweep/afinação `ma_cross` (frescor K) e
-   wiring `ltf` → `HEUR-GATES` §próxima ação (tarefas `TREINO:` da
-   Fortuna, §1.1).
-5. Overlay/D13: sem pendência (fechado em `b9e9b47`).
+> **§9** (código/testes/smoke/D39/stage §9.5/próximos §9.6) — o §3 do
+> mesmo handoff está marcado FEITO.
+1. `.\sync.ps1` + `git status` + anunciar no `dica.txt`.
+2. ~~Commit da opção (b)~~ **FEITO** na retomada 2026-12-20 (stage
+   §9.5 do handoff; suíte VisionMap 326 + PythonAI 212 verdes).
+3. Item 3: melhorar saídas do híbrido (D38 já commitado `3245662`).
+4. Item 5/6 (§4 do handoff): direção por inclinação da diagonal,
+   pernas até o TP, reversão vs continuidade → `TREINO:`.
+5. Métrica do gate: sem pendência (D39 implementado).
 
 ---
 

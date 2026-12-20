@@ -79,3 +79,24 @@
 - Evidências: `artifacts/zone_model_v2.metrics.json` (folds v2),
   `%TEMP%\opencode\fase5_folds_result.json` (folds candidato),
   `artifacts/retrain_audit.jsonl` + `weekly_retrain_audit_c2dry.jsonl`.
+
+## Status (2026-12-20) — decisão tomada e implementada (D39)
+
+- **Decisão do usuário: opção (b)** («então faça») — reavaliar o ativo
+  v2 no dataset novo e comparar candidato-vs-incumbente **nos mesmos
+  folds** (apples-to-apples), em vez de trocar a acc bruta por margin
+  (opção (a) descartada) ou manter como está (opção (c)).
+- **Implementado** (mesmo dia): `model.evaluate_booster_on_folds`
+  (eval-only, sem retreino), `retrain.evaluate_active_on_dataset`,
+  `promotion_check(..., current_new=)` com `comparison: "same_dataset" |
+  "legacy"` no check e no audit record; callers `retrain.main` +
+  `run_weekly_retrain.main` (fallback legacy retro-compatível).
+  Detalhe: `DECISIONS.md` **D39**.
+- **Validação:** testes positivo/negativo/fallback + eval-only
+  (`test_retrain.py`, `test_model.py`); suítes VisionMap **326 passed**
+  + PythonAI **212 passed** (1 skipped).
+- **Efeito esperado no caso da §Conclusão 5:** com o ativo reavaliado no
+  fase5, a comparação deixa de ser 0,7363 (baseline 56,1%) × 0,7149
+  (baseline 50,4%) e passa a ser acc/F1 do ativo **no fase5** × do
+  candidato no fase5 — a decisão de promoção volta a ser sensível à
+  qualidade real do candidato, não ao balanço de classe do dataset.

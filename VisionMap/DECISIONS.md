@@ -1124,3 +1124,51 @@ populacao em `test_backtest_compare.py`, baselines de paridade explícitos
 com `exit_mode="linha"`; suítes VisionMap + PythonAI verdes antes do
 commit. Relatorios: `VisionMap/output/escala/bt_exit_*.md` (gitignored);
 detalhe em `Docs/status/HANDOFF-HIBRIDOS-D38-20261220.md`.
+
+---
+
+## D39 - Gate de promocao compara candidato x ativo no MESMO dataset (opcao b)
+
+**Data:** 2026-12-20  **Status:** decidido (usuario, "entao faca") + implementado
+
+**Problema:** `promotion_check` comparava acc bruto do ativo (dataset
+antigo, baseline 56,1%) com acc bruto do candidato (dataset novo,
+baseline 50,4%) - comparacao **cross-dataset enviesada**; na regressao v3
+o candidato melhor (margin sobre baseline 17,57 -> 21,13pp, F1(REJECT)
++3,77pp) foi bloqueado so pela acc bruta
+(`Docs/status/ANALISE-REGRESSAO-V3-20261219.md`).
+
+**Decisao (opcao b, usuario 2026-12-20):** reavaliar o ativo v2 no
+dataset NOVO e comparar candidato-vs-incumbente nos **mesmos** folds
+(apples-to-apples), em vez de trocar a metrica por margin.
+
+**Implementacao:**
+- `model.evaluate_booster_on_folds(booster, df, *, min_train_months,
+  embargo_bars, feature_columns)` - eval-only: o booster ja treinado e
+  aplicado aos MESMOS folds walk-forward do dataset novo (**sem
+  retreino**), com as mesmas metricas por fold do candidato (accuracy,
+  F1(REJECT), baseline = classe mais frequente do treino do fold);
+  `feature_columns` vem do meta do ativo (schema pode evoluir: v2 = 22
+  features, dataset fase5 = 25). Gate de treino (feature importance etc.)
+  nao e recalculado - pertence ao candidato.
+- `retrain.evaluate_active_on_dataset(active, df, ...)` - carrega o
+  booster do ativo nos artifacts; qualquer falha (artifacts ausentes,
+  schema divergente...) -> None + aviso em stderr.
+- `promotion_check(current, candidate, current_new=None)` - usa as
+  metricas do ativo **no dataset novo** quando `current_new` existe;
+  sem ele mantem o modo antigo (retro-compativel com
+  `run_weekly_retrain`). O resultado ganha `comparison: "same_dataset" |
+  "legacy"` e o audit record (retrain + weekly) ganha o campo
+  `comparison` no nivel de cima.
+- Callers: `retrain.main` e `run_weekly_retrain.main` (avaliacao nova
+  apos o walkforward do candidato, mesmos `min_train_months`/`embargo`).
+
+**Validacao:** testes novos - positivo (candidato com acc bruto MENOR
+que a do ativo legacy promove quando e melhor no mesmo dataset - o caso
+exato da regressao v3), negativo (ativo reavaliado melhor bloqueia),
+fallback legacy preservado (6 asserts originais intactos),
+`evaluate_active_on_dataset` sem artifacts -> None; eval-only em
+`test_model.py` (folds identicos aos de `walkforward_splits`, so previu
+nos indices de teste, `feature_columns` respeitado, guarda BREAK/colunas
+faltantes). Suítes **VisionMap 326 passed + PythonAI 212 passed (1
+skipped)**.

@@ -27,12 +27,68 @@ def read_active(artifacts_dir: Path = ARTIFACTS_DIR) -> dict:
     return {"latest": latest, "stem": stem, "meta": meta}
 
 
-def promotion_check(current: dict, candidate: dict) -> dict:
-    """Só promove se o gate passou e não regrediu além das tolerâncias."""
-    cur_metrics = current["meta"]["metrics"]
+def evaluate_active_on_dataset(
+    active: dict,
+    df,
+    *,
+    min_train_months: int = m.MIN_TRAIN_MONTHS,
+    embargo_bars: int = m.EMBARGO_BARS,
+    artifacts_dir: Path = ARTIFACTS_DIR,
+) -> dict | None:
+    """Opção (b) do gate (D39): reavalia o ativo no dataset NOVO.
+
+    Carrega o booster do ativo nos artifacts e roda a MESMA avaliação do
+    candidato nos MESMOS folds walk-forward do `df` (sem retreino).
+    Retorna o resultado no formato de `run_walkforward` ou None quando a
+    reavaliação não é possível (artifacts ausentes, schema divergente...);
+    nesse caso `promotion_check` cai no modo legado e o audit registra
+    `comparison: "legacy"` (retro-compatível com `run_weekly_retrain`).
+    """
+    import lightgbm as lgb
+
+    artifacts_dir = Path(artifacts_dir)
+    stem = active["stem"]
+    try:
+        meta = json.loads(
+            (artifacts_dir / f"{stem}.meta.json").read_text(encoding="utf-8")
+        )
+        booster = lgb.Booster(model_file=str(artifacts_dir / f"{stem}.txt"))
+        return m.evaluate_booster_on_folds(
+            booster,
+            df,
+            min_train_months=min_train_months,
+            embargo_bars=embargo_bars,
+            feature_columns=meta.get("feature_columns"),
+        )
+    except (SystemExit, Exception) as exc:  # noqa: BLE001 - gate não pode morrer
+        print(
+            f"[retrain] ativo não reavaliado no dataset novo "
+            f"(fallback legacy): {exc}",
+            file=sys.stderr,
+        )
+        return None
+
+
+def promotion_check(current: dict, candidate: dict,
+                    current_new: dict | None = None) -> dict:
+    """Só promove se o gate passou e não regrediu além das tolerâncias.
+
+    `current_new` (D39, opção b): resultado de `evaluate_active_on_dataset`
+    — ativo reavaliado nos MESMOS folds do dataset novo (apples-to-apples,
+    sem viés cross-dataset). Sem ele, compara com as métricas históricas do
+    ativo no dataset dele (`comparison: "legacy"` — ANALISE-REGRESSAO-V3).
+    """
     cand = candidate["summary"]
-    cur_acc = float(cur_metrics["accuracy"])
-    cur_f1 = float(cur_metrics["f1"][m.LABEL_REJECT])
+    if current_new is not None:
+        summary_cur = current_new.get("summary", current_new)
+        cur_acc = float(summary_cur["accuracy_mean"])
+        cur_f1 = float(summary_cur["f1_reject_mean"])
+        comparison = "same_dataset"
+    else:
+        cur_metrics = current["meta"]["metrics"]
+        cur_acc = float(cur_metrics["accuracy"])
+        cur_f1 = float(cur_metrics["f1"][m.LABEL_REJECT])
+        comparison = "legacy"
     cand_acc = float(cand["accuracy_mean"])
     cand_f1 = float(cand["f1_reject_mean"])
     acc_ok = cand_acc >= cur_acc - ACC_TOLERANCE_PP / 100.0
@@ -40,6 +96,7 @@ def promotion_check(current: dict, candidate: dict) -> dict:
     gate_ok = bool(cand["gate_pass"])
     return {
         "gate_pass": gate_ok,
+        "comparison": comparison,
         "current_accuracy": cur_acc,
         "candidate_accuracy": cand_acc,
         "accuracy_delta_pp": (cand_acc - cur_acc) * 100.0,
@@ -86,7 +143,13 @@ def main(argv: list[str] | None = None) -> int:
         embargo_bars=args.embargo_bars,
         class_weight=None if args.class_weight == "none" else "balanced",
     )
-    check = promotion_check(active, result)
+    current_new = evaluate_active_on_dataset(
+        active,
+        df,
+        min_train_months=args.min_train_months,
+        embargo_bars=args.embargo_bars,
+    )
+    check = promotion_check(active, result, current_new)
     version = next_version(active["stem"])
     record = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -94,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         "embargo_bars": args.embargo_bars,
         "active": active["stem"],
         "candidate_version": version,
+        "comparison": check["comparison"],
         "check": check,
         "dry_run": args.dry_run,
         "promoted": False,
@@ -104,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     write_audit(record)
 
     print(f"ativo: {active['stem']}  candidato: zone_model_v{version}")
+    print(f"comparação: {check['comparison']}")
     print(f"acc {check['current_accuracy']:.4f} -> {check['candidate_accuracy']:.4f} "
           f"({check['accuracy_delta_pp']:+.2f}pp) {'OK' if check['accuracy_ok'] else 'FAIL'}")
     print(f"F1(REJECT) {check['current_f1_reject']:.4f} -> "

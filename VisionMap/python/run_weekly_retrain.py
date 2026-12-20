@@ -94,6 +94,7 @@ def _build_record(
         "dataset": str(dataset),
         "active": active,
         "candidate_version": candidate_version,
+        "comparison": check.get("comparison", "legacy"),
         "check": check,
         "paper_until": (now + timedelta(hours=min_hours)).isoformat(),
         "min_hours": min_hours,
@@ -239,7 +240,15 @@ def main(argv: list[str] | None = None) -> int:
         embargo_bars=m.EMBARGO_BARS,
         class_weight=None,
     )
-    check = r.promotion_check(active, result)
+    # D39 (opção b): ativo reavaliado nos MESMOS folds do dataset novo;
+    # None → promotion_check cai no modo legado (comparison: "legacy").
+    current_new = r.evaluate_active_on_dataset(
+        active,
+        df,
+        min_train_months=m.MIN_TRAIN_MONTHS,
+        embargo_bars=m.EMBARGO_BARS,
+    )
+    check = r.promotion_check(active, result, current_new)
     version = r.next_version(active["stem"])
     audit_path = Path(args.audit)
     prior = _load_last_record(audit_path)

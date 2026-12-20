@@ -73,7 +73,7 @@ build BOOM-only). Fonte: `MQL5/Quan5.mq5`, `BoomStrategyEngine.mqh`, `BoomManage
       por decisão do usuário; `<= 0` skip no RiskEngine, validação aceita 0).
 - [x] **DD semanal**: `InpMaxWeeklyDrawdownPct=20.0`.
 - [x] **Consecutivos**: `InpMaxConsecLosses=3` → cooldown `InpCooldownMinutes=60`.
-- [x] **Box por perna**: risco 1 perna a volume mínimo > `saldo×InpMaxRiskPerLegPct(3%)`
+- [x] **Box por perna**: risco 1 perna a volume mínimo > `saldo×InpMaxRiskPerLegPct(5%)`
       → com `InpRiskPerLegHardBlock=true` (default) **HARD block** (regra N0); `false` =
       fallback 1 perna a min-lot (se < metade do stop-equity), senão HARD block.
 - [x] **Lote**: `InpRiskPerTradePct=1.5%` do saldo; legs adaptativos; margem ≥
@@ -135,7 +135,7 @@ saldo **fechado ≥ marco**; voltar abaixo rebaixa o nível.
 
 | Nível | Faixa | Objetivo | Regra |
 |---|---|---|---|
-| **N0** | $100–149 | provar estabilidade | **1 posição**, alvo 1.5%, **teto efetivo 3%** (sem trade se SL implica >3%; D máx ≈ $3 em 0.01 lote); stop diário 10% intocado |
+| **N0** | $100–149 | provar estabilidade | **1 posição**, alvo 1.5%, **teto efetivo 5%** (sem trade se SL implica >5%; D máx ≈ $5 em 0.01 lote); stop diário 10% intocado |
 | **N1** | $150–199 | compound | 2 posições; alerta de perna 3% passa a valer como guia |
 | **N2** | $200–299 | sizing fiel ao % | 2 posições; liberar 0.02 lote quando D ≤ $2 |
 | **N3** | ≥$300 (3× base) | escala | 2 posições; reavaliar `InpRiskPerTradePct`/pernas só com ok |
@@ -151,14 +151,15 @@ posições de `InpMaxOpenTrades` cabem em $100 (margem×buffer = $44,40);
 1:100 bloquearia qualquer trade (buffer ×3 = $111).
 
 **Alertas:**
-- ✅ **Teto 3% em N0 virou regra (2026-12-20, pedido do usuário):** novo
+- ✅ **Teto em N0 virou regra = 5% (2026-12-20, pedido do usuário;
+  ajuste 3%→5% na mesma sessão):** `InpMaxRiskPerLegPct=5.0` +
   input `InpRiskPerLegHardBlock` (default **true**, `RobotConfig.mqh:207`)
   — trade é **bloqueado** quando o risco da perna a min-lote excede
-  `InpMaxRiskPerLegPct` (N0: "sem trade se SL implica >3%"); `false`
-  (se o usuário ligar em N1+) = fallback min-lote legado. Commit
-  `69ff8ad` [MQL5], compile log novo `0 errors, 0 warnings`.
+  `InpMaxRiskPerLegPct` (N0: "sem trade se SL implica >5%"); `false`
+  (se o usuário ligar em N1+) = fallback min-lote legado. Commits
+  `69ff8ad` + `371a86d` [MQL5], compile log novo `0 errors, 0 warnings`.
   **Pendente:** validação de comportamento no Strategy Tester (N0:
-  SL D>$3 em 0.01 lote deve bloquear).
+  SL D>$5 em 0.01 lote deve bloquear).
 - ⚠ Itens §5 e §8 acima ("DD diário removido") estão **desatualizados**
   vs worktree atual (`RobotConfig.mqh:201` = 10.0 "REGRA: 10%/dia,
   mesmo em banca de $100") — stream MQL5 confirmar na próxima

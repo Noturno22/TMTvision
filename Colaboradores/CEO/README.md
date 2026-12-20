@@ -69,14 +69,15 @@
   100 oz** →   **OPERATIONAL_CHECKLIST §9** nova (régua, conta, alertas: §5/§8 da
   checklist desatualizados vs `RobotConfig:201`=10.0). `PEDIDO:` à B no dica
   (carimbar status na ANALISE-BANCA, arquivo dela).
-  **Item 1 (teto 3% em N0) CONCLUÍDO:** input `InpRiskPerLegHardBlock`
-  (default true) em `RobotConfig` + `RiskEngine` (membro/default/setter +
-  2 pontos do box) + `Quan5` (2 call sites); compile **0 errors, 0
+  **Item 1 (teto N0 = 5% — usuário ajustou 3%→5%) CONCLUÍDO:** input
+  `InpRiskPerLegHardBlock` (default true) + `InpMaxRiskPerLegPct=5.0` em
+  `RobotConfig` + `RiskEngine` (membro/default/setter + 2 pontos do box)
+  + `Quan5` (2 call sites); compile **0 errors, 0
   warnings** (log novo `build-ea.ps1`); **stage seletivo** por marcador —
-  commit `69ff8ad` [MQL5] = só meus hunks, WIP parado alheio
+  commits `69ff8ad`+`371a86d` [MQL5] = só meus hunks, WIP parado alheio
   (`CashRiskForMove`/`NormalizeStops`/`InpAIScoreMin`, `TradeEngine`)
   preservado no worktree sem commitar. **Pendente:** validação no
-  Strategy Tester (N0: SL D>$3 em 0.01 lote deve bloquear).
+  Strategy Tester (N0: SL D>$5 em 0.01 lote deve bloquear).
   **(1) Diagnóstico do gap** (`%TEMP%\opencode\gap_diag.py` →
   `VisionMap/output/escala/gap_diag.txt`): nos 133 trades do ref, 31
   com spec, gap p50 **+1,69 ATR** (alvo p50 ~1,9× mais longo que a
@@ -95,9 +96,10 @@
   Veredito do usuário = **promover hmin/p50** (=D38 já commitado
   `3245662` — conferido, nada a reverter). Código + docs desta sessão
   **commitados em `817b52e`** (stage exato, alheio intacto); N0–N3
-   confirmados (§9 da checklist). **Próximo exato:** change MQL5 teto 3%
-   em N0 — **CONCLUÍDA** (`69ff8ad` [MQL5], compile 0 errors/0 warnings;
-   pendente validação no Strategy Tester: N0, SL D>$3 em 0.01 lote deve
+   confirmados (§9 da checklist). **Próximo exato:** change MQL5 teto N0
+   = **5%** (usuário ajustou 3%→5%) — **CONCLUÍDA**
+   (`69ff8ad`+`371a86d` [MQL5], compile 0/0; pendente validação no
+   Strategy Tester: N0, SL D>$5 em 0.01 lote deve
    bloquear); commit destes docs de N0–N3 (checklist/dica/README);
    `PEDIDO:` à B no dica para carimbar
    status na ANALISE-BANCA (arquivo dela). Sessão paralela ativa.

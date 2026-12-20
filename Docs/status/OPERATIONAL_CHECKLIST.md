@@ -158,8 +158,20 @@ posições de `InpMaxOpenTrades` cabem em $100 (margem×buffer = $44,40);
   `InpMaxRiskPerLegPct` (N0: "sem trade se SL implica >5%"); `false`
   (se o usuário ligar em N1+) = fallback min-lote legado. Commits
   `69ff8ad` + `371a86d` [MQL5], compile log novo `0 errors, 0 warnings`.
-  **Pendente:** validação de comportamento no Strategy Tester (N0:
-  SL D>$5 em 0.01 lote deve bloquear).
+  **Validado no Strategy Tester (2026-12-20, headless `/config`):**
+  Run A (`InpRiskPerLegHardBlock=true`, cap provisório 0.01% p/ forçar o
+  gatilho) = **59 `RISK_BLOCK`** `per-leg risk X > per-leg cap 0.01
+  (InpMaxRiskPerLegPct hard block)` + **0 ordens**; Run B (flag `false`,
+  mesmo cap) = **47 WARN** `min-lot fallback (1 leg, stop-equity guard)` +
+  **47 ordens** + 0 blocos — a flag é o interruptor. Evidências em
+  `%TEMP%\opencode\tester\` (CSVs + agent log).
+  ⚠ **ACHADO crítico (contrato):** em **XAUUSDc** o risco da perna a
+  min-lote = **SL × $0.01** (contract efetivo ≈ 1 oz medido via
+  `OrderCalcProfit` no teste) — o teto de 5% ($5) só bloquearia com
+  SL > **$500** (impossível) = teto **inerte** neste símbolo; a base da
+  ANALISE-BANCA («D máx ≈ $5 em 0.01 lote») assume contract 100 oz.
+  **Pendente de decisão do usuário:** teto por distância de SL, risco da
+  posição realmente aberta, ou corrigir a base da conta (PEDIDO à B no dica).
 - ⚠ Itens §5 e §8 acima ("DD diário removido") estão **desatualizados**
   vs worktree atual (`RobotConfig.mqh:201` = 10.0 "REGRA: 10%/dia,
   mesmo em banca de $100") — stream MQL5 confirmar na próxima

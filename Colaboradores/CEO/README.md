@@ -122,8 +122,13 @@
   warnings** (log novo `build-ea.ps1`); **stage seletivo** por marcador —
   commits `69ff8ad`+`371a86d` [MQL5] = só meus hunks, WIP parado alheio
   (`CashRiskForMove`/`NormalizeStops`/`InpAIScoreMin`, `TradeEngine`)
-  preservado no worktree sem commitar. **Pendente:** validação no
-  Strategy Tester (N0: SL D>$5 em 0.01 lote deve bloquear).
+  preservado no worktree sem commitar. **Validado no Strategy Tester
+  (2026-12-20):** Run A (flag true, cap 0.01%) = 59 blocos
+  `per-leg risk > per-leg cap (hard block)` + 0 ordens; Run B (flag
+  false) = 47 WARN fallback + 47 ordens — mecanismo provado. **ACHADO:**
+  em XAUUSDc min-lot risk = SL×$0.01 (contract≈1oz) → teto 5% inerte
+  (precisaria SL>$500); conta da ANALISE-BANCA assume contract 100oz —
+  decisão do usuário pendente (PEDIDO à B no dica).
   **(1) Diagnóstico do gap** (`%TEMP%\opencode\gap_diag.py` →
   `VisionMap/output/escala/gap_diag.txt`): nos 133 trades do ref, 31
   com spec, gap p50 **+1,69 ATR** (alvo p50 ~1,9× mais longo que a
@@ -143,10 +148,13 @@
   `3245662` — conferido, nada a reverter). Código + docs desta sessão
   **commitados em `817b52e`** (stage exato, alheio intacto); N0–N3
    confirmados (§9 da checklist). **Próximo exato:** change MQL5 teto N0
-   = **5%** (usuário ajustou 3%→5%) — **CONCLUÍDA**
-   (`69ff8ad`+`371a86d` [MQL5], compile 0/0; pendente validação no
-   Strategy Tester: N0, SL D>$5 em 0.01 lote deve
-   bloquear); commit destes docs de N0–N3 (checklist/dica/README);
+   = **5%** (usuário ajustou 3%→5%) — **CONCLUÍDA + VALIDADA**
+   (`69ff8ad`+`371a86d` [MQL5], compile 0/0; Strategy Tester headless:
+   Run A flag true = 59 blocos hard-block/0 ordens, Run B flag false =
+   47 WARN fallback/47 ordens). **ACHADO: teto 5% inerte em XAUUSDc**
+   (min-lot risk = SL×$0.01, contract≈1oz — precisaria SL>$500);
+   usuário decide a forma do teto. Commit destes docs de N0–N3
+   (checklist/dica/README);
    `PEDIDO:` à B no dica para carimbar
    status na ANALISE-BANCA (arquivo dela). Sessão paralela ativa.
 - 2026-12-20 (sessão **retomada «minha vez» — item 4 opção (b) do gate,

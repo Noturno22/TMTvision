@@ -125,3 +125,39 @@ Evidência do teste 2021.01.01→02.20 (100% every-tick, depósito 100k):
   `traded_marks`/`_last_mark_ts` no `run_boom`).
 - DD diário de 10% removido (`InpMaxDailyDrawdownPct=0` = desabilitado).
 - Python mirror atualizado (146 testes verdes) para a mesma topologia.
+
+## 9. Régua N0–N3 — banca $100 (ANALISE-BANCA-100USD §5, confirmada pelo usuário 2026-12-20)
+
+Regras de **operação/monitoramento** (não enum no robô — nenhuma mudança
+de código é pré-requisito para começar em N0). Transição de nível =
+saldo **fechado ≥ marco**; voltar abaixo rebaixa o nível.
+
+| Nível | Faixa | Objetivo | Regra |
+|---|---|---|---|
+| **N0** | $100–149 | provar estabilidade | **1 posição**, alvo 1.5%, **teto efetivo 3%** (sem trade se SL implica >3%; D máx ≈ $3 em 0.01 lote); stop diário 10% intocado |
+| **N1** | $150–199 | compound | 2 posições; alerta de perna 3% passa a valer como guia |
+| **N2** | $200–299 | sizing fiel ao % | 2 posições; liberar 0.02 lote quando D ≤ $2 |
+| **N3** | ≥$300 (3× base) | escala | 2 posições; reavaliar `InpRiskPerTradePct`/pernas só com ok |
+
+Constantes em todos os níveis (sem mudança proposta): diário **10%**
+(`InpMaxDailyDrawdownPct=10.0`, `RobotConfig.mqh:201`), semanal 20%,
+equity stop 20%, 3 consec + cooldown 60min, margin buffer ×3,
+`InpMinRR` 1.8.
+
+**Conta confirmada (usuário, 2026-12-20):** alavancagem **1:500**,
+contrato XAUUSD **100 oz/lote** (0.01 lote = 1 oz). Com 1:500 as 2
+posições de `InpMaxOpenTrades` cabem em $100 (margem×buffer = $44,40);
+1:100 bloquearia qualquer trade (buffer ×3 = $111).
+
+**Alertas:**
+- ⚠ **N0 = warning-only hoje:** `InpMaxRiskPerLegPct=3.0` é só alerta
+  (`RobotConfig.mqh:206`, nunca bloqueia) — em N0 a régua de 3% é
+  **manual** até haver change MQL5 (bloqueio em N0) com pedido
+  específico do usuário + log de compilação novo.
+- ⚠ Itens §5 e §8 acima ("DD diário removido") estão **desatualizados**
+  vs worktree atual (`RobotConfig.mqh:201` = 10.0 "REGRA: 10%/dia,
+  mesmo em banca de $100") — stream MQL5 confirmar na próxima
+  compilação/commit.
+- Backtests da linha VisionMap (PF≈1.45) foram em banca grande —
+  **não** transferíveis para N0 sem re-simular com lote mínimo/floor
+  (`ANALISE-BANCA §6`).

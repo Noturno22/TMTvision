@@ -52,13 +52,24 @@
   próximos passos exatos**). Sujo alheio intacto: MQL5/**, Dashboard/**,
   magic/** (leitura OK), mapnew/, model.py (D39 paralela).
 - 2026-12-20 (sessão **fluxo hmin/scale-out passo 1-3 — retomada;
-  docs D40/§7.6 CONCLUÍDOS, commit pendente**): fluxo escolhido pelo
+  docs D40/§7.6 CONCLUÍDOS, COMMIT `817b52e` [VISIONMAP] pushado;
+  N0–N3 da banca CONFIRMADOS**): fluxo escolhido pelo
   usuário «1 e 2 depois 3». **Docs (retomada):** **DECISIONS D40**
   (scale-out 50/50 = FERRAMENTA, default segue hmin/p50 do D38, tabelas
   2 mapas, trade-off WR/DD vs netR, vivo só TP1 até wiring) + **ANALISE
   §7.6** (gap/OOS/tabelas); blocos reescritos em UTF-8 (Add-Content do
   PS5.1 gravou em ANSI — `fix_d40_encoding.py` em Temp, diff = só
   acréscimos); suíte VisionMap **333 passed** re-rodada após docs.
+  **Commit `817b52e`** = os 8 arquivos da sessão (código scale + docs),
+  stage exato, alheio intacto. **OOS bigmap explicado ao usuário:**
+  «linha» = modo de saída (TP na próxima linha estrutural), não
+  diagonais — mesmas 461 entradas nos 3 modos; OOS ruim para todos
+  (estrategia ~breakeven fora da amostra). **N0–N3 (ANALISE-BANCA §5):
+  confirmados como propostos + conta = alavancagem 1:500 + contrato
+  100 oz** → **OPERATIONAL_CHECKLIST §9** nova (régua, conta, alertas:
+  teto 3% em N0 ainda warning-only `RobotConfig:206`; §5/§8 da checklist
+  desatualizados vs `RobotConfig:201`=10.0). `PEDIDO:` à B no dica
+  (carimbar status na ANALISE-BANCA, arquivo dela).
   **(1) Diagnóstico do gap** (`%TEMP%\opencode\gap_diag.py` →
   `VisionMap/output/escala/gap_diag.txt`): nos 133 trades do ref, 31
   com spec, gap p50 **+1,69 ATR** (alvo p50 ~1,9× mais longo que a
@@ -75,16 +86,13 @@
   PF1,48 **+39,40** DD7,07 · bigmap n461 WR15,2% PF0,98 −8,90
   DD61,46 (mais vencedores e melhor DD; netR entre linha e hmin).
   Veredito do usuário = **promover hmin/p50** (=D38 já commitado
-  `3245662` — conferido, nada a reverter). **Nada commitado desta
-  sessão:** `backtest_compare.py` (scale), `signal_r1.py` (docstring),
-  `tests/test_backtest_compare.py` (+7), dica, este README, handoff
-   novo `Docs/status/HANDOFF-SCALEOUT-D38-20261220.md` + `DECISIONS.md`
-   (D40) + `ANALISE-DIAGONAIS` (§7.6). **Próximo
-   exato:** commit com pedido (stage: `backtest_compare.py`,
-   `signal_r1.py`, `tests/test_backtest_compare.py`, DECISIONS D40,
-   ANALISE §7.6, HANDOFF-SCALEOUT, este README, dica); depois N0–N3 +
-   alavancagem/contrato; MQL5 teto
-   3% só com pedido. Sessão paralela ativa (D39 `c1274b9`).
+  `3245662` — conferido, nada a reverter). Código + docs desta sessão
+  **commitados em `817b52e`** (stage exato, alheio intacto); N0–N3
+  confirmados (§9 da checklist). **Próximo exato:** change MQL5 teto 3%
+  em N0 (`RobotConfig:206` warning-only → bloqueante) **só com pedido
+  específico** + log de compilação novo; commit dos docs de N0–N3
+  (checklist/dica/README) com pedido; `PEDIDO:` à B no dica para carimbar
+  status na ANALISE-BANCA (arquivo dela). Sessão paralela ativa.
 - 2026-12-20 (sessão **retomada «minha vez» — item 4 opção (b) do gate,
   CONCLUÍDA, nada commitado**): **D39** implementado —
   `model.evaluate_booster_on_folds` (eval-only nos MESMOS folds do
@@ -348,6 +356,11 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **Sessão opção (b) + estudos item 5/6 (salva 2026-12-20):** D39
+  commitado `c1274b9`; **estudos inclinação/pernas/reversão CONCLUÍDOS**
+  (só análise) → `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`;
+  próximo de código = colunas angle/first-touch + gate `|angle|≥30°`/D2
+  (só com pedido/`TREINO:`, sweep espera `backtest_compare` liberar).
 - **Fase 2 M5/H1 (esta sessão, salva 2026-12-20):** itens 1–2 prontos
   (estudos + backtests, §acima); **item 3 parado na medição** — próximo
   exato = handoff `HANDOFF-FASE2-CALIBRACAO-M5H1-20261220.md` §3.3

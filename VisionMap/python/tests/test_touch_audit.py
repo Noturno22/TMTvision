@@ -3,13 +3,18 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from VisionMap.python.labels import LABEL_BREAK, LABEL_REJECT, _origin_side
 from VisionMap.python.touch_audit import (
     AUDIT_COLUMNS,
+    XFit,
+    fit_x_by_bar,
     iter_touches,
     render_touch_overlay,
+    touch_point,
     touch_xy,
+    touch_xy_time,
     write_catalog,
 )
 from VisionMap.python.zone_sources import ZoneMapSource
@@ -123,16 +128,97 @@ def test_label_bate_com_resolve_label_independente():
         assert r["lado"] == ("acima" if side > 0 else "abaixo")
 
 
-def test_touch_xy_ancoras_do_espaco_da_imagem():
+def test_touch_xy_time_ancoras_do_espaco_da_imagem():
+    """Fallback de relógio: x linear no time_scale (mantido p/ mapas s/ âncoras)."""
     zm = _zonemap()
     t_left = pd.Timestamp(zm["time_scale"]["start"]).value
     t_right = pd.Timestamp(zm["time_scale"]["end"]).value
-    x0, y0 = touch_xy(t_left, 4000.0, zm)     # preço = b -> y = 0
-    x1, _ = touch_xy(t_right, 4000.0, zm)
-    _, y1 = touch_xy(t_left, 3400.0, zm)      # a=-1, b=4000 -> y = 600
+    x0, y0 = touch_xy_time(t_left, 4000.0, zm)     # preço = b -> y = 0
+    x1, _ = touch_xy_time(t_right, 4000.0, zm)
+    _, y1 = touch_xy_time(t_left, 3400.0, zm)      # a=-1, b=4000 -> y = 600
     assert (x0, y0) == (0.0, 0.0)
     assert x1 == 1000.0
     assert y1 == 600.0
+
+
+def test_fit_x_by_bar_recupera_reta_das_ancoras():
+    """3 âncoras colineares no índice -> slope/intercept exatos, resíduo ~0."""
+    idx = pd.date_range("2026-11-20", periods=300, freq="15min")
+    slope, intercept = 4.0, 100.0
+    anchors = [
+        (slope * i + intercept, idx[i]) for i in (10, 100, 290)
+    ]
+    fit = fit_x_by_bar(anchors, idx)
+    assert fit is not None
+    assert fit.slope == pytest.approx(slope, rel=1e-9)
+    assert fit.intercept == pytest.approx(intercept, abs=1e-6)
+    assert fit.max_resid < 1e-6
+    assert fit.n_anchors == 3
+
+
+def test_fit_x_by_bar_ancora_fora_do_indice_e_descartada():
+    """Âncora fora do M15 (antes/depois) não entra; <2 válidas -> None."""
+    idx = pd.date_range("2026-11-20", periods=100, freq="15min")
+    assert fit_x_by_bar([], idx) is None
+    assert fit_x_by_bar([(10.0, "2026-09-01T00:00:00+00:00")], idx) is None
+    misto = [(10.0, idx[5]), (20.0, "2026-09-01T00:00:00+00:00")]
+    assert fit_x_by_bar(misto, idx) is None
+    ok = fit_x_by_bar(misto + [(30.0, idx[15])], idx)
+    assert ok is not None and ok.n_anchors == 2
+
+
+def test_touch_xy_usa_bar_index_e_price_scale():
+    """x vem do fit por bar_index; y continua (price-b)/a do zonemap."""
+    zm = _zonemap()
+    fit = XFit(0.977895712, -1207.26324, 0.73, 10)
+    x, y = touch_xy(1290, 3600.0, zm, fit)
+    assert x == pytest.approx(0.977895712 * 1290 - 1207.26324)
+    assert y == pytest.approx(400.0)          # (3600-4000)/(-1)
+
+
+def test_touch_point_fora_do_roi_devolve_none():
+    zm = _zonemap()
+    zm["roi"] = {"x0": 0, "y0": 0, "x1": 1137, "y1": 552}
+    m15 = _bars()
+    src = ZoneMapSource(zm, m15.index)
+    rows = iter_touches(m15, src)
+    r = rows[0]                                # bar_index 100, preço 3600
+    # x = 5*100 = 500, y = 400 -> dentro
+    assert touch_point(r, zm, XFit(5.0, 0.0, 0.0, 2), 1191, 576) == (500.0, 400.0)
+    # intercept joga x para 1200 > x1=1137 -> fora
+    assert touch_point(r, zm, XFit(5.0, 700.0, 0.0, 2), 1191, 576) is None
+    # preço cujo y = 600 > y1=552 -> fora (margem de tempo da imagem)
+    r_low = dict(r, zone_price=3400.0)
+    assert touch_point(r_low, zm, XFit(5.0, 0.0, 0.0, 2), 1191, 576) is None
+
+
+def test_render_com_fit_marca_na_posicao_do_bar_index():
+    """POSITIVO: com fit, o marcador sai exatamente em x=slope*i+intercept."""
+    zm = _zonemap()
+    m15 = _bars()
+    src = ZoneMapSource(zm, m15.index)
+    rows = iter_touches(m15, src)              # bar_index 100 e 150
+    fit = XFit(5.0, 0.0, 0.0, 2)               # x = 5*i -> 500 e 750
+    img = np.full((600, 1100, 3), 30, dtype=np.uint8)
+    out = render_touch_overlay(zm, img, rows, fit=fit)
+    assert out.shape == img.shape
+    # y(3600) = 400 nos dois toques; centro do marcador desenhado
+    assert out[400, 500].tolist() != img[400, 500].tolist()
+    assert out[400, 750].tolist() != img[400, 750].tolist()
+
+
+def test_render_com_fit_fora_da_imagem_nao_desenha():
+    """NEGATIVE: fit que joga x fora do gráfico -> só a legenda muda."""
+    zm = _zonemap()
+    m15 = _bars()
+    src = ZoneMapSource(zm, m15.index)
+    rows = iter_touches(m15, src)
+    fit = XFit(5.0, 5000.0, 0.0, 2)            # x >= 5500 >> 1100
+    img = np.full((600, 1100, 3), 30, dtype=np.uint8)
+    out = render_touch_overlay(zm, img, rows, fit=fit)
+    changed = np.argwhere((out != img).any(axis=2))
+    assert changed.size > 0                    # legenda sempre é desenhada
+    assert int(changed[:, 0].max()) < 40       # e NENHUM marcador abaixo dela
 
 
 def test_write_catalog_header_e_linhas(tmp_path):

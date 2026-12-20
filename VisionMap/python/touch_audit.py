@@ -24,9 +24,13 @@ existe. âncoras com janela de label incompleta (i > n-1-N) são descartadas
 (mesmo gate do walker).
 
 Saída (default): `VisionMap/output/aula/touch_catalog.csv` + overlay da imagem
-da aula marcando cada toque (cor = reação). O x do overlay usa o `time_scale`
-do zonemap (fit linear de relógio de parede — mesmo resíduo conhecido do
-zonemap, ±22h no meio da janela; pontas corretas).
+da aula marcando cada toque (cor = reação). O x do overlay é **linear no
+índice de barra M15** (`fit_x_by_bar`: `x = slope*bar_index + intercept`,
+ajustado às `TIME_ANCHORS` do mapa via `map_calibration`) — o fit linear de
+relógio de parede do `time_scale` desloca o marcador até ±58 px no meio da
+janela (resíduo ±22h), o suficiente para cair fora da vela nos gaps de fim
+de semana. `touch_xy_time` fica só como fallback para mapas sem âncoras
+utilizáveis (índice não cobre as âncoras).
 
 Uso:
     python -m VisionMap.python.touch_audit \\
@@ -41,6 +45,7 @@ import csv
 import json
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -78,12 +83,13 @@ DIRECAO_COLORS = {                # BGR p/ cv2
 }
 
 
-def touch_xy(ts_ns: float, price: float, zm: dict) -> tuple[float, float]:
-    """(x, y) de preço+tempo no espaço da imagem via scales do zonemap.
+def touch_xy_time(ts_ns: float, price: float, zm: dict) -> tuple[float, float]:
+    """(x, y) via `time_scale` do zonemap — fit linear de RELÓGIO de parede.
 
-    `ts_ns` em nanossegundos (Timestamp.value — dígitos de relógio de parede,
-    convenção do repo); `time_scale.start/end` também em ns (aware UTC ==
-    naive com mesmos dígitos, ver zone_sources._naive_ts).
+    Só como fallback: o eixo real da imagem é linear em índice de barra, e o
+    fit por tempo tem resíduo de ±22h no meio da janela (marcador fora da
+    vela). `ts_ns` em nanossegundos (Timestamp.value — dígitos de relógio de
+    parede, convenção do repo); `time_scale.start/end` também em ns.
     """
     ts = zm["time_scale"]
     ps = zm["price_scale"]
@@ -91,6 +97,83 @@ def touch_xy(ts_ns: float, price: float, zm: dict) -> tuple[float, float]:
     t_right = pd.Timestamp(ts["end"]).value
     frac = (float(ts_ns) - t_left) / (t_right - t_left)
     x = float(ts["x_left"]) + frac * (float(ts["x_right"]) - float(ts["x_left"]))
+    y = (float(price) - float(ps["b"])) / float(ps["a"])
+    return x, y
+
+
+class XFit(NamedTuple):
+    """Mapeamento x da imagem por índice de barra: `x = slope*i + intercept`."""
+
+    slope: float
+    intercept: float
+    max_resid: float          # resíduo máximo do fit nas âncoras (px)
+    n_anchors: int            # âncoras usadas (dentro do índice M15)
+
+
+def _bar_position(ts, index) -> float | None:
+    """Posição fracionária da barra que contém `ts` no `index` M15.
+
+    Barras ausentes (fim de semana) fazem o tempo NÃO ser linear no índice —
+    por isso a posição é buscada no índice, nunca dividida por 15 min.
+    Convenção do repo: âncoras são dígitos de relógio de parede (aware-UTC ==
+    naive com os mesmos dígitos) e o índice das barras é naive; o tz é
+    normalizado sem converter para preservar os dígitos (ver
+    `zone_sources._naive_ts`). None = fora do coberto pelo índice.
+    """
+    t = pd.Timestamp(ts)
+    if index.tz is None:
+        if t.tzinfo is not None:
+            t = t.tz_localize(None)
+    elif t.tzinfo is None:
+        t = t.tz_localize(index.tz)
+    if t < index[0] or t > index[-1]:
+        return None
+    i = int(index.searchsorted(t, side="right")) - 1
+    if i < 0:
+        return None
+    if i >= len(index) - 1:
+        return float(i) if t == index[-1] else None
+    t0, t1 = index[i], index[i + 1]
+    if t1 <= t0:
+        return float(i)
+    return i + float((t - t0) / (t1 - t0))
+
+
+def fit_x_by_bar(anchors, m15_index) -> XFit | None:
+    """Fit linear `x = slope*bar_index + intercept` a partir das âncoras de tempo.
+
+    Cada âncora `(px, timestamp)` vira uma posição fracionária no índice M15 e
+    o lstsq ajusta px ~ bar_index (resíduo reportado em `XFit.max_resid`).
+    None se o índice não cobre ≥2 âncoras (aí o overlay cai no fallback de
+    relógio, com aviso em `main`).
+    """
+    if m15_index is None or len(m15_index) < 2 or not anchors:
+        return None
+    pos: list[float] = []
+    pxs: list[float] = []
+    for px, ts in anchors:
+        p = _bar_position(ts, m15_index)
+        if p is None:
+            continue
+        pos.append(p)
+        pxs.append(float(px))
+    if len(pos) < 2:
+        return None
+    xs = np.asarray(pos, dtype=float)
+    ys = np.asarray(pxs, dtype=float)
+    slope, intercept = np.polyfit(xs, ys, 1)
+    if not np.isfinite(slope) or slope <= 0.0:
+        return None
+    resid = float(np.max(np.abs(slope * xs + intercept - ys)))
+    return XFit(float(slope), float(intercept), resid, len(pos))
+
+
+def touch_xy(bar_index: float, price: float, zm: dict, fit: XFit) -> tuple[float, float]:
+    """(x, y) do toque no espaço da imagem — x por ÍNDICE de barra (fit das
+    âncoras de tempo), y pelo `price_scale` do zonemap (inalterado).
+    """
+    x = float(fit.slope) * float(bar_index) + float(fit.intercept)
+    ps = zm["price_scale"]
     y = (float(price) - float(ps["b"])) / float(ps["a"])
     return x, y
 
@@ -224,8 +307,43 @@ def write_catalog(rows: list[dict], out_dir) -> Path:
     return path
 
 
-def render_touch_overlay(zm: dict, img: np.ndarray, rows: list[dict]) -> np.ndarray:
+def touch_point(
+    r: dict, zm: dict, fit: XFit | None, w: int, h: int
+) -> tuple[float, float] | None:
+    """(x, y) do marcador do toque `r`, ou None se cair fora do ROI do gráfico.
+
+    `fit` None => fallback de relógio (`touch_xy_time`). O ROI (margens de
+    preço/tempo da imagem) fica fora da faixa de velas: marcador lá dentro
+    não é desenhado.
+    """
+    if fit is not None:
+        x, y = touch_xy(r["bar_index"], r["zone_price"], zm, fit)
+    else:
+        x, y = touch_xy_time(
+            pd.Timestamp(r["timestamp"]).value, r["zone_price"], zm
+        )
+    roi = zm.get("roi") or {}
+    x_lo = float(roi.get("x0", 0))
+    x_hi = float(roi.get("x1", w))
+    y_lo = float(roi.get("y0", 0))
+    y_hi = float(roi.get("y1", h))
+    if not (x_lo <= x < x_hi and y_lo <= y < y_hi):
+        return None
+    return x, y
+
+
+def render_touch_overlay(
+    zm: dict,
+    img: np.ndarray,
+    rows: list[dict],
+    fit: XFit | None = None,
+) -> np.ndarray:
     """Copia da imagem marcando cada toque na LINHA exata.
+
+    `fit` = mapeamento x por índice de barra (`fit_x_by_bar`); sem fit, cai no
+    fallback de relógio (`touch_xy_time`) — só para mapas sem âncoras.
+    Fora do ROI do gráfico (margens de preço/tempo da imagem) o marcador NÃO
+    é desenhado, para nunca sobreviver fora da faixa de velas.
 
     Cor = direcao do trade: verde BUY, vermelho SELL, cinza toque puro.
     Forma = reacao: cheio=REJECT, X=BREAK, vazado=NONE (toque sem desfecho).
@@ -237,11 +355,10 @@ def render_touch_overlay(zm: dict, img: np.ndarray, rows: list[dict]) -> np.ndar
     h, w = out.shape[:2]
     counts = {"buy": 0, "sell": 0, "none": 0}
     for r in rows:
-        x, y = touch_xy(
-            pd.Timestamp(r["timestamp"]).value, r["zone_price"], zm
-        )
-        if not (0 <= x < w and 0 <= y < h):
+        pt = touch_point(r, zm, fit, w, h)
+        if pt is None:
             continue
+        x, y = pt
         direcao = r.get("direcao", "none")
         color = DIRECAO_COLORS.get(direcao, DIRECAO_COLORS["none"])
         counts[direcao] = counts.get(direcao, 0) + 1
@@ -258,8 +375,10 @@ def render_touch_overlay(zm: dict, img: np.ndarray, rows: list[dict]) -> np.ndar
         label = f"{r['zone_id']}#{r['n_toque_na_zona']}"
         cv2.putText(out, label, (cx + 7, cy - 6),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, color, 1, cv2.LINE_AA)
-    legend = (f"toques={len(rows)} BUY={counts['buy']} SELL={counts['sell']} "
-              f"toque={counts['none']} | cheio=reject X=break vazado=toque puro")
+    drawn = sum(counts.values())
+    legend = (f"toques={drawn}/{len(rows)} BUY={counts['buy']} "
+              f"SELL={counts['sell']} toque={counts['none']} | "
+              f"cheio=reject X=break vazado=toque puro")
     (tw, th), _ = cv2.getTextSize(legend, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
     cv2.rectangle(out, (4, 4), (tw + 14, th + 16), (0, 0, 0), -1)
     cv2.putText(out, legend, (10, th + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
@@ -267,7 +386,13 @@ def render_touch_overlay(zm: dict, img: np.ndarray, rows: list[dict]) -> np.ndar
     return out
 
 
-def write_overlay(zm: dict, rows: list[dict], out_dir, image: str | None = None) -> Path | None:
+def write_overlay(
+    zm: dict,
+    rows: list[dict],
+    out_dir,
+    image: str | None = None,
+    fit: XFit | None = None,
+) -> Path | None:
     """Grava `<out>/touch_overlay.png`; retorna None se a imagem não existir."""
     import cv2
 
@@ -283,7 +408,7 @@ def write_overlay(zm: dict, rows: list[dict], out_dir, image: str | None = None)
         print(f"overlay pulado: imagem nao encontrada {img_path}", file=sys.stderr)
         return None
     img = imread_u(img_path)
-    out = render_touch_overlay(zm, img, rows)
+    out = render_touch_overlay(zm, img, rows, fit=fit)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / "touch_overlay.png"
@@ -336,6 +461,21 @@ def main(argv=None) -> int:
     source = build_source(args.zonemap, m15)
     zm = json.loads(Path(args.zonemap).read_text(encoding="utf-8"))
 
+    # x do overlay por ÍNDICE de barra: âncoras de tempo do mapa -> posição
+    # no mesmo índice M15 usado aqui (bar_index do catálogo é deste índice).
+    from VisionMap.python.ref_levels import map_calibration
+
+    anchors = map_calibration(zm.get("source", ""))[1]
+    fit = fit_x_by_bar(anchors, m15.index)
+    if fit is None:
+        print("fit x por bar_index INDISPONIVEL (ancoras fora do M15) -> "
+              "fallback de relogio (marcador pode cair fora da vela)",
+              file=sys.stderr)
+    else:
+        print(f"fit x = {fit.slope:.9f} * bar_index {fit.intercept:+.5f} "
+              f"(resid max {fit.max_resid:.2f} px, {fit.n_anchors} anc.)",
+              file=sys.stderr)
+
     rows = iter_touches(
         m15, source, n_label=args.n_label, warmup=args.warmup,
     )
@@ -364,7 +504,15 @@ def main(argv=None) -> int:
     print(f"catalogo: {csv_path}", file=sys.stderr)
 
     if not args.no_overlay:
-        ov = write_overlay(zm, rows, args.out, image=args.image)
+        isz = zm.get("image_size") or {}
+        if isz:
+            w, h = int(isz["w"]), int(isz["h"])
+            drawn = sum(
+                touch_point(r, zm, fit, w, h) is not None for r in rows
+            )
+            print(f"overlay: {drawn}/{len(rows)} marcadores dentro do ROI",
+                  file=sys.stderr)
+        ov = write_overlay(zm, rows, args.out, image=args.image, fit=fit)
         print(f"overlay: {ov}", file=sys.stderr)
     return 0
 

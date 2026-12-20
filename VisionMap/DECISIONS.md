@@ -1003,3 +1003,62 @@ relatorio `Docs/status/SWEEP-GATES-ma_cross_ltf-20261219.md`):
 `test_signal_r1.py`, teste de bloqueio com ctx stub (positivo/negativo),
 ValueError sem ctxs, servico vivo com m5 que passa vs m5 que bloqueia +
 cache de ctxs por barra; suíte VisionMap verde antes do commit.
+
+---
+
+## D37 - Saida condicionada da R1 (tabela MFE/MAE): NAO PROMOVIDA
+
+**Data:** 2026-12-20  **Status:** decidido
+
+**Decisao:** a saida de LINHA continua sendo o default da R1 (SL da zona
+±0,5*ATR, TP = 1a linha alem de MIN_RR=1,5*risco). A saida condicionada
+pela distribuicao (`diag_exit.py`, `backtest_compare --exit dist`,
+`signal_r1 exit_variant`) **nao e promovida** — perdeu para a linha em
+TODAS as variantes no backtest A/B. O codigo fica mantido como
+ferramenta de experimentacao (default `None`/`linha` = comportamento
+original; paridade vivo/backtest testada nas 3 variantes).
+
+**Experimento** (spread 0.20, gates D36 `ma_cross,ltf`, 33.346 barras
+M15 2025-07-18 -> 2026-12-15, modo B-heuristica, relatorios em
+`VisionMap/output/escala/bt_exit_*.md`):
+
+| Saida | n | WR | PF | netR | expect | maxDD |
+|---|---:|---:|---:|---:|---:|---:|
+| **linha (baseline)** | **133** | **39,1%** | **1,45** | **+37,29** | **0,28** | 8,95 |
+| dist p50 | 116 | 39,7% | 1,45 | +32,12 | 0,28 | **8,07** |
+| dist tgt75 (alvo p75/stop p50) | 84 | 34,5% | 1,25 | +14,05 | 0,17 | 8,04 |
+| dist p75 | 76 | 34,2% | 1,25 | +12,64 | 0,17 | 8,58 |
+
+**Por que a linha vence:**
+1. TP estrutural (proxima linha do mapa) se adapta a geometria; alvo
+   estatico em ATR (3,0-6,5 ATR) ignora onde a proxima linha realmente
+   esta;
+2. stop da linha e mais curto (~0,5-1,5 ATR alem da zona) vs stop da
+   tabela (1,27 sell / 2,20 buy em ATR) — RR estrutural melhor;
+3. alvo mais longo -> posicao aberta mais tempo (hold medio 5,8 ->
+   7,5 -> 11,2 -> 12,9 barras) e com `max_open=1` menos entradas cabem
+   (133 -> 116 -> 84 -> 76 trades) — o ganho de RR por trade nao paga
+   a perda de volume;
+4. a populasao do estudo (toques de diagonal, 620 episodios) e
+   proxima mas nao identica as entradas da R1 (reacao + gates +
+   horizontais fora da tabela).
+
+**Base da tabela:** `diag_exit.py` — 620 episodios (`diag_leg_study`,
+horizonte 40 barras) de 2 fontes (bigmap 359 + big_view 261), chave
+(direcao x banda de conf_score), **sem label** (REJECT/BREAK so resolve
+depois da janela = lookahead); high (conf>=3, n=7) fora da tabela;
+horizontais ficam com saida de linha. Ver ANALISE-DIAGONAIS sec7.
+
+**Alternativas rejeitadas:**
+- promover p50: qualidade identica (PF/expect) mas -5,17R e -14% dos
+  trades — so ganha em maxDD (8,07 vs 8,95);
+- tgt75/p75: piores em todos os criterios (WR, PF, netR);
+- hibrido (TP = min(linha, dist) ou stop de linha + alvo dist):
+  experimento futuro, so com pedido do usuario.
+
+**Validacao:** `test_diag_exit.py` (5: valores, variantes, bandas,
+MIN_N), geometria `exit_atr` + regra de linha intacta em
+`test_backtest_compare.py` (3), fail-fast de variante desconhecida,
+paridade `exit_variant` nas 3 variantes x (puro, gated) em
+`test_signal_r1.py`, pass-through `exit_variant` no servico vivo;
+suite VisionMap verde.

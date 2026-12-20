@@ -8,6 +8,65 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-20 (sessão **item 2 diagonais** — CONCLUÍDO, **D37**,
+  nada commitado): saída condicionada da R1 implementada e testada —
+  `VisionMap/python/diag_exit.py` (tabela 620 episódios, direção × banda
+  conf, **sem label** = lookahead, variantes `p50`/`tgt75`/`p75`,
+  `--check` regenera dos CSVs), `backtest_compare --exit {linha,dist}` +
+  `--exit-variant` (só R1; horizontais = fallback linha),
+  `signal_r1.exit_variant` + pass-through vivo (paridade 3 variantes ×
+  puro/gated). **Backtest A/B (spread 0,20, gates D36, 33.346 barras):
+  LINHA vence** — n133/PF 1,45/+37,29 vs dist p50 116/1,45/+32,12,
+  tgt75 84/1,25/+14,05, p75 76/1,25/+12,64 (alvo longo trava a posição:
+  hold 5,8→12,9 barras e `max_open=1` corta entradas; TP estático em
+  ATR ignora a próxima linha). **D37 = NÃO PROMOVER**, linha continua
+  default; código mantido como ferramenta. Testes novos 16;
+  suíte VisionMap **301 passed**. Detalhe:
+  `ANALISE-DIAGONAIS-QUALQUER-GRAFICO-20261219.md` §7.2–§7.4 +
+  `DECISIONS.md` D37. **Próximo:** usuário decide (hibrido
+  min(linha,dist)? calibrar `magic/diagonais` p/ M5/H1? métrica
+  promotion_check da Fase 5?) — próximo nº D38+.
+- 2026-12-19 (sessão **Fase 5** do PLANO-VISIONMAP-TUDO — «minha vez»,
+  **CONCLUÍDA, nada commitado**): (1) **Fase D/bigmap quality:** REF
+  16/16 passed; H=16 support 925/925 (100% da ROI) e `line_quality` 1.0;
+  D=13 support 500–1009 px, conf 1.0, Gann exato (0.5/1/2,
+  ±26.57°/45°/63.43°); V=8 support 474–509/512; **alinhamento re-checado
+  sobre a imagem original = 100% das linhas assentadas**; `time_range`
+  2022-09→2029-04 (~79 meses ≥ 6). STATUS marcado no
+  `VisionMap/PLAN-LACO-APRENDIZADO.md`. **Pendente do usuário: conferir
+  visualmente** `VisionMap/output/overlays/bigmap_at__2030.overlay.png`.
+  (2) **Regressão v3 (−2,14pp) investigada:** NÃO é regressão do modelo
+  — controle (mesmo recipe no dataset antigo, audit 17/12) = −0,10pp;
+  o `promotion_check` compara acc bruto **cross-dataset** (baseline 56,1%
+  → 50,4% no fase5 mais balanceado); **margin sobre baseline melhorou
+  17,57 → 21,13pp**, pior fold 15,10 → 16,63pp, F1_REJECT +3,77pp;
+  folds do candidato (7): 0.7372/0.6890/0.7021/0.7134/0.7323/0.7257/
+  0.7048. Análise: `Docs/status/ANALISE-REGRESSAO-V3-20261219.md` —
+  **decisão do usuário pendente:** corrigir métrica do gate (margin /
+  reavaliar ativo no dataset novo / manter). Nota:
+  `weekly_retrain_audit_c2bal.jsonl` é duplicata **sem** balanceamento
+  (nºs balanced reais em `retrain_audit.jsonl` 10:08 = 0.7153).
+  (3) **HANDOFF-VALIDACAO-R1-20261218.md §6/§7 atualizados** (stale →
+  real: 5 testes do cache em `test_live_features.py` via `62df3b0` +
+  `916884e`; 3 commits do plano `db70b27`/`e8d61a2`/`62df3b0` existem).
+  Suítes **285 + 203 = 488 passed**. Runs A/B GUI + auditoria 4.3 =
+  usuário. **Fase 5 do plano FECHADA** (exceto conferência visual).
+- 2026-12-19 (sessão escala diagonais — **item 1 do ANALISE-DIAGONAIS
+  CONCLUÍDO, salvar/continuar**): `sync.ps1` pull/push OK; escala de
+  episódios n=38 → **620** (`touch_audit`+`diag_leg_study`: bigmap no M15
+  inteiro 2025-07→2026-12 = 355 toques/5 diagonais, big_view desde
+  2026-09-15 = 261/11). **Bug corrigido** em `diag_leg_study._leg_metrics`
+  (extremos ignoravam o lado — sell MFE/MAE com sinal/estilo errado) +
+  teste novo `test_diag_leg_study.py`; suíte **285 passed**. Distribuição
+  (p50 ATR, h=40): sell low0-1 n=222 MFE 4,04/MAE 1,27/ret +1,58 (RR~3,2);
+  buy low0-1 n=261 MFE 3,21/MAE 2,20/ret +0,41; mid2 estável; high3-4 n=7
+  descartável; buy REJECT ret −0,02 (não compra). Detalhe:
+  `Docs/status/ANALISE-DIAGONAIS-QUALQUER-GRAFICO-20261219.md` §7.
+  **Próximo exato (item 2):** campo alvo/stop no `signal_r1`
+  (mfe/mae_p50 condicionado) + `backtest_compare` + decisão **D37+**
+  (D36 tomado pela sessão gates — reler o FIM do DECISIONS);
+  **bloqueado** enquanto `signal_r1.py`/`DECISIONS.md`/`heur_gates.py`
+  estiverem sujos da outra sessão. Nada commitado.
 - 2026-12-19 (sessão «fazer tudo» pt2 — **Fase 4 COMPLETA, SALVA, continuar
   em outro chat**): sweep conjunto `sweep_gates --gate ma_cross,ltf --spread
   0.20` → **KEEP** (n=133 ≥ 50, PF 1.45 vs 1.17, netR +37.29 vs +19.58,

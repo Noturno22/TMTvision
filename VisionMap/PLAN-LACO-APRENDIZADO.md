@@ -14,7 +14,27 @@
   - C2 (dry-run, sem promover): `--dataset datasets/fase5/zone_dataset_20261219.csv` (schema completo 25 feat; 20261217 falta colunas Fase 2a). Gate PASS mas `promote=False` (acc 0.7363->0.7149 = -2.14pp, tol 0.5pp FAIL; F1_REJECT 0.6806->0.7182 = +3.77pp OK) => candidato v3 NÃO promovido, v2 ativa. Rodada real desnecessária. Audit: `artifacts/weekly_retrain_audit_c2dry.jsonl`.
   - C4: `DECISIONS.md` D32 registrado (treino=walker; scoreboard=avaliação/drift/guard; pause/resume/attempts; dataset=schema completo).
 - **Pendente operacional:** reiniciar API (porta 8000, instância única, NÃO derrubar a viva sem combinar) para carregar `_retrain_loop`; commit só quando usuário pedir.
-- Próximo: **Fase D** (validar `time_range` do `zonemap_bigmap.json` / D0) e depois commit.
+- **Fase D (D0) CONCLUÍDA (2026-12-19, Fase 5 do PLANO-VISIONMAP-TUDO):**
+  - `time_range` do `zonemap_bigmap.json` = 2022-09-19 → 2029-04-13
+    (**~79 meses ≥ 6** ✓); validação REF **16/16 passed**.
+  - Quality: H=16 com `support_px` 925/925 (**100% da ROI**, gate ≥50% ✓)
+    e `confidence`/`line_quality` 1.0; D=13 com support 500–1009 px
+    (≥47% da diagonal, gate ≥30% ✓), conf 1.0, razões Gann exatas
+    (0.5/1/2, ±26.57°/45°/63.43°); V=8 com support 474–509/512 (92–99%),
+    conf 0.924–0.992; nodes=147; zones=[] (não bloqueia — walker gerou
+    23.256 linhas do bigmap no fase5).
+  - Alinhamento re-checado **sobre a imagem original**: 0 linhas fora —
+    todas as H/D/V assentadas nas linhas desenhadas do print.
+  - **Conferência visual (com o usuário):** `VisionMap/output/overlays/bigmap_at__2030.overlay.png`
+    — numericamente pronto; falta o usuário olhar a imagem.
+  - D1 já executado pela payoff (walker 16 fontes + retrain dry-run +
+    backtest modo C PASS — ver §Fase 5 do `PLANO-TREINO-DIAGONAIS-AULA.md`).
+- **Regressão v3 investigada (2026-12-19):** −2,14pp **não é regressão
+  do modelo** — comparação cross-dataset no `promotion_check` (baseline
+  56,1% → 50,4%); margin sobre baseline **melhorou** 17,57 → 21,13pp,
+  F1_REJECT +3,77pp, controle no dataset antigo = −0,10pp. Análise
+  completa: `Docs/status/ANALISE-REGRESSAO-V3-20261219.md` (correção
+  da métrica do gate = decisão do usuário).
 
 ## Contexto / problema constatado
 

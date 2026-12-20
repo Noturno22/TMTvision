@@ -1,5 +1,9 @@
 # HANDOFF — Validação VISIONMAP R1 / ponte por arquivo — 2026-12-18 (sessão 2)
 
+> **ATUALIZADO 2026-12-19 (Fase 5):** §6 e §7 estavam stale — os 4 testes
+> do cache e os 3 commits do plano **já existem** (detalhes abaixo). §6/§7
+> reescritos com o estado real; o rascunho de §6 virou código commitado.
+>
 > Para continuar em outro chat: leia este arquivo + `AGENTS.md` + `Colaboradores/CEO/README.md`.
 > Estado no fim da sessão 2: API **morta**, MT5 **fechado**, **nada commitado** nesta sessão;
 > suítes verdes no fim: VisionMap **225 passed**, PythonAI **201 passed**.
@@ -109,7 +113,27 @@
 6. **Voltar/confirmar `activeSource: "terminal"` antes de operar conta real.**
 7. Atualizar este handoff + `Colaboradores/CEO/README.md` no fim.
 
-## 6. Rascunho — testes do cache (colar em `test_live_features.py`)
+## 6. Testes do cache — RESOLVIDO (2026-12-19)
+
+O rascunho abaixo foi implementado e commitado — **não colar de novo**.
+
+- Commit `62df3b0` criou os 4 testes (`test_frame_cache_serves_historical_bars`,
+  `test_frame_cache_refetches_when_bar_time_reaches_last_bar`,
+  `test_frame_cache_expires_by_ttl`, `test_prewarm_bypasses_frame_cache`)
+  + `_CountingProvider` em `VisionMap/python/tests/test_live_features.py`
+  (suíte 229 passed na época).
+- Fix de revisão `916884e` mudou a regra do cache
+  de `<` para `<=` (barra fechada é imutável; com `<` estrito o cache nunca
+  acertava), renomeou o teste para `test_frame_cache_refetches_when_new_bar_closes`
+  e adicionou `test_frame_cache_hits_on_repeated_calls_of_same_closed_bar`
+  (suíte 230 passed).
+- Hoje existem **5 testes** do cache em `test_live_features.py` (os 4 do
+  rascunho + o de hit repetido), cobrindo: hit em barra histórica, fetch na
+  barra nova, TTL, bypass do prewarm e hit repetido na mesma barra fechada.
+- Rascunho original mantido só como histórico abaixo (nomes antigos; a
+  regra `bar_time < última` do rascunho está superada por `<=`).
+
+<details><summary>Rascunho original (§6 antigo)</summary>
 
 ```python
 class _CountingProvider:
@@ -165,28 +189,37 @@ def test_prewarm_bypasses_frame_cache(env):
     assert counting.m15_calls == 2
 ```
 
-Esperado: 225 + 4 = **229 passed**.
+Esperado (à época): 225 + 4 = **229 passed** — hoje os 5 testes estão
+presentes e a suíte está maior (ver `Colaboradores/CEO/README.md`).
 
-## 7. Status git — nada commitado na sessão 2
+</details>
 
-**Meus (unstaged):** `MQL5/AI/PythonBridgeAI.mqh`, `PythonAI/api/app.py`,
-`VisionMap/python/live_features.py`, `dica.txt` (só as 2 linhas de PEDIDO/STREAM).
-**Meus (untracked):** `PythonAI/api/score_bridge.py`, `PythonAI/tests/test_score_bridge.py`,
-este handoff, `Docs/status/` …
-**Efeito colateral meu:** `VisionMap/python/artifacts/zone_decisions.csv` (+2867 linhas —
-decisões geradas pelos smoke/test runs; decidir: commitar como log ou restaurar com
-`git checkout --` no próximo chat).
-**NÃO MEU — não tocar, não commitar:** `VisionMap/DECISIONS.md` (D30/D31 de outra
-sessão), `VisionMap/python/auto_zonemap.py` + `tests/test_auto_zonemap.py` (WIP da outra
-sessão), imagens em `magic/`.
+## 7. Status git — RESOLVIDO (2026-12-19): os 3 commits do plano existem
 
-**Plano de commits (só com suíte verde; 3 mensagens separadas p/ não misturar streams):**
-1. `[API] ponte de score por arquivo p/ o Strategy Tester: score_bridge + task no lifespan + 12 testes` → `PythonAI/api/score_bridge.py PythonAI/api/app.py PythonAI/tests/test_score_bridge.py`
-2. `[MQL5] Quan5: ponte de score por arquivo no tester (MQL_TESTER) + fix $schema do contrato visionmap.score_request.v1` → `MQL5/AI/PythonBridgeAI.mqh`
-3. `[VISIONMAP] live_features: cache de frames M15/H1 (regra bar_time < última barra + TTL 300s) p/ tirar a contenção de copy_rates do tester` → `VisionMap/python/live_features.py VisionMap/python/tests/test_live_features.py` + este handoff.
+O plano de 3 commits abaixo foi executado (sem misturar streams, suíte
+verde antes de cada um). Estado real:
+
+| # | Commit | Conteúdo |
+|---|---|---|
+| 1 | `db70b27` **[API]** | `score_bridge.py` + task `_score_bridge_loop` no lifespan + 12 testes (`test_score_bridge.py`) — PythonAI 201 passed |
+| 2 | `e8d61a2` **[MQL5]** | ponte por arquivo no tester (`RequestScoreViaFile`/poll/`file_http_*`) + fix do `$schema` (Literal `visionmap.score_request.v1`) — build-ea 0/0; `dica.txt` com a designação do usuário p/ `MQL5/**` |
+| 3 | `62df3b0` **[VISIONMAP]** | cache de frames M15/H1 em `live_features.py` + **os 4 testes do §6** (suíte 229) + atualização deste handoff + README do CEO |
+
+- Follow-up `916884e` **[VISIONMAP]**: regra do cache `<` → `<=` + teste
+  `same_closed_bar` (suíte 230) — ver §6.
+- **`zone_decisions.csv`:** mantido trackeado no git (decisão do usuário
+  2026-12-19, §"Decisões do usuário" do `PLAN-LACO-APRENDIZADO.md`) —
+  continua sujo no working tree por decisões novas das sessões seguintes;
+  commitar só em mudanças de schema/dados da stream A.
+- **Não commitado / intocado (era o "NÃO MEU" da época):** `VisionMap/DECISIONS.md`
+  e `auto_zonemap.py` da outra sessão já entraram em commits próprios dela
+  depois (`fce0336` etc.); imagens em `magic/**` seguem intocadas.
+- Estado git atual do repositório: ver `git status` na sessão (muita coisa
+  mudou desde 18/12 — proveniência `21d9aa8`, D35 `ab9aa6d`, D36 `2df7e70`
+  etc., ver `Colaboradores/CEO/README.md`).
 
 (§3.7 do AGENTS: commit misturando streams só com pedido do usuário — por isso 3
-separados; `MQL5/**` só entra por designação do usuário registrada em `dica.txt`.)
+separados; `MQL5/**` entrou por designação do usuário registrada em `dica.txt`.)
 
 ## 8. Ambiente no fim da sessão
 

@@ -453,9 +453,10 @@
 - **D13 bigmap:** concluído, commitado (`b9e9b47`) e confirmado visualmente.
 
 ## Pendências / bloqueios
-- **Commit do overlay** (fix `ref_levels` + `trade_overlay` +
-  `backtest_compare` + `test_trade_overlay` + handoff + dica/README) =
-  pedido do usuário pendente; suíte 355 verde antes.
+- ~~Commit do overlay~~ **FEITO `7f55940` [VISIONMAP] pushado 2026-12-20**
+  (stage: `trade_overlay`/`backtest_compare`/`ref_levels` +
+  `test_trade_overlay` 10 testes + handoff + dica/README; suíte 355
+  verde antes).
 - ~~Commit da opção (b)~~ **FEITO** (`c1274b9`, stage handoff §9.5).
 - ~~Commit do item 5/6~~ **FEITO 2026-12-20** (pedido «faça»; stage
   exato = ANALISE **§8.3** com os 4 relatórios SWEEP-GATES +
@@ -463,9 +464,10 @@
 - ~~Pendências do item 5/6~~ **(a) sweep exclude D2 FEITO** (KEEP
   n162/+32,72, melhor variante) e **(b) decisão D41 FEITA** (KEEP
   isolado, fora do `DEFAULT_HEUR_GATES`; combo DROP, default segue
-  `ma_cross,ltf` D36). Restam: (c) `diag_exit` first-touch (§5.3) +
-  cross-link §7.6 da ANALISE-DIAGONAIS (arquivo alheio — PEDIDO se
-  mexer).
+  `ma_cross,ltf` D36). **(c) `diag_exit` first-touch + cross-link §7.6
+  FEITO 2026-12-20** (CSVs 620 linhas + `--check` verde, derivação em
+  ANALISE-INCLINACAO §9, cross-link = §8 da ANALISE-DIAGONAIS). **Ciclo
+  do item 5/6 integralmente fechado.**
 - **Afinação/wiring KEEP `ma_cross ∧ ltf`** = tarefas `TREINO:` da
   Fortuna (§1.1) — não é comigo.
 - Runs A/B GUI + auditoria 4.3 (humana ≥20 toques) = com o usuário.
@@ -477,7 +479,13 @@
 > `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §10 — sweep exclude D2
 > **KEEP** (melhor variante +32,72), **D41** gravado (`diag_angle` fora
 > do default), commit pedido pelo usuário (stage §8.3, 4 relatórios +
-> D41). Resta do item: `diag_exit` first-touch + cross-link §7.6.
+> D41). ~~Resta do item: `diag_exit` first-touch + cross-link §7.6.~~
+> **FEITO 2026-12-20 (retomada «minha vez»):** CSVs do estudo
+> regenerados com first-touch (620 linhas, `--check` do `diag_exit`
+> verde), derivação de barras/hit-rate = first-touch documentada em
+> ANALISE-INCLINACAO **§9** + docstring do `diag_exit` (tabela de quantis
+> intocada), cross-link gravado na ANALISE-DIAGONAIS **§8**; suíte 355
+> verde. **Item 5/6 = CICLO TOTALMENTE FECHADO** (nada pendente).
 > **Overlay de entradas CONCLUÍDO 2026-12-20 (retomada «minha vez»):**
 > fix `TIME_ANCHORS` (fit por bar_index), 3 PNGs regenerados e conferidos,
 > `test_trade_overlay.py` 10 testes, suíte **355 verde** — só falta o
@@ -498,8 +506,10 @@
    estudos M5/H1 da Fase 2; commit destes docs = pedido desta sessão.
 4. Pendências da sessão scale-out (D40 + §7.6 + commit) = sessão paralela.
 5. Item 5/6 (§4/§10 do handoff TESTES-AFINACOES): **CICLO FECHADO**
-   (código + 4 sweeps + D41 + commit). Resta: `diag_exit` first-touch
-   (§5.3 da ANALISE) e cross-link §7.6 (PEDIDO — arquivo alheio).
+   (código + 4 sweeps + D41 + commit). ~~Resta: `diag_exit` first-touch
+   (§5.3 da ANALISE) e cross-link §7.6 (PEDIDO — arquivo alheio).~~
+   **FEITO 2026-12-20** (ANALISE-INCLINACAO §9 + ANALISE-DIAGONAIS §8).
+   Nada restante desta agenda.
 6. Métrica do gate: sem pendência (D39 commitado `c1274b9`).
 
 ---

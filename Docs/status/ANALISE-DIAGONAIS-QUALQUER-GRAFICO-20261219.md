@@ -331,3 +331,19 @@ Itens 1–3 do escopo Fase 2 (detalhe: `HANDOFF-FASE2-CALIBRACAO-M5H1-
   REJECT **−0,63** (n24) e buy BREAK **+0,27** (n15); outcome_96: stop 42
   / target 38. Relatórios em `VisionMap/output/fase2_h1_newestudo/`
   (gitignored).
+
+## 8. Cross-links (2026-12-20, sessão «minha vez»)
+
+- **`Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md`** — estudos de
+  inclinação/pernas/reversão sobre os MESMOS 620 episódios do §7.1;
+  colunas novas `angle_deg`/`price_rising`/`ratio` + first-touch
+  (`tt_target_bars`/`tt_stop_bars`/`outcome_96`) no `touch_audit`/
+  `diag_leg_study`; gate `diag_angle` (sweep D24) → **D41** (KEEP
+  isolado, fora do `DEFAULT_HEUR_GATES`); **§9 = derivação first-touch de
+  barras/hit-rate do `diag_exit`** (CSVs regenerados, `--check` verde,
+  tabela de quantis intocada).
+- **Nota §7.1:** as «barras até o TP» são **first-touch** (mediana
+  12–16, ANALISE-INCLINACAO §3/§9.2) — as medianas de `mfe_bar` (barra
+  do extremo, 18–25) **não** servem como tempo de alvo.
+- Pendência antiga (cross-link §7.6) resolvida aqui: §7.6 é do D40
+  (scale-out, sessão paralela); este §8 cumpre o cross-link.

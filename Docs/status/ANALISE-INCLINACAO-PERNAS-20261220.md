@@ -163,12 +163,14 @@ O que separa:
    (sessão D40); nada de wiring antes do sweep. — **FEITO 2026-12-20**
    (§8): gate `diag_angle` + 3 sweeps; veredito parcial em §8.
 3. **`diag_exit`:** considerar first-touch (§3) na derivação de barras/
-   hit-rate; tabela de quantis continua como está. — **PENDENTE** (as
-   colunas first-touch agora existem no CSV; regenerar os CSVs do
-   estudo + propor mudança na derivação = próximo passo).
+   hit-rate; tabela de quantis continua como está. — **FEITO 2026-12-20**
+   (§9): CSVs do estudo regenerados com first-touch (620 linhas),
+   `--check` do `diag_exit` verde, derivação proposta/documentada em §9 +
+   docstring do `diag_exit`.
 4. Cross-link deste doc no `ANALISE-DIAGONAIS` §7.6/§8 quando o arquivo
-   estiver livre (sessão paralela editando às 12:10). — **PENDENTE**
-   (arquivo ainda sujo da outra sessão).
+   estiver livre (sessão paralela editando às 12:10). — **FEITO
+   2026-12-20** (§8/§9 da ANALISE-DIAGONAIS — cross-link gravado, ver
+   §9.4).
 
 ## 6. Estado git
 
@@ -265,3 +267,60 @@ append), `dica.txt`, `Colaboradores/CEO/README.md`.
 `ref_levels`, `signal_r1`, `test_zone_extractor`, `trade_overlay`,
 `zonemap_new_estudo.json`, MQL5/**, Dashboard/**, magic/**, `mapnew/`,
 `_tmp_patch7.py` (alheios). Suíte verde antes: VisionMap 345 passed.
+
+## 9. `diag_exit` first-touch — derivação de barras/hit-rate (2026-12-20, sessão «minha vez»)
+
+> Pendência (c) do item 5/6 (`HANDOFF-TESTES-AFINACOES` §10): regenerar os
+> CSVs do estudo com as colunas first-touch + propor a mudança na derivação
+> de barras/hit-rate. Tabela de quantis (`EXIT_TABLE`) **não muda**.
+
+### 9.1 CSVs regenerados (colunas first-touch presentes)
+
+- `VisionMap/output/escala/{bigmap,big_view}/diag_leg_study.csv`
+  re-rodados com o `diag_leg_study` atual (ângulo + first-touch):
+  **359 + 261 = 620 linhas** (mesma população do D37).
+- `python -m VisionMap.python.diag_exit --check <2 CSVs>` →
+  **OK: 4 células batem** — quantis `mfe/mae` idênticos aos embutidos
+  (a derivação antiga não era afetada por first-touch; só as métricas de
+  BARRAS é que estavam erradas, ver §3).
+
+### 9.2 First-touch vs `mfe_bar` (n=566 com direção+banda; 8 timeouts)
+
+| célula | n | outcome target/stop | hit 96%* | tt_target p50/p75 | mfe_bar p50/p75 (extremo) | tt_stop p50 |
+|---|---:|---|---:|---|---|---:|
+| buy/low | 261 | 133 / 124 | 51,8% | **13 / 27** | 18 / 32 | 17 |
+| buy/mid | 42 | 20 / 22 | 47,6% | **13 / 17,5** | 20 / 29 | 17,5 |
+| sell/low | 222 | 99 / 123 | 44,6% | **16 / 31,5** | 25 / 36 | 12 |
+| sell/mid | 41 | 20 / 17 | 54,1% | **12,5 / 25,2** | 22 / 34 | 10 |
+
+\* hit 96 = `target / (target+stop)` (decididos; `both_bar` = 0 em toda a
+amostra; timeout 8/566 = 1,4%).
+
+- **`mfe_bar` superestima a «barra até o TP» em ~1,5×** (p50 18–25 vs
+  12,5–16 first-touch) porque creditava a barra do EXTREMO, não do
+  primeiro toque — confirmou o §3 (medianas 12–16; as 27–32 antigas do
+  §7.1 da ANALISE-DIAGONAIS eram `mfe_bar`).
+- Stop costuma tocar antes do alvo em sell/low (tt_stop 12 vs tt_target
+  16) — coerente com hit <50% nessa célula; buy/mid é a única com stop
+  p50 mais longo que o alvo não atingido… (alvo 13 vs stop 17,5 mas hit
+  47,6%: a cauda importa mais que a mediana).
+
+### 9.3 Mudança na derivação (adotada)
+
+1. **Regra:** barras/hit-rate do estudo = colunas first-touch
+   (`tt_target_bars`/`tt_stop_bars`/`outcome_96`), nunca `mfe_bar`.
+   `mfe_bar`/`mae_bar` ficam documentados como «latência até o extremo»
+   (métrica legada D34).
+2. **`EXIT_TABLE` intocada** (quantis de MFE/MAE em ATR não dependem de
+   first-touch; `--check` provou paridade).
+3. **Onde a regra foi gravada:** docstring do
+   `VisionMap/python/diag_exit.py` (bloco «Barras/hit-rate») + §3 deste
+   doc. Nenhum código de produção alterado além do docstring.
+
+### 9.4 Cross-link (item 4 do §5)
+
+- `ANALISE-DIAGONAIS-QUALQUER-GRAFICO-20261219.md` **§8** novo (cross-
+  links) aponta para este doc (inclinação/pernas/first-touch + D41);
+  nota em §7.1: «barras até o TP» = first-touch (§9 daqui), não
+  `mfe_bar`.
+- Recíproco: este §5 item 4 marcado FEITO.

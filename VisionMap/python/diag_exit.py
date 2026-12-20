@@ -18,6 +18,14 @@ barras) sobre **620 episódios de toque em diagonal** de 2 fontes
 Variantes (`VARIANT_SPEC`): quantil do MFE vira alvo, quantil do MAE vira
 stop, medidos no MESMO horizonte de 40 barras do estudo.
 
+**Barras/hit-rate:** qualquer métrica de «barras até o alvo/stop» ou
+hit-rate deste estudo deve ser derivada das colunas **first-touch**
+(`tt_target_bars`/`tt_stop_bars`/`outcome_96`, walk 96) do
+`diag_leg_study`, NÃO de `mfe_bar` (que é a barra do extremo, não do
+primeiro toque — p50 first-touch 12–16 vs 18–25 do extremo). A tabela de
+quantis abaixo (MFE/MAE em ATR) permanece a base do alvo/stop (D37/D38);
+ver `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md` §9.
+
 Uso:
     from VisionMap.python.diag_exit import exit_for
     spec = exit_for("sell", conf_score, "p50")   # -> ExitSpec | None

@@ -301,9 +301,12 @@ NÃO incluir: MQL5/**, Dashboard/**, magic/**, `VisionMap/mapnew/`,
    **FEITO** (relatório excludeD2, veredito KEEP); (b) ~~decisão D41+~~
    **FEITO — `DECISIONS.md` D41**: `diag_angle` KEEP isolado (melhor
    variante = exclude D2), **não entra em `DEFAULT_HEUR_GATES`** (combo
-   DROP), default segue `ma_cross,ltf` (D36); (c) `diag_exit`
-   first-touch (§5.3) e cross-link §7.6 da ANALISE-DIAGONAIS —
-   **PENDENTE**; (d) commit — **pedido do usuário 2026-12-20 («faça»)**
+   DROP), default segue `ma_cross,ltf` (D36); (c) ~~`diag_exit`
+   first-touch (§5.3) e cross-link §7.6 da ANALISE-DIAGONAIS~~ **FEITO
+   2026-12-20** (CSVs regenerados 620 linhas + `--check` verde,
+   derivação first-touch documentada em ANALISE-INCLINACAO §9 + docstring
+   do `diag_exit`; cross-link = §8 da ANALISE-DIAGONAIS); (d) commit —
+   **pedido do usuário 2026-12-20 («faça»)**
    (stage = ANALISE §8.3, agora com os 4 relatórios + D41).
 4. **Sujo alheio intacto:** `ANALISE-DIAGONAIS`,
    `backtest_compare`/`signal_r1`/`test_backtest_compare` (sessão

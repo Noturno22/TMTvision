@@ -47,6 +47,9 @@ from VisionMap.python.heur_gates import (  # noqa: E402
     GATES,
     LIQ_MIN_SEP_ATR,
     LIQ_WINDOW_BARS,
+    OTE_MAX_RETR,
+    OTE_MIN_LEG_ATR,
+    OTE_MIN_RETR,
     build_gate_contexts,
 )
 from VisionMap.python.market_data import atr as atr_series  # noqa: E402
@@ -121,6 +124,8 @@ def render_report(gate: str, base, gated, verdict: str, reasons: list[str],
         lines.insert(3, f"> Parametros diag_angle: {meta['diag_angle']}")
     if meta.get("diag_reject") is not None:
         lines.insert(3, f"> Parametros diag_reject: {meta['diag_reject']}")
+    if meta.get("ote") is not None:
+        lines.insert(3, f"> Parametros ote: {meta['ote']}")
     return "\n".join(lines) + "\n"
 
 
@@ -195,6 +200,12 @@ def main(argv=None) -> int:
                     default=DIAG_REJECT_MIN,
                     help="gate diag_reject: limiar minimo de P(REJECT) "
                          f"(default {DIAG_REJECT_MIN}; grade 0.5/0.65/0.8)")
+    ap.add_argument("--ote-band", default=None,
+                    help="gate ote: banda OTE 'min,max' (default D25 "
+                         "0.618,0.79; grade D45 usa 0.5,0.79 / 0.5,0.886)")
+    ap.add_argument("--ote-leg", type=float, default=None,
+                    help="gate ote: perna minima em ATR (default D25 1.0; "
+                         "grade D45 testa 0.75)")
     ap.add_argument("--calibrate", action="store_true",
                     help="grade §8: janela 2..6 x sep {0.5,0.25} no mesmo run")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
@@ -225,6 +236,26 @@ def main(argv=None) -> int:
     if args.calibrate and "liq_sweep" not in gates:
         ap.error("--calibrate só existe p/ runs com liq_sweep "
                  "(grade janela×sep do §8); avalie os demais gates no default")
+    # grade banda × perna do `ote` (D45): params do OteCtx já existentes,
+    # expostos aqui só para o sweep (default D25 quando ausentes).
+    ote_min_retr, ote_max_retr = OTE_MIN_RETR, OTE_MAX_RETR
+    ote_min_leg = OTE_MIN_LEG_ATR
+    if args.ote_band is not None:
+        if "ote" not in gates:
+            ap.error("--ote-band só faz sentido com --gate ... ote")
+        try:
+            lo_s, hi_s = args.ote_band.split(",")
+            ote_min_retr, ote_max_retr = float(lo_s), float(hi_s)
+        except ValueError:
+            ap.error("--ote-band espera 'min,max' (ex.: 0.5,0.79)")
+        if not (0.0 <= ote_min_retr < ote_max_retr <= 1.0):
+            ap.error("--ote-band: exige 0 <= min < max <= 1")
+    if args.ote_leg is not None:
+        if "ote" not in gates:
+            ap.error("--ote-leg só faz sentido com --gate ... ote")
+        if not (args.ote_leg > 0):
+            ap.error("--ote-leg deve ser > 0 (ATR)")
+        ote_min_leg = float(args.ote_leg)
 
     import pandas as pd
 
@@ -273,7 +304,10 @@ def main(argv=None) -> int:
                                    diag_angle_min=args.angle_min,
                                    diag_exclude=diag_exclude,
                                    diag_reject_scores=diag_reject_scores,
-                                   diag_reject_min=args.diag_reject_min)
+                                   diag_reject_min=args.diag_reject_min,
+                                   ote_min_retr=ote_min_retr,
+                                   ote_max_retr=ote_max_retr,
+                                   ote_min_leg_atr=ote_min_leg)
         sigs = gen_mode_heuristic(m15, source, atr, builder,
                                   gates=gates, gate_ctxs=ctxs)
         if args.source != "all":
@@ -300,6 +334,9 @@ def main(argv=None) -> int:
     if "diag_reject" in gates:
         meta["diag_reject"] = (f"min={args.diag_reject_min} P(REJECT) | "
                                f"scores={len(diag_reject_scores or {})}")
+    if "ote" in gates:
+        meta["ote"] = (f"band=[{ote_min_retr}, {ote_max_retr}] "
+                       f"leg={ote_min_leg}xATR (D45)")
 
     if args.calibrate:
         # ordem da grade: default primeiro; alívio crescente p/ achar a

@@ -1396,34 +1396,34 @@ registrado.
 
 ---
 
-## D44 � Veredito `diag_reject` grade ALTA (D43 follow-up): KEEP em 0.90 e 0.95
+## D44 — Veredito `diag_reject` grade ALTA (D43 follow-up): KEEP em 0.90 e 0.95
 
-**Data:** 2026-12-21 � **Status:** veredito (sweep novo pedido pelo usuario
-"fa�a" apos D43 � criterio D24 congelado, MESMO harness/spread 0.20)
+**Data:** 2026-12-21 · **Status:** veredito (sweep novo pedido pelo usuario
+"faça" apos D43 — criterio D24 congelado, MESMO harness/spread 0.20)
 
 **Decisao:** `diag_reject` **PROMOVIDO como candidato a gate** nos limiares
 testados acima da saturacao (D43 exigia > 0.824). Grade nova {0.90, 0.95}:
 
-- **M5 x zonemap_bigmap @0.90:** KEEP real � 1200 -> 1157 trades (43
+- **M5 x zonemap_bigmap @0.90:** KEEP real — 1200 -> 1157 trades (43
   bloqueados), PF 1.04 -> 1.06, netR +39.01 -> **+62.73**, maxDD 71.75 ->
   72.25 (<= 1.2x). `SWEEP-GATES-diag_reject_p90-20261221.md`
-- **M5 x zonemap_bigmap @0.95:** KEEP real � 1200 -> 1040 (160 bloqueados),
+- **M5 x zonemap_bigmap @0.95:** KEEP real — 1200 -> 1040 (160 bloqueados),
   PF 1.04 -> **1.07**, netR +39.01 -> **+60.70**, maxDD 71.75 -> **65.86**
   (CAIU), expectativa 0.033 -> 0.058. `SWEEP-GATES-diag_reject_p95-20261221.md`
-- **M15 (dominio do modelo) @0.95:** KEEP � 209 -> 216* trades, PF 1.14 ->
+- **M15 (dominio do modelo) @0.95:** KEEP — 209 -> 216* trades, PF 1.14 ->
   **1.23**, netR +19.46 -> **+33.76**, maxDD 21.62 -> 16.08.
   `SWEEP-GATES-diag_reject_m15_p95-20261221.md` (*gated pode ter N maior
-  que baseline: bloquear um sinal libera slot do max-open e ativa outro �
+  que baseline: bloquear um sinal libera slot do max-open e ativa outro —
   subconjunto de SINAIS assegurado pelo assert do harness).
 
-**Sem ambiguidade M5 x M15** (os dois KEEP) � D42 nao dispara INCONC.
+**Sem ambiguidade M5 x M15** (os dois KEEP) — D42 nao dispara INCONC.
 
-**Limiar recomendado: 0.95** � melhor expectativa/maxDD no M5, unico
+**Limiar recomendado: 0.95** — melhor expectativa/maxDD no M5, unico
 validado tambem no M15 (dominio do modelo), e alinhado ao p50 0.951 das
 diagonais (D43). 0.90 da netR marginalmente maior no M5 (+62.73 vs
 +60.70) mas com maxDD pior e sem run M15.
 
-**Escopo:** NADA muda no default/vivo/EA por esta entrada � wiring em
+**Escopo:** NADA muda no default/vivo/EA por esta entrada — wiring em
 `DEFAULT_HEUR_GATES` / `backtest_compare --heur-gate` / lado so com
 KEEP no wiring + pedido do usuario (D42 continua valendo). O gate
 passa de "NAO PROMOVER (grade inerte)" (D43) para **candidato KEEP
@@ -1432,3 +1432,121 @@ utilizavel**; D43 segue valido para a grade {0.5,0.65,0.8} testada la.
 **Sequencia de evidencia:** D42 (definicao) -> sweeps {0.5,0.65,0.8} ->
 D43 (nao promover, grade inerte) -> sweeps {0.90,0.95} pedidos -> D44
 (KEEP, grade filtrante).
+
+---
+
+## D45 - Amend D25 (`ote`): grade de calibração banda x perna (pre-registrada ANTES dos runs)
+
+**Data:** 2026-12-21 - **Status:** amend do D25 (protocolo §8 do handoff:
+"grade banda × perna mínima com D25 amendado antes"; este amend NÃO
+muda a definição mínima do gate, só registra a grade calibrável que o
+D25 original deixou em aberto)
+
+**Contexto:** `ote` ficou INCONCLUSIVO em 2026-12-18 (D25: n=27 < 50,
+PF 0.59, netR −8.90 vs baseline 169/1.21/+24.22; gargalo = banda: 51 de
+591 sinais R1 passam; 36 sinais caem por perna < 1.0×ATR). Decisão do
+usuário na época: registrar INCONC e retomar com **grade banda × perna
+amendando D25 antes**. O usuário pediu o fechamento (2026-12-21):
+"calibração do ote (grade de parâmetros da D25, ~2-3 runs) para fechar
+o veredito como DROP ou KEEP de vez".
+
+**Grade pré-registrada (3 runs, ordem conservadora primeiro; harness
+D24 congelado: M15 `dataset/XAUUSD_M15.csv`, `zonemap_ref`, spread
+0.20, baseline R1 pura do MESMO run):**
+
+| Run | Banda OTE `[min, max]` | Perna mínima | Alívio |
+|---|---|---|---|
+| G0 (default D25, conhecido) | `[0.618, 0.79]` | 1.0×ATR | nenhum |
+| G1 | `[0.50, 0.79]` | 1.0×ATR | só banda (HEUR-GATES §3 estima ~95 sinais) |
+| G2 | `[0.50, 0.886]` | 1.0×ATR | banda bem mais larga (~108 sinais) |
+| G3 | `[0.50, 0.79]` | 0.75×ATR | banda do G1 + perna mais curta (corta os 36 sinais de perna < 1 ATR) |
+
+**Regra de decisão (espelho do §8 `liq_sweep`, anti-cherry-picking):**
+rodar G1; se `n_trades >= 50` (conclusivo) → veredito = o critério D24
+desse run e **PARA** (G1 = alívio mais conservador). Se não, rodar G2;
+idem. Se não, rodar G3. Se nenhum dos 3 atingir n ≥ 50 → segue
+**INCONCLUSIVO** (não fecha como DROP/KEEP — honestidade §2). Config
+conclusiva que falhar qualquer critério KEEP (netR/PF ≥ baseline,
+maxDD ≤ 1.2×) → **DROP**.
+
+**Escopo do código (ferramenta, minha stream):** expor
+`min_retr`/`max_retr`/`min_leg_atr` do `OteCtx` (já existentes) em
+`build_gate_contexts` + CLI `--ote-band/--ote-leg` no `sweep_gates`
+(1 linha de wiring, mesmo precedente do `--diag-reject-min`); nada de
+default/vivo/EA muda com este amend.
+
+**Fora deste amend:** veredito do `ote` só depois dos runs (entrada
+próxima, D46+); combo `ma_cross,ltf,diag_reject@0.95` sweepado no mesmo
+dia = DROP (relatório `SWEEP-GATES-ma_cross_ltf_diag_reject_p95-20261221.md`,
+wiring não feito — entrada própria depois do sweep).
+
+---
+
+## D46 - Veredito `ote` (D25 + grade D45): DROP - fecha INCONC de 2026-12-18
+
+**Data:** 2026-12-21 - **Status:** veredito (grade D45 pre-registrada +
+1 run conclusivo; criterio D24 congelado, MESMO harness: M15
+`dataset/XAUUSD_M15.csv`, `zonemap_ref`, spread 0.20, 33.691 barras,
+baseline R1 pura 209 / PF 1.14 / netR +19.46 / maxDD 21.62)
+
+**Decisao:** `ote` = **DROP**. Fim do ciclo do gate 3: INCONCLUSIVO
+(D25, 2026-12-18) -> grade banda x perna pre-registrada (D45) ->
+**DROP** (este).
+
+**Run G1 (a config mais conservadora da grade D45: banda [0.50, 0.79],
+perna 1.0xATR): CONCLUSIVO n = 59 >= 50** -> a regra D45 para aqui
+(G2 `[0.50,0.886]` e G3 `leg 0.75` NAO rodados - anti-cherry-picking).
+
+| Metrica | R1 pura | R1+`ote` G1 |
+|---|---|---|
+| N trades | 209 | **59** |
+| PF | 1.14 | **0.98** |
+| netR | +19.46 | **-0.71** |
+| maxDD | 21.62 | 18.62 (passa) |
+| WR | 33.0% | 30.5% |
+
+DROP em 2 de 4 criterios (netR e PF); maxDD ate melhorou. Diagnostico:
+alargar a banda de 0.618 para 0.50 quase nao muda o filtro (27 -> 59
+trades; estimativa ~95 sinais do HEUR-GATES nao se concretizou em
+trades) e os trades adicionais sao de qualidade abaixo da baseline
+(expect -0.012 R/trade) - a zona OTE classica 61.8-79% nao separa
+lucrativos nesta R1/zonemap.
+
+**Evidencia:** `Docs/status/SWEEP-GATES-ote_g1_band050-20261221.md`.
+**Escopo:** gate sai da lista de pendencias (HEUR-GATES §3 atualizado
+p/ DROP); `OteCtx`/parametros ficam como ferramenta (default D25
+inalterado); nada muda no default/vivo/EA (o `ote` nunca esteve no
+`DEFAULT_HEUR_GATES`).
+
+---
+
+## D47 - Combo `ma_cross,ltf,diag_reject@0.95`: DROP - wiring do `diag_reject` NAO faz
+
+**Data:** 2026-12-21 - **Status:** veredito de wiring (pedido do usuario
+"combo sweep -> wiring"; criterio D24 congelado, MESMO harness: M15
+`dataset/XAUUSD_M15.csv`, `zonemap_ref`, spread 0.20, 33.691 barras)
+
+**Decisao:** NAO wirear `diag_reject` no `DEFAULT_HEUR_GATES`. O sweep
+do combo 3 gates falha o criterio; o default segue **`("ma_cross",
+"ltf")`** (D36).
+
+**Runs (sequenciais, mesma baseline R1 pura 209 / PF 1.14 / netR
++19.46 / maxDD 21.62):**
+
+| Gates | N | PF | netR | maxDD | Veredito |
+|---|---|---|---|---|---|
+| `ma_cross,ltf` (referencia, D36) | 168 | 1.24 | +26.47 | 24.05 | KEEP |
+| `ma_cross,ltf,diag_reject@0.95` | 162 | 1.17 | **+18.34** | 21.21 | **DROP** (netR < baseline) |
+
+O combo AND piora TUDO vs o par sozinho (netR 26.47 -> 18.34; PF 1.24
+-> 1.17) e cai abaixo da baseline no netR. `diag_reject@0.95` sozinho
+segue KEEP no M15 (D44, +33.76) - o gate tem valor isolado, mas nao
+acrescenta ao par default (os trades que ele bloqueia dentro de
+`ma_cross,ltf` eram lucrativos em contexto).
+
+**Evidencia:** `Docs/status/SWEEP-GATES-ma_cross_ltf-20261221-combo.md`
++ `SWEEP-GATES-ma_cross_ltf_diag_reject_p95-20261221.md`.
+
+**Escopo:** NADA muda no default/vivo/EA. D44 permanece: `diag_reject`
+= candidato KEEP utilizavel ISOLADO (`--heur-gate diag_reject` sob
+pedido), fora do default; wiring no combo testado e rejeitado aqui.

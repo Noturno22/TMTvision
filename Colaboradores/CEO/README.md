@@ -8,6 +8,41 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**ordem do usuário A→B→C executada; nada commitado**):
+  **A** combo sweep → wiring: `ma_cross,ltf` ref = KEEP (168/1,24/+26,47)
+  e combo `ma_cross,ltf,diag_reject@0.95` = **DROP** (162/1,17/+18,34 <
+  baseline 19,46; pior que o par sozinho) → **wiring NÃO feito**, default
+  segue `("ma_cross","ltf")` (D47 + HEUR-GATES §8); **B** deixar estar
+  (skip, resposta do usuário); **C** calibração `ote`: **D45** grade
+  banda × perna pré-registrada + código novo (`build_gate_contexts`
+  expõe `ote_min_retr/max_retr/min_leg_atr`, CLI `--ote-band/--ote-leg`
+  no `sweep_gates`, teste novo, suíte **365 passed**) + run G1
+  `[0.50,0.79]` leg 1,0 **conclusivo n=59** → regra D45 parou (G2/G3 não
+  rodados) → **D46 = `ote` DROP de vez** (PF 0,98 < 1,14; netR −0,71 <
+  +19,46). HEUR-GATES tabela/§3/§próxima-ação atualizados (placar: 4
+  DROP · 1 INCONC (`rsi_div`) · 2 KEEP + `diag_reject` isolado D44).
+  Pendência: commit (pedido) — stage: DECISIONS D45-D47, HEUR-GATES,
+  `heur_gates.py`, `sweep_gates.py`, `test_heur_gates.py`, 3 relatórios
+  SWEEP-GATES (`ma_cross_ltf-20261221-combo`,
+  `ma_cross_ltf_diag_reject_p95-20261221`, `ote_g1_band050-20261221`),
+  dica, este README.
+- 2026-12-21 (**validação `aula_exemplo.png` — INTERROMPIDA pelo usuário
+  "PARAR SALVAR"; calibração FECHADA, extração de círculos incompleta, nada
+  commitado**): analisando as anotações manuais do usuário (entrada =
+  círculo fechado, saída = aberto; vermelho = venda, verde = compra) para
+  provar boom_vision/clockmagic. **Calibração travada:** y exato (12,16 px/$,
+  y181↔3740, badge 3657,895); x = fit 2D `fit2d.py` → **p=2,955 px/min,
+  t0=2026-12-15 20:18**, erro mediano $1,37/$1,54 (mínimo nítido; hipótese
+  p=2,80 fora do top-10). **Resposta à pergunta do usuário: SIM — as 24
+  linhas verticais estão na grade ≡15 mod 45 = regreço = main −1h** (linha
+  sólida x701 = Dec16 00:15); nota: baterias já testaram 0 e −1h, veredito
+  SEM EDGE não muda. **Pendências:** (1) anomalia borda esquerda (comps
+  3716–3721 ↔ dados ≤3712) — crop `crop_topleft.png` salvo, não interpretado;
+  (2) template matching dos círculos (`circles3.py`) **timeout 120s** →
+  otimizar (ROI/oaconvolve); erosão r=2 só achou 8 de ~20 círculos; (3)
+  depois: (t,price)×pivots do dataset → parear entradas/saídas → P&L +
+  distância até vertical → relatório honesto (1 dia = piloto). Detalhe:
+  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`.
 - 2026-12-21 (**pedido do usuário: "faça" — commit + retrain + grade alta**):
   commit `7fe51e2` pushado (ciclo diag_reject D42/D43 + fix h1_bias M5 +
   estudos boom + walker M5; suíte 364 passed). **retrain --dry-run** no
@@ -503,7 +538,21 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
-- **SESSAO 2026-12-21 SALVA (usuario: "salve tudo em md e pare"):** diagnostico do gate diag_reject INERT (4 sweeps baseline==gated) incompleto - ver bloco final do dica.txt; walker M5 concluido (datasets/m5_topdown 50861 linhas); fix h1_bias commit-ready; commits (A)(B)(C) pendentes com stage no dica. Proximo ao retomar: fechar diagnostico diag_reject -> veredito D42 honesto -> TREINO retrain M5 (dry-run) -> commits com pedido.
+- **SESSÃO 2026-12-21 ordem A→B→C CONCLUÍDA, nada commitado:** A = combo
+  sweep DROP → wiring não feito (D47); B = skip; C = `ote` **DROP** de
+  vez (D45 grade + D46 veredito; G1 n=59 conclusivo; código `--ote-band/
+  --ote-leg` + teste, suíte 365 verde). **Próximo:** pedido de commit
+  (stage listado em "Última atividade"); depois pendências anteriores
+  (aula_exemplo: crop borda esquerda + circles3.py + parear entradas→
+  P&L, ver `HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`).
+- **SESSÃO 2026-12-21 aula_exemplo.png SALVA (usuario: "PARAR SALVAR PARA
+  CONTINUAR DEPOIS"):** calibração da imagem FECHADA (p=2,955 / t0=20:18 /
+  linhas = grade −1h = regreço), resposta ao usuario pronta; faltam: crop da
+  borda esquerda (`crop_topleft.png`), template matching dos circulos
+  (circles3.py timeout -> otimizar), parear entradas/saidas -> P&L +
+  distancia ate vertical -> relatorio honesto. Detalhe:
+  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`. Nada commitado.
+- **SESSAO 2026-12-21 anterior SALVA:** diagnostico do gate diag_reject INERT (4 sweeps baseline==gated) incompleto - ver bloco final do dica.txt; walker M5 concluido (datasets/m5_topdown 50861 linhas); fix h1_bias commit-ready; commits (A)(B)(C) pendentes com stage no dica. Proximo ao retomar: fechar diagnostico diag_reject -> veredito D42 honesto -> TREINO retrain M5 (dry-run) -> commits com pedido. *(ciclo fechado depois: D43+D44, retrain dry-run FAIL, commit 7fe51e2)*
 
 ## Fazendo agora_ antigo
 - **Overlay de entradas (RETOMADA 2026-12-20, «minha vez»): PRONTO,

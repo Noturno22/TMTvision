@@ -39,7 +39,7 @@
 |---|---|---|---|---|---|---|
 | 1 | `liq_sweep` | **DROP** | 42 (default, inconclusivo) → grade conclusiva 52–61 | 0.58–0.83 | −1.58 a −19.13 | `SWEEP-GATES-liq_sweep-20261218.md`, `SWEEP-GATES-liq_sweep-CALIB-20261218.md` |
 | 2 | `sr_strength` | **DROP** | 60 | 0.70 | −14.26 | `SWEEP-GATES-sr_strength-20261218.md` |
-| 3 | `ote` | **INCONCLUSIVO** | 27 | 0.59 | −8.90 | `SWEEP-GATES-ote-20261218.md` |
+| 3 | `ote` | **DROP** (fecha INCONC; D45+D46) | 59 (grade G1) | 0.98 | −0.71 | `SWEEP-GATES-ote-20261218.md` (INCONC) + `SWEEP-GATES-ote_g1_band050-20261221.md` (**D46**) |
 | 4 | `ob_fvg` | **DROP** | 135 | 1.13 | +11.94 | `SWEEP-GATES-ob_fvg-20261218.md` |
 | 5 | `rsi_div` | **INCONCLUSIVO** | 42 | 1.87 | +21.26 | `SWEEP-GATES-rsi_div-20261218.md` |
 | 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
@@ -71,7 +71,7 @@
 - Sinal diagnóstico: zonas "fortes" retro-causais concentram perdas —
   toques muitos + rejeitados = zona em range testada demais.
 
-### 3. `ote` — INCONCLUSIVO (2026-12-18)
+### 3. `ote` — DROP (2026-12-21; era INCONCLUSIVO em 2026-12-18)
 
 - Definição mínima (D25, registrada ANTES do código): banda OTE
   `r ∈ [0.618, 0.79]` da perna fractal 2-2 mais recente confirmada
@@ -88,6 +88,16 @@
   harness só calibra `liq_sweep` (§8) e D25 não sanou faixa calibrável.
   Se no fim dos 7 gates o `ote` ainda importar, retomar com grade
   banda × perna mínima (amendar D25 antes).
+- **UPDATE 2026-12-21 (D45 grade pré-registrada → D46 veredito):**
+  grade banda × perna rodada com o CLI novo `--ote-band/--ote-leg`
+  (parâmetros do `OteCtx` expostos em `build_gate_contexts`; suíte 365
+  verde). Run G1 = config mais conservadora (`[0.50, 0.79]`, perna
+  1.0×ATR) foi **conclusivo n=59 ≥ 50 → regra D45 parou aqui** (G2/G3
+  não rodados): **PF 0.98 < 1.14, netR −0.71 < +19.46 → DROP** (maxDD
+  18.62 até melhorou; WR 30.5%). Alargar 0.618→0.50 quase não muda o
+  filtro (27→59 trades) e o acrescimo é abaixo da baseline — a banda
+  OTE clássica não separa lucrativos. Evidência:
+  `SWEEP-GATES-ote_g1_band050-20261221.md`. **Gate 3 fechado: DROP.**
 
 ### 4. `ob_fvg` — DROP (2026-12-18)
 
@@ -214,6 +224,15 @@ harness/spread 0.20:
   **KEEP @0.95** — `DECISIONS.md` **D44**. Wiring no default/vivo/EA
   continua exigindo pedido do usuário (D42).
 
+**UPDATE 2026-12-21 (combo sweep pedido → D47): wiring NÃO faz.**
+Pedido do usuário "combo sweep → wiring" rodou `ma_cross,ltf,
+diag_reject@0.95` no mesmo harness M15: **DROP** (netR +18.34 <
+baseline +19.46; e pior que `ma_cross,ltf` sozinho em tudo —
+168/1.24/+26.47 → 162/1.17/+18.34). `DEFAULT_HEUR_GATES` segue
+`("ma_cross","ltf")`; `diag_reject` continua candidato ISOLADO sob
+pedido (D44). Relatórios: `SWEEP-GATES-ma_cross_ltf-20261221-combo.md`
++ `SWEEP-GATES-ma_cross_ltf_diag_reject_p95-20261221.md`.
+
 ## Checklist executado por gate (§7)
 
 | Item | liq_sweep | sr_strength | ote | ob_fvg | rsi_div | ma_cross | ltf |
@@ -223,15 +242,16 @@ harness/spread 0.20:
 | `pos+2 ≤ j ≤ i` | ✅ invariante em `find_sweep_events` | n/a | ✅ confirmação do pivô final em `OteCtx.ok` | ✅ 3ª barra do FVG (`k+2 ≤ i`) + confirmação do pivô OB em `ObFvgCtx.ok` | ✅ par de pivôs com `pos+2 ≤ i` em `RsiDivCtx.ok` | n/a (sem pivôs; frescor = última troca de estado ≤ i, pré-computada) | n/a (sem pivôs; causalidade = M5 só via fecho `time+5min ≤ m15_close`, pré-computado) |
 | Subconjunto R1 | ✅ teste + assert no `sweep_gates.py` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ teste + assert no `sweep_gates.py` |
 | Suíte verde | ✅ 132 passed | ✅ 132 passed | ✅ 141 passed (150 com testes de outras sessões) | ✅ 160 passed | ✅ 170 passed | ✅ 181 passed | ✅ 214 passed |
-| Sweep com custos | ✅ | ✅ | ✅ (INCONCLUSIVO, n=27 < 50) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONCLUSIVO, n=42 < 50) | ✅ (KEEP, n=131 conclusivo) | ✅ (KEEP, n=173 conclusivo) |
+| Sweep com custos | ✅ | ✅ | ✅ (INCONC n=27 → grade D45 G1 conclusiva n=59 → **DROP**, D46) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONCLUSIVO, n=42 < 50) | ✅ (KEEP, n=131 conclusivo) | ✅ (KEEP, n=173 conclusivo) |
 | Veredito registrado | ✅ (D24 + este arquivo) | ✅ | ✅ (D25 + este arquivo) | ✅ (D26 + este arquivo) | ✅ (D27 + este arquivo) | ✅ (D28 + este arquivo) | ✅ (D29 + este arquivo) |
 
 ## Próxima ação
 
 **Os 7 gates do plano estão avaliados** (ciclo completo §5 do handoff).
 Placar final: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
-INCONC. · 4 `ob_fvg` DROP · 5 `rsi_div` INCONC. · 6 `ma_cross` **KEEP**
-· 7 `ltf` **KEEP** — dois gates sobreviveram (`ma_cross`, `ltf`).
+**DROP** (fecha INCONC; D45+D46, 2026-12-21) · 4 `ob_fvg` DROP ·
+5 `rsi_div` INCONC. · 6 `ma_cross` **KEEP** · 7 `ltf` **KEEP** — dois
+gates sobreviveram (`ma_cross`, `ltf`).
 
 **Fase 2 concluída (2026-12-19): sweep conjunto `ma_cross,ltf`.**
 `sweep_gates --gate ma_cross,ltf --spread 0.20` (MESMO harness, baseline
@@ -256,7 +276,12 @@ backtest×vivo atualizada para rodar com os mesmos gates.
 Próximos passos:
 1. ~~Wiring dos KEEP na R1~~ — **feito (D36, 2026-12-19)**.
 2. Pendências opcionais (só se os gates importarem no fim): grade
-   banda × perna mínima com **D25** amendado (`ote`) e parâmetro + grade
-   com **D27** amendado (`rsi_div`).
+   banda × perna mínima com **D25** amendado (`ote`) — ~~pendente~~
+   **FEITO 2026-12-21 (D45 grade → D46 DROP)** — e parâmetro + grade
+   com **D27** amendado (`rsi_div`) — segue pendente.
 3. Runs A/B pela GUI + auditoria humana 4.3 ficam com o usuário
    (PLANO-VISIONMAP-TUDO §marcos).
+4. ~~Wiring do `diag_reject@0.95` no default~~ — sweep do combo
+   `ma_cross,ltf,diag_reject@0.95` **DROP** (D47, 2026-12-21): default
+   segue `("ma_cross","ltf")`; `diag_reject` isolado continua candidato
+   sob pedido (D44).

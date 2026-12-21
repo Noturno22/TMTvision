@@ -815,7 +815,10 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         diag_angle_min: float = ANGLE_MIN_DEG,
                         diag_exclude=(),
                         diag_reject_scores: dict | None = None,
-                        diag_reject_min: float = DIAG_REJECT_MIN) -> dict:
+                        diag_reject_min: float = DIAG_REJECT_MIN,
+                        ote_min_retr: float = OTE_MIN_RETR,
+                        ote_max_retr: float = OTE_MAX_RETR,
+                        ote_min_leg_atr: float = OTE_MIN_LEG_ATR) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
@@ -831,6 +834,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     (`_model_candidates`) e injetado (D15: aqui nunca se importa o
     modelo/backtest); `diag_reject_min` = limiar (default 0.5, grade
     {0.5, 0.65, 0.8}).
+    `ote_min_retr`/`ote_max_retr`/`ote_min_leg_atr`: banda OTE e perna
+    mínima do gate `ote` (D25 default 0.618/0.79/1.0; grade de
+    calibração banda × perna pré-registrada em D45 — só o sweep usa).
     """
     ctxs: dict = {}
     for name in gates:
@@ -844,7 +850,10 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                     "gate sr_strength exige builder=FeatureBuilder")
             ctxs[name] = SrStrengthCtx(builder)
         elif name == "ote":
-            ctxs[name] = OteCtx(m15, atr)
+            ctxs["ote"] = OteCtx(m15, atr,
+                                 min_retr=ote_min_retr,
+                                 max_retr=ote_max_retr,
+                                 min_leg_atr=ote_min_leg_atr)
         elif name == "ob_fvg":
             ctxs[name] = ObFvgCtx(m15, atr)
         elif name == "rsi_div":

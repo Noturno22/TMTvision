@@ -524,6 +524,27 @@ def test_ote_factory_does_not_require_builder():
     assert apply_gates(("ote",), ctxs, 10, +1, None, 100.0) is False
 
 
+def test_ote_factory_exposes_grade_d45_params():
+    # D45: banda/perna do OteCtx expostas p/ o sweep; ausentes = default D25
+    df = _frame(_OTE_UP)
+    atr4 = np.full(len(df), 4.0)
+    ctxs = build_gate_contexts(df, atr4, ("ote",))
+    assert (ctxs["ote"].min_retr, ctxs["ote"].max_retr,
+            ctxs["ote"].min_leg_atr) == (0.618, 0.79, 1.0)
+    ctxs_wide = build_gate_contexts(df, atr4, ("ote",),
+                                    ote_min_retr=0.5, ote_max_retr=0.886,
+                                    ote_min_leg_atr=0.75)
+    # level 100 -> r=0.5: fora da banda D25, dentro da grade D45
+    assert apply_gates(("ote",), ctxs, 10, +1, None, 100.0) is False
+    assert apply_gates(("ote",), ctxs_wide, 10, +1, None, 100.0) is True
+    # perna 10 < 1.0*ATR(11): default bloqueia, leg 0.75 passa
+    atr11 = np.full(len(df), 11.0)
+    d_default = build_gate_contexts(df, atr11, ("ote",))
+    d_leg = build_gate_contexts(df, atr11, ("ote",), ote_min_leg_atr=0.75)
+    assert apply_gates(("ote",), d_default, 10, +1, None, 98.0) is False
+    assert apply_gates(("ote",), d_leg, 10, +1, None, 98.0) is True
+
+
 def test_integration_ote_subset():
     m15, source, atr, builder = _r1_setup()
     pure = gen_mode_heuristic(m15, source, atr, builder)

@@ -18,6 +18,9 @@ Uso:
     python -m VisionMap.python.sweep_gates --gate liq_sweep --spread 0.20
     python -m VisionMap.python.sweep_gates --gate ma_cross,ltf --spread 0.20
     python -m VisionMap.python.sweep_gates --gate liq_sweep --source zonemap
+    python -m VisionMap.python.sweep_gates --gate diag_reject \
+        --m15 dataset/XAUUSD_M5.csv --zonemap <bigmap> \
+        --diag-reject-min 0.8 --spread 0.20
 """
 from __future__ import annotations
 
@@ -32,6 +35,7 @@ if str(_ROOT) not in sys.path:
 
 from VisionMap.python.backtest_compare import (  # noqa: E402
     MODE_B_HEUR,
+    _model_candidates,
     filter_source,
     gen_mode_heuristic,
     simulate,
@@ -39,6 +43,7 @@ from VisionMap.python.backtest_compare import (  # noqa: E402
 from VisionMap.python.feature_builder import FeatureBuilder  # noqa: E402
 from VisionMap.python.heur_gates import (  # noqa: E402
     ANGLE_MIN_DEG,
+    DIAG_REJECT_MIN,
     GATES,
     LIQ_MIN_SEP_ATR,
     LIQ_WINDOW_BARS,
@@ -114,6 +119,8 @@ def render_report(gate: str, base, gated, verdict: str, reasons: list[str],
     ]
     if meta.get("diag_angle") is not None:
         lines.insert(3, f"> Parametros diag_angle: {meta['diag_angle']}")
+    if meta.get("diag_reject") is not None:
+        lines.insert(3, f"> Parametros diag_reject: {meta['diag_reject']}")
     return "\n".join(lines) + "\n"
 
 
@@ -184,6 +191,10 @@ def main(argv=None) -> int:
     ap.add_argument("--diag-exclude", default="",
                     help="gate diag_angle: ids de diagonal a excluir "
                          "(separados por virgula, ex.: D2)")
+    ap.add_argument("--diag-reject-min", type=float,
+                    default=DIAG_REJECT_MIN,
+                    help="gate diag_reject: limiar minimo de P(REJECT) "
+                         f"(default {DIAG_REJECT_MIN}; grade 0.5/0.65/0.8)")
     ap.add_argument("--calibrate", action="store_true",
                     help="grade §8: janela 2..6 x sep {0.5,0.25} no mesmo run")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
@@ -232,6 +243,21 @@ def main(argv=None) -> int:
     print(f"M15: {len(m15)} barras {m15.index[0]} -> {m15.index[-1]}",
           file=sys.stderr)
 
+    # diag_reject (D42): mapa {(barra, zone_id): p_reject} pre-computado
+    # UMA vez por run (modo C `_model_candidates`) e injetado nos contextos
+    # — heur_gates nunca importa o modelo/backtest (D15).
+    diag_reject_scores: dict | None = None
+    if "diag_reject" in gates:
+        print("diag_reject: computando scores P(REJECT) "
+              "(_model_candidates, 1x por run)...", file=sys.stderr)
+        cand_by_bar = _model_candidates(m15, source, atr, builder)
+        diag_reject_scores = {
+            (i, c[4]): c[1]
+            for i, rec in cand_by_bar.items()
+            for c in rec["cands"]}
+        print(f"diag_reject: {len(diag_reject_scores)} scores em "
+              f"{len(cand_by_bar)} barras", file=sys.stderr)
+
     # baseline: R1 pura ÚNICA para todo o run (gated varia só no gate)
     pure = gen_mode_heuristic(m15, source, atr, builder)
     if args.source != "all":
@@ -245,7 +271,9 @@ def main(argv=None) -> int:
                                    liq_window=window,
                                    liq_min_sep_atr=sep,
                                    diag_angle_min=args.angle_min,
-                                   diag_exclude=diag_exclude)
+                                   diag_exclude=diag_exclude,
+                                   diag_reject_scores=diag_reject_scores,
+                                   diag_reject_min=args.diag_reject_min)
         sigs = gen_mode_heuristic(m15, source, atr, builder,
                                   gates=gates, gate_ctxs=ctxs)
         if args.source != "all":
@@ -269,6 +297,9 @@ def main(argv=None) -> int:
     if "diag_angle" in gates:
         meta["diag_angle"] = (f"angle_min={args.angle_min} graus | "
                               f"excluidas={','.join(diag_exclude) or '-'}")
+    if "diag_reject" in gates:
+        meta["diag_reject"] = (f"min={args.diag_reject_min} P(REJECT) | "
+                               f"scores={len(diag_reject_scores or {})}")
 
     if args.calibrate:
         # ordem da grade: default primeiro; alívio crescente p/ achar a

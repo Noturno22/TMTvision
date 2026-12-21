@@ -1287,3 +1287,109 @@ VisionMap 345 passed**.
 **Validacao:** 4 relatorios `Docs/status/SWEEP-GATES-{diag_angle,
 diag_angle-excludeD2, ma_cross_ltf_diag_angle, ma_cross_ltf-...hmin}-20261220.md`;
 detalhe em `Docs/status/ANALISE-INCLINACAO-PERNAS-20261220.md` §8.
+
+---
+
+## D42 — Gate `diag_reject`: definicao minima do P(REJECT) em diagonais
+
+**Data:** 2026-12-21 · **Status:** decidido (definicao minima congelada
+ANTES de implementar — mesmo protocolo do D25/D29: o veredito so entra
+depois do sweep; escopo FORA da Fase 2)
+
+**Decisao:** filtro AND sobre a R1 (protocolo D24). A zona da R1 passa se:
+
+- **horizontais PASSAM sempre** (convencao do `diag_angle`/D41: o gate so
+  restringe diagonais; gated subconjunto da R1 pura por construcao) —
+  decisao do usuario;
+- **diagonal** (`zone.kind == "diagonal"`): passa se `P(REJECT) >=
+  diag_reject_min` na barra `i` FECHADA;
+- **diagonal sem score → bloqueada** (fail-closed; precedente D29 "sem
+  dado = gate fechado"); `zone is None` ou nao-diagonal → passa (espelho
+  do `DiagAngleCtx`).
+
+**Score (injecao, D15):** mapa `{(i, zone_id): p}` pre-computado FORA de
+`heur_gates` pelo modo C (`backtest_compare._model_candidates`, causal —
+features <= i, uma unica passada de predict em lote) a partir do modelo
+ativo **`zone_model_v2`** (`VisionMap/python/artifacts/latest.json`,
+saida `p_reject` calibrada P1.3; classe positiva = REJECT) e **injetado**
+via `build_gate_contexts(diag_reject_scores=, diag_reject_min=)`.
+`heur_gates` NAO importa `backtest_compare`/modelo (D15 — circular);
+`diag_reject` pedido sem scores → `ValueError` (espelho do `ltf`/m5).
+
+**Parametros:** `diag_reject_min` default **0.5** (default do
+classificador); grade de sweep **{0.5, 0.65, 0.8}** — 0.80 = limiar
+validado OOS no walk-forward (`ANALISE-C-MODELO-20261220`, = `InpAIScoreMin`
+em producao), 0.65 = ponto intermediario.
+
+**Sweeps (criterios D24 congelados, spread 0.20):**
+- principal: serie **M5** (`dataset/XAUUSD_M5.csv`, ~101k barras) x
+  `zonemap_bigmap` (163 nodes, diagonais Gann) — 3 runs da grade;
+- comparacao: mesmo gate em **M15** @0.80 (1 run) — isola o shift de
+  dominio (modelo treinado em M15; features em M5 = dominio diferente);
+- se M5 e M15 discordarem (KEEP de um lado, DROP do outro) → veredito
+  INCONC por ambiguidade e o usuario decide (nao promover sozinho).
+
+**Escopo FORA da Fase 2:** wiring em `backtest_compare --heur-gate`,
+lado vivo (`signal_r1`/`LiveFeatureService`) e EA so depois de KEEP +
+pedido do usuario; `--heur-gate diag_reject` sem scores → `ValueError`
+explicito (documentado, nao silencioso).
+
+**Alternativas rejeitadas:**
+- aplicar o gate as horizontais tambem: decisao do usuario (convencao
+  D41 — o gate e `diag_reject`, escopo diagonal);
+- fail-open (diagonal sem score passa): sem score nao ha evidencia do
+  modelo; D29 congelou "sem dado = fechado";
+- computar os scores dentro de `heur_gates` (importar modelo/backtest):
+  circular — D15 exige injecao pelo chamador;
+- default 0.80 direto no gate: a grade comeca no default do classificador
+  (0.5) e o 0.80 valida como ponto da grade + run de comparacao M15.
+
+---
+
+## D43 — Veredito `diag_reject` (D42): NAO PROMOVER — sem poder de filtragem na grade testada
+
+**Data:** 2026-12-21 · **Status:** veredito (criterio D24 congelado +
+4 sweeps + diagnostico fechado)
+
+**Decisao:** `diag_reject` **NAO e promovido**. Na grade testada
+{0.5, 0.65, 0.8} o gate **nao bloqueia nenhum trade** — gated ==
+baseline identico em todos os 4 runs. O "KEEP" impresso nos 4 relatorios
+`SWEEP-GATES-diag_reject_*` e **trivial/falso como evidencia** (o
+criterio congelado e de igualdade: netR >= baseline E PF >= baseline —
+um gate inerte passa por construcao). Classificacao honesta: **gate sem
+poder de filtragem na grade testada** (nao promover; nao e KEEP
+utilizavel).
+
+**Evidencia (diagnostico fechado, script temp `_tmp_diag_reject2.py`,
+M5 101034 barras):**
+- sweeps **usaram `zonemap_bigmap` corretamente** (D42 mandava bigmap);
+  baseline M5 reproduzida **exata** (signals 2421, trades 1200, PF 1,04,
+  netR +39,01, maxDD 71,75, scores 47388 = relatorios p50/p65/p80
+  byte-a-byte); M15 @0.80 idem (660 / 1,12 / +63,97).
+- gate **nao e inerte por construcao**: 915/2421 sinais R1 sao DIAGONAIS
+  (D3, D6, D7, D10, D11 do bigmap) e a cobertura dos scores nesses 915 e
+  **915/915** (100%) — os scores existem onde o gate olha.
+- causa real: **P(REJECT) do `zone_model_v2` nesses 915 sinais vai de
+  0.824 (min) a 0.964 (max), p50 0.951** — TODOS passam em TODOS os
+  limiares {0.5, 0.65, 0.8} => **0 bloqueios**. O modelo sempre da
+  >= 0.82 nas diagonais acionaveis da R1 (consistente com a saturacao
+  >= 0.90 achada na ANALISE-C-MODELO-20261220).
+- controle ref (M5 + zonemap_ref): 469 trades PF 0,99 — nao e o zonemap
+  dos sweeps, so confirma que o mapa importa.
+
+**Limiar minimo para filtrar:** > 0.824 (ex.: 0.95 bloquearia ~metade
+dos 915; p50 = 0.951). Essa grade **nao foi testada** — promover ou
+testar so com sweep novo + pedido do usuario.
+
+**Alternativas (para o usuario, nenhuma adotada):**
+- **grade acima de 0.824** (0.90/0.95): unico caminho para o gate virar
+  filtro de verdade; exige re-sweep (criterio D24 pre-registrado de novo);
+- **DROP por nao-discriminar**: aceitavel se a saturacao do modelo nas
+  diagonais for considerada definitiva (o gate nunca vai achar corte bom
+  com este modelo);
+- manter o codigo (DiagRejectCtx + CLI) como ferramenta: inofensivo,
+  fail-closed documentado, so entra em wiring apos KEEP real + pedido.
+
+**Nenhuma mudanca no bot/vivo/default** (escopo FORA da Fase 2 do D42
+continua valendo). Relatorios anotados com esta nota; HEUR-GATES gate 8
+registrado.

@@ -214,13 +214,17 @@ class FeatureBuilder:
         if h1 is None or len(h1) < 30:
             return np.zeros(n, dtype=np.int64)
         direction = bias_direction(h1, fast=21, slow=210)
-        # H1 de open t fecha em t+1h; M15 de open t fecha em t+15min.
-        # Usa o último H1 cujo fechamento <= fechamento da M15 (causal).
+        # H1 de open t fecha em t+1h; a barra primária de open t fecha em
+        # t + passo do índice (15min em M15, 5min em M5). O passo é a
+        # mediana das diferenças do índice — hardcoded p/ 15min puxaria o
+        # H1 das barras :45/:50/:55 do M5 (fecham antes do H1 da hora).
         closed = pd.Series(
             direction.to_numpy(),
             index=h1.index + pd.Timedelta(hours=1),
         ).sort_index()
-        m15_close = m15.index + pd.Timedelta(minutes=15)
+        step = m15.index.to_series().diff().dropna()
+        bar_min = int(step.median().total_seconds() // 60) if len(step) else 15
+        m15_close = m15.index + pd.Timedelta(minutes=bar_min or 15)
         mapped = (
             closed.reindex(closed.index.union(m15_close))
             .sort_index()

@@ -8,7 +8,7 @@
 - **Status:** ativo
 
 ## Última atividade
-- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): esta
+MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): esta
   sessão **sobrescreveu por engano** o `ANALISE-BOOM-CLOCK-20261221.md`
   da sessão paralela (untracked, Write sem Read) — tabelas originais
   perdidas; **Parte I reconstruída** a partir dos blocos do `dica.txt`
@@ -491,6 +491,9 @@
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **SESSAO 2026-12-21 SALVA (usuario: "salve tudo em md e pare"):** diagnostico do gate diag_reject INERT (4 sweeps baseline==gated) incompleto - ver bloco final do dica.txt; walker M5 concluido (datasets/m5_topdown 50861 linhas); fix h1_bias commit-ready; commits (A)(B)(C) pendentes com stage no dica. Proximo ao retomar: fechar diagnostico diag_reject -> veredito D42 honesto -> TREINO retrain M5 (dry-run) -> commits com pedido.
+
+## Fazendo agora_ antigo
 - **Overlay de entradas (RETOMADA 2026-12-20, «minha vez»): PRONTO,
   aguardando conferência do usuário + pedido de commit.** Janela paralela
   + retomada concluíram tudo do handoff: (1) **fix do fit** — `TIME_ANCHORS`
@@ -934,3 +937,25 @@ wiring/sweep `ma_cross ∧ ltf`.
   versionados). Nenhum teste pesado rodando no fim da sessao.
 - Sujo alheio intacto: `MQL5/**`, `Dashboard/**`, `Config/**`, `magic/**`,
   `VisionMap/mapnew/`, `a.txt`, `ai.txt`, `_tmp_patch7.py`.
+
+---
+
+## Sessao 2026-12-21 (diag_reject + walker M5 + respostas boom) - SALVA "pare"
+
+- **Respostas dadas:** ltf != liq_sweep (ltf=M5-confirmation no default D36; liq_sweep=SMC INCONC, nao entra). Boom: clockmagic SEM EDGE (4 baterias+placebo); boom_vision FALHOU barra 6/8 no backtest honesto (ANALISE-BOOM-VISION sec6) - proximo = mais anotacoes (opcao 2) + gate de sessao candidato (ANALISE-BOOM-CLOCK sec4/6b).
+- **diag_reject D42:** 4 sweeps rodados mas baseline==gated identico (M5 1200 nos 3 niveis; M15 660) = gate INERTE, "KEEP" do relatorio e trivial/falso. Diagnostico incompleto: Signal so tem zone_id (nao .zone); falta (1) contar sinais R1 em diagonais, (2) cobertura scores (i,zone_id), (3) conferir zonemap dos sweeps (default=ref; D42 manda bigmap). NAO escrever veredito D42/HEUR-GATES ate fechar isso.
+- **Walker M5 top-down FEITO:** datasets/m5_topdown/zone_dataset_20261221.csv (50861 linhas, 3 fontes, 25 feat). Proximo TREINO: retrain --dry-run nesse dataset (aviso antes) -> gate -> backtest C M5.
+- **Fix h1_bias M5 pronto** (feature_builder + 1 teste; suite 364).
+- **Commits pendentes** (stages no dica.txt bloco 2026-12-21 SALVA): (A) D42+diag_reject code+tests+4 reports SO APOS diagnostico; (B) h1_bias; (C) ANALISE-BOOM-VISION sec6 + HANDOFF-MINMAP-M5 + boom_clock_study + dica/README.
+- **Nao tocar:** MQL5/**, Dashboard/**, Config/**, magic/**, mapnew/, a.txt, ai.txt, _tmp_patch7.py.
+
+
+---
+
+## Sessao 2026-12-21 (diag_reject + walker M5 + respostas boom) - SALVA "pare"
+
+- **Perguntas respondidas:** ltf != liq_sweep (ltf = M5 a favor da M15, no default D36; liq_sweep = SMC, INCONC, nao entra). Boom: clockmagic SEM EDGE (4 baterias); boom_vision sinal real mas backtest honesto FALHOU 6/8 - continuacao: mais anotacao / gate de sessao / Fase 3.
+- **Walker M5 top-down CONCLUIDO:** `VisionMap/python/datasets/m5_topdown/zone_dataset_20261221.csv` (50861 linhas, 3 zonemaps, 25 feat). Fix h1_bias M5 + gate diag_reject (D42) + 4 sweeps rodados - tudo SUJO, suite 364.
+- **ACHADO diag_reject:** sweeps com baseline == gated identico = gate inerte, KEEP trivial. Diagnostico incompleto (ver dica.txt). Nao committar D42 sem veredito honesto.
+- **PROXIMO EXATO (dica.txt bloco SALVA):** (1) diagnostico diag_reject (zone_id vs kinds; zonemap usado = ref default vs bigmap do D42); (2) veredito D43/D42-amend honesto; (3) commits stage (A) + suite; (4) TREINO retrain --dry-run no m5_topdown (aviso antes).
+- **Sujo alheio intacto:** MQL5/**, Dashboard/**, Config/**, magic/**, mapnew/, a.txt, ai.txt, _tmp_patch7.py.

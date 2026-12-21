@@ -14,6 +14,7 @@ from VisionMap.python.feature_builder import (
     map_context,
     session_of,
 )
+from VisionMap.python.market_data import bias_direction
 from VisionMap.python.zone_sources import ZoneMapSource, Zone
 from VisionMap.python.zone_walker import DATASET_COLUMNS, write_dataset
 
@@ -158,6 +159,51 @@ def test_h1_bias_maps_bull_from_rising_h1():
     )
     b = FeatureBuilder(m15, h1)
     assert (b.h1_bias == 1).all(), f"esperava bias +1, viu {set(b.h1_bias)}"
+
+
+def test_h1_bias_is_causal_on_m5_primary():
+    # H1 sobe 400 barras e cai 40 em seguida -> vira bear em algum H1;
+    # o corte do bias tem que ser o fechamento real da barra M5 (open+5min),
+    # nunca open+15min (bug que puxaria o H1 futuro das :45/:50/:55).
+    n_up, n_dn = 400, 40
+    up = 3600.0 + np.arange(n_up) * 1.0
+    dn = up[-1] - 1.0 - np.arange(1, n_dn + 1) * 10.0
+    close = np.concatenate([up, dn])
+    h1 = pd.DataFrame(
+        {"open": close - 1.0, "high": close + 0.5,
+         "low": close - 1.5, "close": close,
+         "volume": np.full(len(close), 5000.0)},
+        index=pd.date_range("2026-01-01", periods=len(close), freq="h"),
+    )
+    start = h1.index[400]
+    n_m5 = 360  # 30h: cobre a virada (~barra 410) com margem
+    m5_close = close[400] + np.arange(n_m5) * 0.1
+    m5 = pd.DataFrame(
+        {"open": m5_close - 0.1, "high": m5_close + 0.5,
+         "low": m5_close - 0.5, "close": m5_close,
+         "volume": np.full(n_m5, 1000.0)},
+        index=pd.date_range(start, periods=n_m5, freq="5min"),
+    )
+    b = FeatureBuilder(m5, h1)
+    direction = bias_direction(h1, fast=21, slow=210)
+    closed = h1.index + pd.Timedelta(hours=1)
+
+    def causal(step_min: int) -> list[int]:
+        out = []
+        for t in m5.index:
+            pos = int(np.searchsorted(
+                closed, t + pd.Timedelta(minutes=step_min),
+                side="right",
+            )) - 1
+            v = direction.iloc[pos] if pos >= 0 else "neutral"
+            out.append({"bull": 1, "bear": -1}.get(v, 0))
+        return out
+
+    want = causal(5)
+    assert list(b.h1_bias) == want, "bias M5 não é causal (open+5min)"
+    # as barras em que open+15min puxaria H1 futuro existem na janela:
+    # sem isso o teste passaria mesmo com o bug (corte nunca divergiria)
+    assert want != causal(15), "janela do bug (open+15min) não exercitada"
 
 
 def test_dataset_manifest(tmp_path):

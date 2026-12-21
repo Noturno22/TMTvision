@@ -21,6 +21,11 @@ D15 (DECISIONS.md): tudo vendorado aqui — zero import de
 - diag_angle (candidato): sem port externo — `ANALISE-INCLINACAO-PERNAS-
   20261220` §2.4 (ângulo da diagonal vem de `Zone.angle_deg`, campo do
   zonemap); veredito só via sweep D24
+- diag_reject (D42): sem port externo — score P(REJECT) do modelo
+  `zone_model_v2` (classe positiva REJECT) pré-computado pelo chamador
+  (modo C `backtest_compare._model_candidates`) e **injetado** como mapa
+  `{(barra, zone_id): p}` (D15 — nunca importar modelo/backtest aqui);
+  veredito só via sweep D24
 - contrato: `PythonAI/tests/test_structure.py`, `test_confluence.py`
 
 `liq_sweep` (gate mestre): wick BEYOND o pivô + fecho de volta para
@@ -62,6 +67,9 @@ LTF_EMA_SPAN = 9            # EMA9 das closes M5 (§5: "EMA9 M5")
 # de confiança; veredito só via sweep D24, nada promovido ainda)
 ANGLE_MIN_DEG = 30.0        # corte monotônico do estudo: <30° = 73% da
                             # amostra e a pior faixa de win do label
+# diag_reject (DECISIONS.md D42 — definição mínima; veredito só via sweep D24)
+DIAG_REJECT_MIN = 0.5       # default do classificador (grade 0.5/0.65/0.8;
+                            # 0.80 = limiar validado OOS, InpAIScoreMin)
 
 
 def pivots_2_2(highs: np.ndarray, lows: np.ndarray
@@ -736,6 +744,48 @@ def _gate_diag_angle(ctx: DiagAngleCtx, i: int, direction: int,
     return ctx.ok(i, direction, zone, level)
 
 
+class DiagRejectCtx:
+    """Gate `diag_reject` (D42): diagonal exige P(REJECT) >= min.
+
+    Definição mínima em DECISIONS.md D42:
+
+    - só restringe zonas **diagonais** (`kind == "diagonal"`); horizontais
+      e `zone is None` PASSAM (convenção do `diag_angle`/D41);
+    - diagonal passa se `scores[(i, zone.id)] >= min_score` na barra
+      fechada `i`;
+    - diagonal **sem score → bloqueada** (fail-closed; precedente D29
+      "sem dado = gate fechado");
+    - `scores` = mapa `{(barra, zone_id): p_reject}` pré-computado pelo
+      chamador (modo C `_model_candidates`, causal — features ≤ i) e
+      **injetado** — este módulo NÃO importa `backtest_compare`/modelo
+      (D15, circular). Sem scores a fábrica `build_gate_contexts` lança
+      `ValueError` (espelho do `ltf`/m5).
+    """
+
+    def __init__(self, scores, min_score: float = DIAG_REJECT_MIN):
+        self.scores = scores
+        self.min_score = float(min_score)
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        if zone is None or getattr(zone, "kind", "") != "diagonal":
+            return True
+        p = self.scores.get((i, getattr(zone, "id", None)))
+        if p is None:
+            return False
+        try:
+            p = float(p)
+        except (TypeError, ValueError):
+            return False
+        if not np.isfinite(p):
+            return False
+        return p >= self.min_score
+
+
+def _gate_diag_reject(ctx: DiagRejectCtx, i: int, direction: int,
+                      zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
 #: registry: nome → GateFn(ctx, i, direction, zone, level) -> bool
 GATES: dict = {
     "liq_sweep": _gate_liq_sweep,
@@ -746,6 +796,7 @@ GATES: dict = {
     "ma_cross": _gate_ma_cross,
     "ltf": _gate_ltf,
     "diag_angle": _gate_diag_angle,
+    "diag_reject": _gate_diag_reject,
 }
 
 #: Gates padrao da R1 (D36): sweep conjunto 2026-12-19 KEEP
@@ -762,7 +813,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         liq_window: int = LIQ_WINDOW_BARS,
                         liq_min_sep_atr: float = LIQ_MIN_SEP_ATR,
                         diag_angle_min: float = ANGLE_MIN_DEG,
-                        diag_exclude=()) -> dict:
+                        diag_exclude=(),
+                        diag_reject_scores: dict | None = None,
+                        diag_reject_min: float = DIAG_REJECT_MIN) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
@@ -773,6 +826,11 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     (§8: calibrar janela 2–6 e sep 0.5→0.25·ATR antes de concluir DROP).
     `diag_angle_min`/`diag_exclude`: limiar e ids do gate `diag_angle`
     (ANALISE-INCLINACAO-PERNAS §2.4; default 30°, sem exclusões).
+    `diag_reject_scores`: mapa `{(barra, zone_id): p_reject}` OBRIGATÓRIO
+    para `diag_reject` (D42) — pré-computado pelo chamador via modo C
+    (`_model_candidates`) e injetado (D15: aqui nunca se importa o
+    modelo/backtest); `diag_reject_min` = limiar (default 0.5, grade
+    {0.5, 0.65, 0.8}).
     """
     ctxs: dict = {}
     for name in gates:
@@ -803,6 +861,12 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
             ctxs[name] = LtfCtx(m15, m5, atr)
         elif name == "diag_angle":
             ctxs[name] = DiagAngleCtx(diag_angle_min, diag_exclude)
+        elif name == "diag_reject":
+            if diag_reject_scores is None:
+                raise ValueError(
+                    "gate diag_reject exige scores=map {(barra, zone_id): p} "
+                    "pre-computado via _model_candidates e injetado (D15)")
+            ctxs[name] = DiagRejectCtx(diag_reject_scores, diag_reject_min)
         else:
             raise KeyError(
                 f"gate desconhecido: {name!r} (disponiveis: {sorted(GATES)})")

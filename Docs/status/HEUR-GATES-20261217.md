@@ -44,6 +44,7 @@
 | 5 | `rsi_div` | **INCONCLUSIVO** | 42 | 1.87 | +21.26 | `SWEEP-GATES-rsi_div-20261218.md` |
 | 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
 | 7 | `ltf` | **KEEP** | 173 | 1.09 | +10.46 | `SWEEP-GATES-ltf-20261218.md` |
+| 8 | `diag_reject` | **NAO PROMOVER (sem efeito na grade testada)** | 1200 = baseline (0 bloqueios) | 1.04 = baseline | +39.01 = baseline | `SWEEP-GATES-diag_reject_{p50,p65,p80,m15_p80}-20261221.md` + **D43** |
 
 ## Detalhe por gate avaliado
 
@@ -171,6 +172,30 @@
   `test_no_lookahead.py` (suíte 214 passed).
 - Default já conclusivo → nenhuma calibração; sem parâmetro
   calibrável congelado (EMA span 9 e tol 0.25·ATR são fixos do §5/D29).
+
+### 8. `diag_reject` — NAO PROMOVER / sem poder de filtragem (2026-12-21)
+
+- **Fora do plano original dos 7** (gate pós-plano, D42/D43): domínio
+  **M5** x `zonemap_bigmap`, baseline própria do run — **não comparar
+  com a baseline M15 de 169** desta tabela.
+- Definição mínima (D42, ANTES do código): horizontais passam; diagonal
+  passa se `P(REJECT) >= diag_reject_min` na barra fechada; sem score →
+  bloqueada (fail-closed); score injetado do `zone_model_v2` (D15).
+  Grade {0.5, 0.65, 0.8} + run M15 @0.80.
+- Sweeps (4 runs, criterio D24, spread 0.20): **gated == baseline
+  IDENTICO** em todos — M5 1200 / PF 1.04 / +39.01 (3 níveis, scores
+  47388) e M15 660 / 1.12 / +63.97. **0 bloqueios.**
+- Diagnóstico fechado (D43): o gate **não é inerte por construção** —
+  915/2421 sinais R1 são diagonais com cobertura 915/915 nos scores; a
+  causa é o modelo: **P(REJECT) nessas diagonais ∈ [0.824, 0.964],
+  p50 0.951** → todos passam em todos os limiares. O "KEEP" impresso
+  nos relatórios é **trivial** (critério de igualdade — gate inerte
+  passa por construção), não é evidência de filtro.
+- Veredito: **NAO PROMOVER** (`DECISIONS.md` **D43**). Alternativas
+  registradas e NÃO adotadas: grade > 0.824 (0.95 bloquearia ~metade;
+  exige novo sweep + pedido) ou DROP por não-discriminar. Código
+  (`DiagRejectCtx` + CLI) fica como ferramenta, wiring só após KEEP
+  real + pedido (escopo FORA da Fase 2 do D42).
 
 ## Checklist executado por gate (§7)
 

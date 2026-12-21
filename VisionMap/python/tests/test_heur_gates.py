@@ -20,8 +20,10 @@ from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.heur_gates import (
     ANGLE_MIN_DEG,
     DEFAULT_HEUR_GATES,
+    DIAG_REJECT_MIN,
     GATES,
     DiagAngleCtx,
+    DiagRejectCtx,
     LiqSweepCtx,
     LtfCtx,
     MaCrossCtx,
@@ -1214,3 +1216,96 @@ def test_integration_diag_angle_subset():
     gatedc = gen_mode_heuristic(m15c, sourcec, atrc, builderc,
                                 gates=("diag_angle",), gate_ctxs=ctxsc)
     assert len(purec) > 0 and gatedc == []
+
+
+#-- gate diag_reject (D42: P(REJECT) do zone_model_v2, injetado) --------------
+def test_diag_reject_pass_block_and_horizontal():
+    """Semantica D42: diagonal exige p >= min; horizontal passa sempre."""
+    ctx = DiagRejectCtx({(10, "D0"): 0.8})          # default 0.5
+    assert DIAG_REJECT_MIN == 0.5
+    assert ctx.ok(10, +1, _zone(zid="D0")) is True   # p >= min
+    assert ctx.ok(10, -1, _zone(zid="D0")) is True   # direcao irrelevante
+    # horizontais e zone ausente PASSAM sempre (convencao D41)
+    assert ctx.ok(10, +1, _zone(zid="H0", kind="horizontal")) is True
+    assert ctx.ok(10, +1, None) is True
+    # diagonal SEM score = bloqueada (fail-closed, precedente D29)
+    assert ctx.ok(11, +1, _zone(zid="D0")) is False
+    assert DiagRejectCtx({}).ok(10, +1, _zone(zid="D0")) is False
+    # limiar exato (>=) na fronteira e grade calibravel {0.5,0.65,0.8}
+    assert DiagRejectCtx({(10, "D0"): 0.5}).ok(10, +1, _zone(zid="D0")) is True
+    assert DiagRejectCtx({(10, "D0"): 0.65},
+                         min_score=0.8).ok(10, +1, _zone(zid="D0")) is False
+    assert DiagRejectCtx({(10, "D0"): 0.8},
+                         min_score=0.8).ok(10, +1, _zone(zid="D0")) is True
+    # score nao-finito bloqueia (nunca NaN-passa)
+    assert DiagRejectCtx({(10, "D0"): float("nan")}
+                         ).ok(10, +1, _zone(zid="D0")) is False
+
+
+def test_diag_reject_factory_and_registry():
+    m15, _src, atr, _builder = _r1_setup()
+    assert "diag_reject" in GATES
+    # sem scores -> ValueError (espelho do ltf/m5; D15: injecao obrigatoria)
+    with pytest.raises(ValueError, match="scores"):
+        build_gate_contexts(m15, atr, ("diag_reject",))
+    ctxs = build_gate_contexts(m15, atr, ("diag_reject",),
+                               diag_reject_scores={(0, "D0"): 0.9},
+                               diag_reject_min=0.8)
+    ctx = ctxs["diag_reject"]
+    assert isinstance(ctx, DiagRejectCtx)
+    assert ctx.min_score == 0.8
+    assert ctx.scores[(0, "D0")] == 0.9
+
+
+def test_diag_reject_no_lookahead_spike_futuro():
+    """Mandamento no-look-ahead: veredito em i usa SO a chave (i, zone_id)."""
+    z = _zone(zid="D0")
+    spiked = {(10, "D0"): 0.4, (11, "D0"): 0.99}   # score so no futuro
+    ctx = DiagRejectCtx(spiked)
+    assert ctx.ok(10, +1, z) is False              # spike futuro nao resgata
+    assert DiagRejectCtx({(11, "D0"): 0.99}).ok(10, +1, z) is False
+    assert ctx.ok(11, +1, z) is True               # a propria barra: passa
+
+
+def _scores_for(sigs, p, zid=None):
+    return {(s.entry_bar, zid or s.zone_id): p for s in sigs}
+
+
+def test_integration_diag_reject_subset():
+    # horizontais (z_lo/z_hi, _const_zone kind=horizontal): passam ate
+    # com scores VAZIOS -> gated idêntico a R1 pura
+    m15, source, atr, builder = _r1_setup()
+    pure = gen_mode_heuristic(m15, source, atr, builder)
+    assert len(pure) > 0
+    assert set(s.zone_id for s in pure) <= {"z_lo", "z_hi"}
+    ctxs = build_gate_contexts(m15, atr, ("diag_reject",),
+                               diag_reject_scores={})
+    gated = gen_mode_heuristic(m15, source, atr, builder,
+                               gates=("diag_reject",), gate_ctxs=ctxs)
+    assert _keys(gated) == _keys(pure)
+
+    # diagonais (D0): p alto mantem tudo; sem score corta tudo (fail-closed)
+    m15d, sourced, atrd, builderd = _r1_setup_diag(angle=-45.0)
+    pured = gen_mode_heuristic(m15d, sourced, atrd, builderd)
+    assert len(pured) > 0 and all(s.zone_id == "D0" for s in pured)
+    ctxs_hi = build_gate_contexts(
+        m15d, atrd, ("diag_reject",),
+        diag_reject_scores=_scores_for(pured, 0.9))
+    gated_hi = gen_mode_heuristic(m15d, sourced, atrd, builderd,
+                                  gates=("diag_reject",), gate_ctxs=ctxs_hi)
+    assert _keys(gated_hi) == _keys(pured)
+    ctxs_lo = build_gate_contexts(m15d, atrd, ("diag_reject",),
+                                  diag_reject_scores={})
+    gated_lo = gen_mode_heuristic(m15d, sourced, atrd, builderd,
+                                  gates=("diag_reject",), gate_ctxs=ctxs_lo)
+    assert gated_lo == []
+
+    # filtro seletivo: so a 1a metade dos sinais com p alto -> subconjunto
+    half = len(pured) // 2
+    ctxs_half = build_gate_contexts(
+        m15d, atrd, ("diag_reject",),
+        diag_reject_scores=_scores_for(pured[:half], 0.9))
+    gated_half = gen_mode_heuristic(m15d, sourced, atrd, builderd,
+                                    gates=("diag_reject",),
+                                    gate_ctxs=ctxs_half)
+    assert _keys(gated_half) == _keys(pured)[:half]

@@ -100,3 +100,88 @@ quando houver mais dados).
    pode marcar candidatos no gráfico para acelerar suas anotações);
 3. Retomar **Fase 3** (modo banca pequena) ou o handoff de treino
    short-term/trend (outro chat).
+
+## 6. Backtest honesto do padrão (Fase 1 do plano 2026-12-21) — **FALHA na barra**
+
+> Script: `%TEMP%\opencode\boom_vision_backtest.py` (descartável — repo
+> não recebe código de gate antes de `DECISIONS`). Rodado 2026-12-21 no
+> dataset corrente (101.034 barras M5, 2025-07-18 → 2026-12-21).
+
+### 6.1 Definições congeladas (antes de ver resultado)
+
+- Detector: **SQUEEZE** W12 ≤ 2,0 ATR → **SWEEP** ≤24 barras quebra a
+  borda → **FAKE** obrigatório (fecha p/ dentro na barra do sweep);
+  entrada = direção oposta ao sweep; janelas não-sobrepostas; gap de
+  sessão checado (mesmo `gap_ok` do estudo original). 691 sweeps (§2) →
+  **341 eventos com fake**.
+- Grade 3×2×5×3 = 90 configs: **entrada** (close da barra do sweep ·
+  próxima abertura · confirmação = próxima barra fecha p/ dentro) ×
+  **SL** (extremo varrido + buffer 0,1 ATR · risco = altura da range) ×
+  **saída** (RR 1,5/2/3 · medida 1×H · time-stop 24 barras) × **RSI**
+  (nenhum · extremo ≥70/≤30 na barra do fake · divergência).
+- Custos idênticos em estratégia e controles: **spread 0,20 + slippage
+  0,10×2 fills = 0,40 de preço** = 0,089 ATR (ATR14 mediana 4,479);
+  tudo reportado em **R líquido**. Fill intrabar conservador (SL antes
+  do TP na mesma barra; gap de abertura resolvido no aberto).
+- Split temporal: **calibra** = sweeps antes de 2026-05-27 (60%, 199
+  eventos) · **valida** = 40% (142). Seleção na calibra = 1 nível por
+  eixo (max netR, n≥30); config **congelada roda intocada** na validação
+  (uma única olhada). Trades podem sobrepor no tempo (janelas
+  não-sobrepostas, mas sweeps a ≤24 barras) — PF por evento, não
+  composto; registrado como limitação.
+- Controles (mesma config congelada, mesmos custos, janela de validação):
+  **A** = sweeps sem squeeze (n=761) · **B** = barras aleatórias com
+  direção aleatória (pool 7.986 → n=387 após os filtros da config).
+
+### 6.2 Top da calibração (n≥30, por netR)
+
+| config | n cal | PF | netR |
+|---|---:|---:|---:|
+| **close · range · rr15 · div (CONGELADA)** | 64 | 1,21 | +6,25 |
+| close · range · rr20 · div | 64 | 1,19 | +6,20 |
+| open · range · rr15 · div | 64 | 1,19 | +5,72 |
+| open · range · rr20 · div | 64 | 1,17 | +5,72 |
+| close · range · rr30 · div | 64 | 1,14 | +4,91 |
+| open · range · meas · none | 199 | 1,04 | +4,02 |
+| confirm · range · rr20 · div | 48 | 1,12 | +3,08 |
+
+Top-8 dominado pelo filtro `div` (64 dos 199 eventos da calibra).
+
+### 6.3 Validação (config congelada, intocada) + controles
+
+| fatia | n | PF | netR | win |
+|---|---:|---:|---:|---:|
+| **valida (40%)** | 51 | **1,04** | **+1,13** | 0,451 |
+| valida H1 | 27 | 0,67 | −5,32 | 0,370 |
+| valida H2 | 24 | 1,68 | +6,45 | 0,542 |
+| controle A (sem squeeze) | 761 | 0,95 | −15,10 | 0,464 |
+| controle B (aleatório) | 387 | 0,82 | −28,45 | 0,426 |
+
+### 6.4 Barra (congelada) — 6/8
+
+| critério | resultado |
+|---|---|
+| valida n≥50 | **PASS** (51) |
+| valida PF≥1,20 líquido | **FAIL** (1,04) |
+| valida netR>0 | **PASS** (+1,13) |
+| netR > controle A e > controle B | **PASS** |
+| PF ≥ PF dos 2 controles | **PASS** |
+| total n≥150 (64+51) | **FAIL** (115) |
+
+### 6.5 Veredito honesto
+
+> **FALHA na barra — não vira gate, nada de `DECISIONS`/código.**
+
+- O **contexto de acumulação é real**: com o mesmo custo, os dois
+  controles morrem (PF 0,95 / 0,82, netR bem negativos) e a estratégia
+  fica positiva — replica o achado do §2 (o squeeze discrimina; o sweep
+  sozinho, não).
+- Mas a config congelada (dominada pelo filtro de divergência na
+  calibra) **não segurou PF≥1,20 fora da amostra** (1,21 → 1,04) e H1
+  ficou negativo — seleção em amostra pequena (64 eventos de calibra).
+- Amostra total fina: 115 trades da config vencedora < 150 exigidos.
+- **Próximo passo (opção 2 do plano): mais dias de anotação/dados** —
+  o detector segue marcando candidatos; reavaliar com amostra maior.
+  A validação foi "gasta" uma única vez (config congelada); num novo
+  round com mais dados, redefinir o split e re-congelar antes de rodar.
+

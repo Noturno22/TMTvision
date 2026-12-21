@@ -328,20 +328,37 @@ As outras 3: 17/12 22:00 (parada diária → barra 21:55, −5 min),
         overlay 34/34 no ROI;
      5. ~~`diag_leg_study`~~ **FEITO:** 34 linhas →
         `VisionMap/output/minmap_m5/diag_leg_study.csv`.
-8. **Decisão de produto antes do treino (perguntar ao usuário):**
-   - `zone_walker --m15 dataset/XAUUSD_M5.csv` com **quais mapas?**
-     minmap_m5 sozinho tem `time_range` ≈ 17–19/12 (pouquíssimas zonas)
-     → provável combinação `--zonemap zonemap_minmap_m5
-     zonemap_bigmap zonemap_diagonais_m5` (Fase C costura) p/ cobrir a
-     amostra inteira; ou só minmap p/ validação OOS da janela nova.
-   - Parâmetros M5 (§2.1 do handoff Fase 2): `n_label 60 = 5h`,
-     `warmup 850 = 7d`, time-stop 96 = 8h — registrar antes de qualquer
-     veredito (§4.1 AGENTS).
+8. **Decisões do usuário (2026-12-21) — registradas (§4.1):**
+   - **Mapas (top-down, Fase C):** `--zonemap zonemap_bigmap
+     zonemap_diagonais_m5 zonemap_minmap_m5` — ordem macro → micro;
+     `step_at`/`map_context` seguem a precedência da lista
+     (`MultiZoneSource`), zonas são união com ids prefixados por fonte.
+     minmap_m5 sozinho tem `time_range` ≈ 17–19/12 (pouquíssimas
+     zonas) → a costura cobre a amostra inteira (bigmap cobre
+     2022→2029; diagonais_m5 14–16/12; minmap_m5 17–19/12).
+   - **Parâmetros M5 = TENTATIVOS** (§2.1 do handoff Fase 2):
+     `n_label 60 = 5h` (default do código = 40), `time-stop 96 = 8h`
+     (backtest), `warmup` **850 → 2550 ajustado**: o warmup é em
+     barras da série primária — 850 M5 = 3 dias **não** cobre o bias
+     SMA210 do H1 (210 barras ≈ 8,75 dias = 2520 barras M5 + margem =
+     2550; mesmo critério do `touch_audit --warmup 2550` da §5);
+     850 M5 deixaria ~1,6k linhas com `h1_bias=0` (neutro) no meio do
+     treino. Reavaliar depois do primeiro treino.
+   - Saída do walker: `VisionMap/python/datasets/m5_topdown/`
+     (dir próprio — não sobrescreve o `dataset_manifest.json` da raiz
+     de `datasets/`).
    - Treino: `retrain`/`run_weekly_retrain` no dataset M5 novo → gate →
      backtest C M5 (`backtest_compare --m15 dataset/XAUUSD_M5.csv
-     --symbol XAUUSDc …`).
-   - **Também decidir:** se corrigir (ou não) o deslocamento de 1 h dos
-     meses de verão do CSV (§3.1).
+     --symbol XAUUSDc …`) — **após** o walker.
+   - **DST (§3.1): CORRIGIDO** em 2026-12-21 (one-shot
+     `dst_fix_labels.py`: 60.429 rotulados −1h, OHLC+volume idênticos,
+     scan pós-fix k=0, datasets regenerados 101034/33691/8430,
+     suíte verde) — ver §3.1.
+   - **Bias M5 (2026-12-21):** `feature_builder._map_h1_bias` deixou
+     de usar `+15min` hardcoded → infere o passo do índice (mediana);
+     teste novo `test_h1_bias_is_causal_on_m5_primary` (oráculo
+     `open+5min`); M15 byte-idêntico (passo 15). Sem isso o walk M5
+     teria lookahead do H1 nas barras `:45/:50/:55`.
 9. Nada de commit sem pedido (§3 AGENTS). **Stage futuro:** `ref_levels.py`,
    `tests/test_zone_extractor.py`, `tests/test_trade_overlay.py`,
    `zones/zonemap_minmap_m5.json`,

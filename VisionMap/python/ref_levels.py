@@ -26,6 +26,19 @@ Ground truth da Fase 0 (gate D2/D10):
   linhas`) é *prefixo* do stem do M15 (`... - continue`) — o needle do
   M15 DEVE vir antes do M5 em `_MAP_DISPATCH`/`ROI_OVERRIDES` (match =
   `needle in key`, primeira ocorrência vence).
+- Minmap M5 (2026-12-20, `HANDOFF-MINMAP-M5-20261220.md`): mapa TradingView
+  5min `magic/Minmap_m5/m5.png` (1322x699, janela 17-19/12/2026) —
+  `REF_LEVELS_MINMAP_M5` (11 refs do eixo esquerdo; lstsq y→preço
+  a=-0.143370 b=3723.5557, resíduo máx 0.63px; o badge vermelho do preço
+   atual y=456 ficou de fora) e `TIME_ANCHORS_MINMAP_M5` (7 âncoras do
+   rodapé — só a sessão contínua de 18/12; as 3 de gap valem no relógio
+   de parede e ficam em `TIME_ANCHORS_MINMAP_M5_WALLCLOCK_ONLY`; x =
+   posição do TICK, lstsq resíduo máx 0.49px, escala
+   0.53634 px/min = 2.682 px/barra M5 — ver comentário acima das âncoras
+   p/ a conversão texto→tick). O rótulo cortado da borda esquerda
+  (lê "18:25" mas o fit coloca 19:25 — Δ60min) foi EXCLUído. Needle "m5" =
+  stem do arquivo; único em `magic/**` (nenhum outro stem contém "m5";
+  "m30" não casa).
 - `map_calibration(path)` devolve `(ref_levels, time_anchors)` por mapa;
   default = mapa principal.
 """
@@ -92,6 +105,16 @@ REF_LEVELS_M30 = [
 # atual) excluídos.
 REF_LEVELS_NEW_ESTUDO = [
     4228.589, 4167.409, 3962.441, 3909.175, 3827.640,
+]
+
+# Minmap M5 (`Minmap_m5/m5.png`, 1322x699): 11 linhas h do eixo esquerdo,
+# detectadas com o ROI (1,1,1264,678) — as 12ª (y=456) é o badge vermelho do
+# preço atual (3656.931) e fica de fora. lstsq y→preço: a=-0.143370,
+# b=3723.5557, resíduo máx 0.63px (o pior é 0.09$); y=670.5 confirmada como
+# ref de verdade (tirá-la não muda o fit: a=-0.143353, máx 0.65px).
+REF_LEVELS_MINMAP_M5 = [
+    3719.380, 3711.678, 3703.935, 3696.357, 3688.697, 3682.392,
+    3673.357, 3664.166, 3650.371, 3642.653, 3627.413,
 ]
 
 # Âncoras de tempo da aula (pixels medidos; caixas B1/B3/B4 centradas ±0.2 px).
@@ -189,6 +212,52 @@ TIME_ANCHORS_NEW_ESTUDO = [
     (1173.5, "2026-11-13T22:00:00+00:00"),
 ]
 
+# Minmap M5: x = posição do TICK no eixo (não o centro do texto). Duas
+# convenções de rótulo coexistem no rodapé — medir as duas e converter p/ tick:
+#   * caixas pretas (centro do texto de hora medido): tick = centro_texto − 36,25
+#     (a caixa fica à direita do tick; na vermelha, v-line em 634,5 vs texto 671,5);
+#   * rótulos cinza sem caixa (22:00, dia "18", 07:30): tick = centro_texto.
+# lstsq x↔tempo: a = 111,869 s/px = 0,53634 px/min = 2,682 px/barra M5,
+# resíduo máx 0,49px nos 10 pontos medidos. Confirmações: as 10 v-lines do
+# rodapé caem todas nos ticks previstos (426 → 08:30 e 951,5 → 00:49 batem com
+# os 2 rótulos ilegíveis), e a vertical vermelha 634,5 ↔ 15:00.
+#
+# SÓ 7 ENTRAM NA LISTA: `touch_audit.fit_x_by_bar` ajusta x ~ BARRA_INDEX, e
+# bar_index NÃO é linear no tempo quando há gap (parada diária 22:00–23:00 e
+# fim de semana). Medido em 2026-12-20:
+#   10 âncoras (c/ sábado)      → slope 3,2587  resid máx 188,97 px  ✗
+#    8 âncoras (c/ 17/12 22:00) → slope 2,7278  resid máx  20,36 px  ✗
+#    7 âncoras (só 18/12)       → slope 2,6813  resid máx   0,42 px  ✓ (=2,6817 esperado)
+# Os 3 fora (17/12 22:00 = parada diária; 19/12 04:05 e 07:30 = sábado, sem
+# barras) continuam MEDIDOS e válidos no relógio de parede (fit_time_scale dá
+# o MESMO slope com eles — ficam registrados aqui p/ reuso) e por isso NÃO
+# entram: só poluiriam o fit por barra. `fit_time_scale` com os 7 extrapola
+# x=1 e x=1264 na mesma reta (time_range do zonemap inalterado).
+# Excluído também: rótulo cortado da borda esquerda (lê "18:25", tick≈5,4,
+# mas o fit coloca 19:25 ali — Δ60min; rótulo de borda deslocado).
+# TODAS as âncoras são > 2026-12-15 (fim do dataset antigo) — válidas desde o
+# refresh de 2026-12-20 (HANDOFF-MINMAP-M5 §3).
+TIME_ANCHORS_MINMAP_M5 = [
+    (152.5, "2026-12-18T00:00:00+00:00"),
+    (213.75, "2026-12-18T01:55:00+00:00"),
+    (321.25, "2026-12-18T05:15:00+00:00"),
+    (509.25, "2026-12-18T11:05:00+00:00"),
+    (635.25, "2026-12-18T15:00:00+00:00"),
+    (761.25, "2026-12-18T18:55:00+00:00"),
+    (843.75, "2026-12-18T21:30:00+00:00"),
+]
+# Medidos, válidos no relógio de parede, FORA da lista (gap p/ o bar_index):
+#   (88.0,   "2026-12-17T22:00:00+00:00"),  # parada diária 22:00–23:00
+#   (1056.25,"2026-12-19T04:05:00+00:00"),  # sábado — sem barras
+#   (1166.0, "2026-12-19T07:30:00+00:00"),  # sábado — sem barras
+#   (464.0,  "2026-12-18T08:30:00+00:00"),  # rótulo ilegível (v-line 426)
+#   (985.0,  "2026-12-19T00:50:00+00:00"),  # rótulo ilegível (v-line 951,5)
+TIME_ANCHORS_MINMAP_M5_WALLCLOCK_ONLY = [
+    (88.0, "2026-12-17T22:00:00+00:00"),
+    (1056.25, "2026-12-19T04:05:00+00:00"),
+    (1166.0, "2026-12-19T07:30:00+00:00"),
+]
+
 # Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
 # a linha vertical do professor (x=844, col_den=0.934) engana a borda direita;
 # gráfico real termina em x=1137 (gap 0.01 em 1138). Só (x0,y0,x1,y1) — y1=552
@@ -206,6 +275,10 @@ ROI_OVERRIDES = {
     # Fase 2: y0=46 p/ incluir a linha y50-53 (4228.589) — detect_chart_roi
     # devolve y0=0 e corta em y0=54; y1=518 antes da faixa de tempo y521.
     "new estudo": (0, 46, 1171, 518),
+    # Minmap M5: detect_chart_roi já devolve (1,1,1264,678); fixado aqui p/
+    # documentar y1=678 — a faixa de rótulos de tempo fica em y679-697,
+    # FORA do ROI (senão as caixas pretas viram "linhas h").
+    "m5": (1, 1, 1264, 678),
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
@@ -262,6 +335,10 @@ _MAP_DISPATCH = {
     # Fase 2: needle único ("new estudo" não é substring de nenhum outro stem
     # nem contém needle existente) — posição no fim, sem efeito de ordem.
     "new estudo": (REF_LEVELS_NEW_ESTUDO, TIME_ANCHORS_NEW_ESTUDO),
+    # Minmap M5: needle "m5" = stem de `magic/Minmap_m5/m5.png`; único em
+    # magic/** (nenhum outro stem contém "m5"; "m30" não casa) — sem efeito
+    # de ordem. Só não pode vir ANTES de um needle que casasse em "m5.png".
+    "m5": (REF_LEVELS_MINMAP_M5, TIME_ANCHORS_MINMAP_M5),
 }
 
 

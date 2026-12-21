@@ -8,6 +8,24 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): esta
+  sessão **sobrescreveu por engano** o `ANALISE-BOOM-CLOCK-20261221.md`
+  da sessão paralela (untracked, Write sem Read) — tabelas originais
+  perdidas; **Parte I reconstruída** a partir dos blocos do `dica.txt`
+  (números preservados, marcado no cabeçalho do doc) e **Parte II =
+  estudo novo íntegro** (baseline aleatória de quarter-hours, B=1000,
+  seed 20261221, excursão futura/ATR14 M5/M15 pós-fix DST): nenhum set
+  vence o baseline (z −1,0…0; diário z −0,84/−0,21), regreço 00:15 =
+  sinal nominal explicado pelo bloco 00:00–00:45, **achado: curva de
+  volatilidade intradiária ±60% (quente 00:00–00:45/05:00–05:15/
+  11:45–13:30; frio 02:45–04:30/15:30–17:15/19:15–21:00) = candidata
+  a gate de sessão (D42)**. Veredito consolidado do doc: **ambas as
+  baterias = SEM EDGE, gate boom_clock não implementa** (nada swept,
+  nada em DECISIONS). Suíte **359 passed**; script novo
+  `VisionMap/python/boom_clock_study.py` + `VisionMap/output/
+  boom_clock_slots.md`. Lição gravada no `dica.txt`: sempre Read +
+  `git status` antes de Write em arquivo existente. Pendências seguem
+  as do bloco abaixo (commit só com pedido).
 - 2026-12-21 (**Fase 1 boom_clock — ANÁLISE CONCLUÍDA, SEM EDGE, gate
   não implementa; NADA commitado**): estudo empírico dos horários do
   `magic/magicboom/clockmagic.txt` (29+31+1) e `CLOCK.md` (32) em

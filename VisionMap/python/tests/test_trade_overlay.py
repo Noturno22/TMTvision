@@ -211,6 +211,12 @@ def test_time_anchors_principal_resolvem_no_indice_m15():
     assert fit is not None and fit.n_anchors == 2
     # eixo medido na imagem 2026-12-20: 0.653 px/bar (envelope x CSV)
     assert 0.60 <= fit.slope <= 0.70
-    # ultima barra do dataset mapeia p/ a ultima coluna com vela (~839)
-    last_x = fit.slope * (len(idx) - 1) + fit.intercept
-    assert 800 <= last_x <= 870
+    # a ancora px=839 fixa a ULTIMA VELA da imagem (x=840 = barra
+    # 2026-12-15 04:45, medicao envelope HANDOFF-OVERLAY-ENTRADAS §3) —
+    # pega typo no px da ancora (o check de slope so pega ~40px). Antes
+    # do refresh (HANDOFF-MINMAP-M5 §3) essa barra era tambem a ultima do
+    # dataset (check 800..870); o M15 foi estendido ate 12-20 23:00 e a
+    # barra final cai na faixa futura do mapa — marcadores fora do ROI
+    # sao pulados pelo trade_overlay.
+    i_img_end = idx.get_loc(pd.Timestamp("2026-12-15 04:45"))
+    assert abs((fit.slope * i_img_end + fit.intercept) - 840.0) <= 2.0

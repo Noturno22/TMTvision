@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 import cv2
 import numpy as np
 import pytest
@@ -9,6 +11,7 @@ from VisionMap.python.axis_calibration import (
     detect_chart_roi,
     detect_horizontal_lines,
     fit_price_scale,
+    fit_time_scale,
 )
 from VisionMap.python.ref_levels import (
     REF_LEVELS,
@@ -17,6 +20,7 @@ from VisionMap.python.ref_levels import (
     REF_LEVELS_M15,
     REF_LEVELS_M30,
     REF_LEVELS_M5,
+    REF_LEVELS_MINMAP_M5,
     REF_LEVELS_NEW_ESTUDO,
     REF_LEVELS_XUUSD_AULA,
     TIME_ANCHORS_BIG_VIEW,
@@ -24,6 +28,7 @@ from VisionMap.python.ref_levels import (
     TIME_ANCHORS_M15,
     TIME_ANCHORS_M30,
     TIME_ANCHORS_M5,
+    TIME_ANCHORS_MINMAP_M5,
     TIME_ANCHORS_NEW_ESTUDO,
     TIME_ANCHORS_XUUSD_AULA,
     map_calibration,
@@ -439,6 +444,73 @@ def test_map_roi_override_new_estudo():
     # demais mapas inalterados
     assert map_roi("magic/mapa até 21 dez.png") is None
     assert map_roi(_M15_IMG) == (0, 0, 1223, 550)
+
+
+# Minmap M5 (2026-12-20): `magic/Minmap_m5/m5.png` — HANDOFF-MINMAP-M5.
+_MINMAP_IMG = "magic/Minmap_m5/m5.png"
+
+
+def test_map_calibration_dispatch_minmap_m5():
+    refs, anchors = map_calibration(_MINMAP_IMG)
+    assert refs is REF_LEVELS_MINMAP_M5
+    assert anchors is TIME_ANCHORS_MINMAP_M5
+    assert len(refs) == 11
+    assert refs == sorted(refs, reverse=True)
+    # 7 âncoras (sessão contínua de 18/12) — as 3 de gap (17/12 22:00,
+    # sábado) ficam em TIME_ANCHORS_MINMAP_M5_WALLCLOCK_ONLY
+    assert len(anchors) == 7
+    # âncoras em ordem crescente de x e datas monotônicas
+    assert [a[0] for a in anchors] == sorted(a[0] for a in anchors)
+    assert [a[1] for a in anchors] == sorted(a[1] for a in anchors)
+    # case-insensitive + needle "m5" único: não colide com nenhum outro stem
+    assert map_calibration(_MINMAP_IMG.upper())[0] is REF_LEVELS_MINMAP_M5
+    assert map_calibration(_M30_IMG)[0] is REF_LEVELS_M30
+    assert map_calibration(_M15_IMG)[0] is REF_LEVELS_M15
+    assert map_calibration(_M5_IMG)[0] is REF_LEVELS_M5
+    assert map_calibration(_NEW_IMG)[0] is REF_LEVELS_NEW_ESTUDO
+    assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
+
+
+def test_map_roi_override_minmap_m5():
+    # y1=678: a faixa de rótulos de tempo fica em y679-697 (fora do ROI)
+    assert map_roi(_MINMAP_IMG) == (1, 1, 1264, 678)
+    assert map_roi(_MINMAP_IMG.upper()) == (1, 1, 1264, 678)
+    # demais mapas inalterados
+    assert map_roi(_NEW_IMG) == (0, 46, 1171, 518)
+    assert map_roi(_M15_IMG) == (0, 0, 1223, 550)
+    assert map_roi("magic/mapa até 21 dez.png") is None
+    assert map_roi("outra imagem qualquer.png") is None
+
+
+def test_minmap_m5_time_anchors_fit_residual():
+    """Fit do rodapé: 0.53634 px/min (2.682 px/barra M5) e resíduo <1px."""
+    fit = fit_time_scale(TIME_ANCHORS_MINMAP_M5)
+    assert fit is not None
+    # a = segundos por px (0.53634 px/min = 111.87 s/px)
+    assert fit.a == pytest.approx(111.869, rel=1e-3)
+    assert 60.0 / fit.a == pytest.approx(0.53634, rel=1e-3)
+    residuals = [
+        abs(fit.to_x(datetime.fromisoformat(ts).timestamp()) - x)
+        for x, ts in TIME_ANCHORS_MINMAP_M5
+    ]
+    assert max(residuals) < 1.0
+    # as 7 âncoras cobrem a sessão contínua de 18/12 (00:00 → 21:30 = 21.5h);
+    # fit_time_scale extrapola p/ o resto do rodapé (x=1 e x=1264)
+    t0 = datetime.fromisoformat(TIME_ANCHORS_MINMAP_M5[0][1]).timestamp()
+    t1 = datetime.fromisoformat(TIME_ANCHORS_MINMAP_M5[-1][1]).timestamp()
+    assert (t1 - t0) / 3600.0 == pytest.approx(21.5, abs=0.01)
+
+
+def test_minmap_m5_ref_levels_fit_residual():
+    """Fit y→preço das 11 refs: resíduo <1px (0.63 medido na medição)."""
+    ys = np.array([28.5, 83.0, 137.0, 190.0, 243.5, 287.5, 349.5, 414.0,
+                   511.0, 564.0, 670.5])
+    prices = np.array(REF_LEVELS_MINMAP_M5)
+    a, b = np.polyfit(ys, prices, 1)
+    assert a == pytest.approx(-0.143370, rel=1e-4)
+    assert b == pytest.approx(3723.5557, abs=0.01)
+    residuals_px = np.abs((a * ys + b) - prices) / abs(a)
+    assert residuals_px.max() < 1.0
 
 
 def _grid_with_diagonal(size=401):

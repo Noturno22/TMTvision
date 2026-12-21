@@ -44,7 +44,7 @@
 | 5 | `rsi_div` | **INCONCLUSIVO** | 42 | 1.87 | +21.26 | `SWEEP-GATES-rsi_div-20261218.md` |
 | 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
 | 7 | `ltf` | **KEEP** | 173 | 1.09 | +10.46 | `SWEEP-GATES-ltf-20261218.md` |
-| 8 | `diag_reject` | **NAO PROMOVER (sem efeito na grade testada)** | 1200 = baseline (0 bloqueios) | 1.04 = baseline | +39.01 = baseline | `SWEEP-GATES-diag_reject_{p50,p65,p80,m15_p80}-20261221.md` + **D43** |
+| 8 | `diag_reject` | **KEEP @0.95 (grade alta; default 0.5 inerte = D43)** | 1040 (M5) / 216 (M15) | 1.07 (M5) / 1.23 (M15) | +60.70 (M5) / +33.76 (M15) | `SWEEP-GATES-diag_reject_{p50,p65,p80,m15_p80}-20261221.md` (D43) + `{p90,p95,m15_p95}-20261221.md` (**D44**) |
 
 ## Detalhe por gate avaliado
 
@@ -173,7 +173,7 @@
 - Default já conclusivo → nenhuma calibração; sem parâmetro
   calibrável congelado (EMA span 9 e tol 0.25·ATR são fixos do §5/D29).
 
-### 8. `diag_reject` — NAO PROMOVER / sem poder de filtragem (2026-12-21)
+### 8. `diag_reject` — NAO PROMOVER (grade baixa) → **KEEP @0.95** (2026-12-21, ver D44 no fim)
 
 - **Fora do plano original dos 7** (gate pós-plano, D42/D43): domínio
   **M5** x `zonemap_bigmap`, baseline própria do run — **não comparar
@@ -196,6 +196,23 @@
   exige novo sweep + pedido) ou DROP por não-discriminar. Código
   (`DiagRejectCtx` + CLI) fica como ferramenta, wiring só após KEEP
   real + pedido (escopo FORA da Fase 2 do D42).
+
+**UPDATE 2026-12-21 (grade ALTA, pedido do usuário → D44): KEEP.**
+Grade {0.90, 0.95} acima da saturação 0.824 filtra de verdade, mesmo
+harness/spread 0.20:
+- M5 bigmap @0.90: 1157 trades (43 bloqueados), PF 1.06, netR **+62.73**
+  (baseline +39.01), maxDD 72.25 → `..._p90-20261221.md`;
+- M5 bigmap @0.95: 1040 (160 bloqueados), PF **1.07**, netR **+60.70**,
+  maxDD **65.86 (caiu)**, expectativa 0.033 → 0.058 → `..._p95-20261221.md`;
+- M15 @0.95 (domínio do modelo): 216, PF **1.23**, netR **+33.76**,
+  maxDD 16.08 → `..._m15_p95-20261221.md` (N pode superar o baseline
+  porque bloquear um sinal libera slot do max-open — subconjunto de
+  sinais garantido pelo assert do harness).
+- Sem ambiguidade M5×M15 (dois KEEP) → veredito direto, sem INCONC.
+- **Limiar recomendado: 0.95** (melhor expectatura/maxDD no M5, único
+  validado também no M15, p50 0.951 das diagonais). Veredito:
+  **KEEP @0.95** — `DECISIONS.md` **D44**. Wiring no default/vivo/EA
+  continua exigindo pedido do usuário (D42).
 
 ## Checklist executado por gate (§7)
 

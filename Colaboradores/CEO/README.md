@@ -8,6 +8,18 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**pedido do usuário: "faça" — commit + retrain + grade alta**):
+  commit `7fe51e2` pushado (ciclo diag_reject D42/D43 + fix h1_bias M5 +
+  estudos boom + walker M5; suíte 364 passed). **retrain --dry-run** no
+  dataset M5 top-down: **gate FAIL — `zone_model_v3` NÃO promovido**
+  (acc +0,16pp OK, F1(REJECT) −15,73pp; `zone_model_v2` segue ativo;
+  audit `retrain_audit.jsonl` 11:17Z). **Sweeps diag_reject grade alta
+  {0.90, 0.95} → KEEP real nos dois domínios** (M5 @0.95: 1040 trades,
+  PF 1,07, netR +60,70, maxDD 65,86; M15 @0.95: PF 1,23, netR +33,76) —
+  veredito **D44** (limiar recomendado **0.95**) + HEUR-GATES §8 UPDATE +
+  3 relatórios `SWEEP-GATES-diag_reject_{p90,p95,m15_p95}-20261221.md`.
+  **Sem wiring** (default/vivo/EA só com pedido — D42). Próximo: pedido
+  do usuário sobre wiring do `diag_reject @0.95` no default da R1.
 MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): esta
   sessão **sobrescreveu por engano** o `ANALISE-BOOM-CLOCK-20261221.md`
   da sessão paralela (untracked, Write sem Read) — tabelas originais

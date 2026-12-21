@@ -1393,3 +1393,42 @@ testar so com sweep novo + pedido do usuario.
 **Nenhuma mudanca no bot/vivo/default** (escopo FORA da Fase 2 do D42
 continua valendo). Relatorios anotados com esta nota; HEUR-GATES gate 8
 registrado.
+
+---
+
+## D44 — Veredito `diag_reject` grade ALTA (D43 follow-up): KEEP em 0.90 e 0.95
+
+**Data:** 2026-12-21 · **Status:** veredito (sweep novo pedido pelo usuario
+"faça" apos D43 — criterio D24 congelado, MESMO harness/spread 0.20)
+
+**Decisao:** `diag_reject` **PROMOVIDO como candidato a gate** nos limiares
+testados acima da saturacao (D43 exigia > 0.824). Grade nova {0.90, 0.95}:
+
+- **M5 x zonemap_bigmap @0.90:** KEEP real — 1200 -> 1157 trades (43
+  bloqueados), PF 1.04 -> 1.06, netR +39.01 -> **+62.73**, maxDD 71.75 ->
+  72.25 (<= 1.2x). `SWEEP-GATES-diag_reject_p90-20261221.md`
+- **M5 x zonemap_bigmap @0.95:** KEEP real — 1200 -> 1040 (160 bloqueados),
+  PF 1.04 -> **1.07**, netR +39.01 -> **+60.70**, maxDD 71.75 -> **65.86**
+  (CAIU), expectativa 0.033 -> 0.058. `SWEEP-GATES-diag_reject_p95-20261221.md`
+- **M15 (dominio do modelo) @0.95:** KEEP — 209 -> 216* trades, PF 1.14 ->
+  **1.23**, netR +19.46 -> **+33.76**, maxDD 21.62 -> 16.08.
+  `SWEEP-GATES-diag_reject_m15_p95-20261221.md` (*gated pode ter N maior
+  que baseline: bloquear um sinal libera slot do max-open e ativa outro —
+  subconjunto de SINAIS assegurado pelo assert do harness).
+
+**Sem ambiguidade M5 x M15** (os dois KEEP) — D42 nao dispara INCONC.
+
+**Limiar recomendado: 0.95** — melhor expectativa/maxDD no M5, unico
+validado tambem no M15 (dominio do modelo), e alinhado ao p50 0.951 das
+diagonais (D43). 0.90 da netR marginalmente maior no M5 (+62.73 vs
++60.70) mas com maxDD pior e sem run M15.
+
+**Escopo:** NADA muda no default/vivo/EA por esta entrada — wiring em
+`DEFAULT_HEUR_GATES` / `backtest_compare --heur-gate` / lado so com
+KEEP no wiring + pedido do usuario (D42 continua valendo). O gate
+passa de "NAO PROMOVER (grade inerte)" (D43) para **candidato KEEP
+utilizavel**; D43 segue valido para a grade {0.5,0.65,0.8} testada la.
+
+**Sequencia de evidencia:** D42 (definicao) -> sweeps {0.5,0.65,0.8} ->
+D43 (nao promover, grade inerte) -> sweeps {0.90,0.95} pedidos -> D44
+(KEEP, grade filtrante).

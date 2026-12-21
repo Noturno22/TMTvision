@@ -8,6 +8,25 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**`aula_exemplo` sessão 4b — USUÁRIO MANDOU PARAR ("grave
+  tudo em um md"); template matching OTIMIZADO e GRAVADO no handoff
+  §3.1/§4/§5, nada commitado**): `circles3` timeout resolvido por
+  matched-filter **por componente** (`circles4.py`); iterações `circles5`
+  (skip de linha + pureza) e **`circles6.py` final** (grade 159 templates
+  discos r7–15 + anéis ro7–25 rim 2–10, TH 0,85, cluster 24px/cor, F/H por
+  fill) → **112 dets = 65 falsos na linha sólida x701 (d7=0,89; bbox dos
+  segmentos escapa do skip — PENDENTE) + 47 candidatos reais**: green
+  F12/H5, red F14/H13, yellow F2/H4. **Achados:** amarelos = **6 marcas**
+  (2 standalone `(1763,900)`/`(2697,1158)` + 4 anéis em entries: 1239,780 /
+  1499,849 / 1632,772 / 3627,1680); hollows novos **(131,386) fino**
+  [fecha pendência §3.2] e **(1189,738) grande** (antes F errado), gH
+  (393,533)/(775,605)/(4626,943); há F sem H visível x1500–3600 →
+  pareamento pode não ser "próximo H da mesma cor". **Suspeitos:**
+  rH(118,132), rH(194,132), rF(3096,1334), rH(3358,1470), rH(3184,1452).
+  **`circles6_montage.png` (112 cells) GERADA, NÃO INTERPRETADA.**
+  Handoff §3.1 + §4 item 2/4 + §5 atualizados. **Próximo:** (a) filtrar
+  os 65 falsos x701, (b) ler montagem, (c) item 3 (t,p)×pivots dataset,
+  (d) parear F→H → P&L + distância → relatório honesto.
 - 2026-12-21 (**`aula_exemplo` sessão 4 — 4 diagnósticos do §2.6(d)
   EXECUTADOS, contradição segue aberta, nada commitado**): script
   `%TEMP%\opencode\diag4.py`; (i) **fase formal dos ticks (Rayleigh, 20
@@ -626,6 +645,14 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **SESSÃO 2026-12-21 `aula_exemplo` sessão 4b ENCERRADA pelo usuário
+  ("grave tudo em um md"), nada commitado:** template matching resolvido
+  (`circles6.py`: 47 candidatos + 65 falsos x701 pendentes; montagem
+  `circles6_montage.png` não interpretada; amarelos = 6; hollows novos
+  131,386 e 1189,738). Handoff §3.1/§4/§5 gravados. **Próximo (retomar em
+  novo chat):** §4 do handoff — (a) filtrar falsos x701 → (b) ler montagem
+  → (c) (t,p)×pivots `dataset/XAUUSD_M5.csv` → (d) parear F→H → P&L +
+  distância até vertical → relatório honesto (1 dia = piloto).
 - **SESSÃO 2026-12-21 `aula_exemplo` sessão 4 CONCLUÍDA (4 diagnósticos
   §2.6(d) → §2.6f do handoff), nada commitado:** eixo 1218 formal nos dois
   lados · cross-corr confirma −61 (penalizado −59) · dataset duplicado
@@ -727,15 +754,18 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
 > **ORDEM DO USUÁRIO 2026-12-21 (vale para o próximo chat):** dizer
 > «minha vez» e retomar do **§4 do
 > `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`** —
-> **item 0 FECHADO (§2.6) + 4 diagnósticos FECHADOS (§2.6f):** eixo 1218
-> formal nos dois lados, cross-corr −61 confirmado (penalizado −59),
-> dataset duplicado refutado, `ovl_left` = verde abraça as velas;
-> contradição ABERTA (A/B/C status no §2.6f). **Primeiro = pergunta do
-> §2.6f** (por que os labels não pulam o gap / por que o dado à direita não
-> está −65); **depois** `circles3.py` otimizado (ROI/oaconvolve, timeout
-> 120s → todos os ~20 círculos) e **parear entradas/saídas → P&L**
-> (+ distância até vertical → relatório honesto, 1 dia = piloto). Antes:
-> `.\sync.ps1` + `git status` + anunciar no `dica.txt`.
+> **item 0 FECHADO (§2.6) + 4 diagnósticos FECHADOS (§2.6f) + template
+> matching OTIMIZADO e gravado (§3.1, sessão 4b):** `circles6.py` achou
+> **47 candidatos** (green F12/H5, red F14/H13, yellow 6) + **65 falsos
+> pendentes** na linha x701; `circles6_montage.png` **não interpretada**.
+> **Ordem exata:** (a) filtrar os 65 falsos x701 (medir bbox real dos
+> segmentos — o skip `wid≤14` não pegou) → (b) **interpretar a montagem**
+> (confirmar 47 + suspeitos rH(118,132)/rH(194,132)/rF(3096,1334)/
+> rH(3358,1470)/rH(3184,1452)) → (c) item 3: (t,p)×pivots
+> `dataset/XAUUSD_M5.csv` → (d) item 4: parear F→H → **P&L + distância
+> até vertical** → (e) item 5: relatório honesto (1 dia = piloto; veredito
+> SEM EDGE inalterado). Antes: `.\sync.ps1` + `git status` + anunciar no
+> `dica.txt`.
 >
 > (contexto antigo, já fechado) **Item 5/6 código + sweeps D24 CONCLUÍDO
 > e COMMITADO 2026-12-20:**

@@ -234,6 +234,54 @@ Feito até agora:
    (ou reduzir resolução 2×), usar `oaconvolve`, diminuir templates, ou fazer
    janela por região.
 
+### 3.1 RETOMADA 2026-12-21 (sessão 4b) — template matching OTIMIZADO (circles4→6)
+
+**Timeout resolvido:** matched-filter **por componente** (label por cor →
+`fftconvolve` só no bbox+pad de cada componente, não na imagem inteira) —
+159 templates × dezenas de comps rodam em segundos (`circles4.py`).
+
+Evolução e filtros:
+
+- **circles4** (TH 0,78, NMS 16): 140 dets — **~90 falsos na linha sólida
+  x=701** (cor (242,54,69), d8 = 0,81 nela) + artefatos d7 sobre linhas
+  (0,79–0,80).
+- **circles5** (skip de comps linha + pureza do centro + NMS 20): 51 dets —
+  limpa x701 via skip, mas **perdeu o hollow fino (131,386)** (melhor score =
+  **r10_8 = 0,935**, rim de 2–3 px estava fora da grade de templates).
+- **circles6** (grade completa: discos r7–15 + anéis ro7–25 rim 2–10 = 159
+  templates; TH **0,85**; cluster 24 px por cor, rep = melhor score; F/H por
+  fill do interior; skip `wid≤14 & hgt≥20`): **112 dets** =
+  **65 falsos restantes em x701** (d7 = **0,89** na linha — os segmentos da
+  linha entre velas têm bbox que **escapa** do skip; filtro de run testado e
+  removido por risco em conectores horizontais) **+ 47 candidatos reais**:
+
+| cor | F | H |
+|---|---|---|
+| green | 12 | 5 |
+| red | 14 | 13 |
+| yellow | 2 | 4 (anéis) |
+
+**Achados:**
+
+- **Amarelos = 6 marcas, não 2:** standalone `(1763,900)`, `(2697,1158)` +
+  **4 anéis** em volta de entries: `(1239,780)`→rF(1241,779),
+  `(1499,849)`→gF(1497,846), `(1632,772)`→rF(1632,773),
+  `(3627,1680)`→gF(3625,1677).
+- Hollows verde novos: **(131,386)** fino [fecha a pendência do §3.2],
+  **(1189,738)** grande (antes classificado F errado — d7 no rim),
+  **(393,533)**, (775,605), (4626,943).
+- Sequência F→H por cor sugere pares, mas há F sem H visível na faixa
+  x1500–3600 (gF1497, gF3625, rF1241/1632/2033/2161/2289…) → ou hollows
+  faltando na detecção, ou pareamento não é "próximo H da mesma cor" —
+  **conferir na montagem**.
+- **Suspeitos p/ conferência:** rH(118,132) e rH(194,132) (y=132, topo),
+  rF(3096,1334), rH(3358,1470) (fill 0,47), rH(3184,1452) (fill 0,39).
+
+**Artefatos:** `circles6.json` (47+65) + **montagem
+`%TEMP%\opencode\circles6_montage.png` — GERADA, NÃO INTERPRETADA**;
+`chk_montage.png`/`chk_yellow6.png`/`chk_c2c3.png`/`chk_right_zone.png`
+(verificações pontuais já lidas); crops `chk_g_*` já interpretados.
+
 ## 4. Próximos passos exatos (retomada)
 
 0. ~~Conferir a coincidência −1h das anotações~~ **FEITO (§2.6):** a
@@ -250,13 +298,20 @@ Feito até agora:
    — próxima pergunta no §2.6f; depois `circles3` → P&L.
 1. ~~Ler `%TEMP%\opencode\crop_topleft.png`~~ **FEITO (§2.5a)** — são velas
    reais + anotações; anomalia = divergência de feed (§2.5c).
-2. **Rodar template matching otimizado** (ROI/oaconvolve) para achar **todos**
-   os círculos (filled + hollow, vermelho/verde/amarelo).
+2. ~~Rodar template matching otimizado~~ **PARCIAL (§3.1, sessão 4b):**
+   `circles4→6.py` = **47 candidatos + 65 falsos**; pendências:
+   (a) **filtrar os 65 falsos em x701** (bbox dos segmentos da linha escapa do
+   skip `wid≤14` — medir bbox real ou filtro de run com margem >31 px para
+   não matar círculos d≤31); (b) **interpretar `circles6_montage.png`**
+   (112 cells — gerada, não lida); (c) confirmar suspeitos rH(118,132),
+   rH(194,132), rF(3096,1334), rH(3358,1470), rH(3184,1452).
 3. Para cada círculo: `(x,y) → (t,p)` com p=2,955 / t0=1218 → confrontar com o
    pivot real do `dataset/XAUUSD_M5.csv` (H/L da barra em ±5 min, ±$3).
 4. **Parear entrada(filled)→saída(hollow) mesma cor em ordem temporal** →
    P&L por trade ($/oz; buy = saída−entrada, sell = entrada−saída) + **distância
    em minutos da entrada até a vertical mais próxima** (teste ±5/±10 min).
+   Cuidado §3.1: há F sem H visível na faixa x1500–3600 — pareamento pode
+   não ser "próximo H da mesma cor"; conferir na montagem antes de codar.
 5. **Relatório honesto ao usuário:** 1 dia de gráfico = piloto, não prova;
    cruzar com o veredito SEM EDGE já registrado; nada de `DECISIONS.md` novo
    sem passar pelo processo de gate (§2 do AGENTS).
@@ -270,15 +325,22 @@ Feito até agora:
   Sessão 4: **`diag4.py`** = os 4 diagnósticos §2.6f (fase Rayleigh dos
   ticks, cross-corr ±90 min com penalidade, autocorr do bloco 19:00–21:55).
 - Círculos: `circles.py`, `circles2.py` (erosão r=2), `circles3.py`
-  (template matching — **timeout, precisa otimizar**).
+  (template matching — timeout), **`circles4.py`** (matched-filter por
+  componente — resolveu o timeout), **`circles5.py`** (skip de linha +
+  pureza), **`circles6.py`** (grade completa 159 templates, TH 0,85 —
+  saída **`circles6.json`** = 47+65; montagem **`circles6_montage.png`
+  GERADA, NÃO INTERPRETADA**); verificações pontuais `chk_montage.png`,
+  `chk_yellow6.png`, `chk_c2c3.png`, `chk_right_zone.png`, `chk_g_*.png`
+  (estes interpretados).
 - Crops: `crop_left.png`, `crop_low.png`, `crop_topleft.png` (**interpretado
   §2.5a**), `anom_zoom.png`, `leftzone.png`, `axis_l.png`/`axis_m.png`/
   `axis_r.png` (rodapé — §2.5b), **`left_0_600.png`, `topleft_3x.png`,
-  `ovl_left.png` (sessão 3 — ovl ainda não interpretado)**.
+  `ovl_left.png` (interpretado §2.6f(iv))**.
 - Dados: `dataset/XAUUSD_M5.csv` (Dec15–16 = 552 barras; feed difere da imagem
   em ~$2–6 nos extremos).
 - Convenção: venv `.\PythonAI\.venv\Scripts\python.exe`; scripts com
-  `-Timeout` alto (o `circles3.py` estourou 120 s).
+  `-Timeout` alto (o `circles3.py` estourou 120 s; `circles4+` rodam em
+  segundos).
 
 ## 6. Bloqueios / cuidados
 

@@ -1,7 +1,8 @@
 # HANDOFF — Validação das anotações manuais de `magic/magicboom/aula_exemplo.png`
 
 - **Stream:** A (CEO) — análise só-leitura da imagem da stream B (`magic/**` intocado).
-- **Sessão:** 2026-12-21, interrompida pelo usuário ("PARAR SALVAR PARA CONTINUAR DEPOIS").
+- **Sessão:** 2026-12-21 (3 sessões, todas interrompidas pelo usuário
+  "salve tudo em md e pare" — última: sessão 3, item 0 do §4 fechado §2.6).
 - **Nada commitado** nesta sessão (docs só com pedido — §3/§4 do AGENTS).
 
 ## 1. Objetivo (pedido do usuário)
@@ -96,6 +97,75 @@ aqui até $14 no spike). Anotações do usuário batem com −1h (entrada 3712,7
 baixa/vender na alta = semântica correta) — **coincidência estrutural a
 conferir na retomada** (ver §4 item 0).
 
+### 2.6 RETOMADA 2026-12-21 (sessão 3) — item 0: coincidência −1h CONFERIDA
+
+**Resultado do item 0: a coincidência −1h é REAL nas anotações e nas velas
+da borda esquerda, mas o eixo do gráfico (ticks + verticais) continua
+t0=1218 em toda a largura — há uma quebra estrutural em x≈500 ainda não
+explicada. O veredito SEM EDGE não muda (baterias já testaram −1h).**
+
+**(a) Conferência anotação × dataset (com e sem offset −60 min):**
+
+| Anotação | x | preço | eixo (t0=1218) | dataset no eixo | t−60 | dataset t−60 |
+|---|---|---|---|---|---|---|
+| verde cheio (buy F) | 40 | 3712,7 | 20:31 | H 20:30 = 3712,685 (Δ$0,02) | 19:31 | **L 19:30 = 3712,612 (Δ$0,09)** |
+| verde oco (buy H) | 132 | 3722,2 | 21:02 | H = 3706,852 (**Δ$15,4 ✗**) | 20:02 | **H 20:05 = 3721,614 (Δ$0,6); H 20:00 = 3723,275 (Δ$1,1)** |
+| vermelho cheio (sell F) | 170 | 3715,5 | 21:15 | H = 3709,569 (**Δ$5,9 ✗**) | 20:15 | **barra 20:15 H 3716,608 / L 3714,799 CONTÉM 3715,5 ✓** |
+
+- 2 de 3 anotações (saída buy, entrada sell) **só batem com −1h** (erram
+  $6–15 no eixo); a entrada buy bate nos dois (3712,7 é level tocado como
+  low 19:30 **e** high 20:30 — coincidência de nível, não decide).
+- Semântica confere: comprar no low 19:30 / vender perto do high 20:00-20:05.
+
+**(b) Fit regional novo (envelope de candles pretos × dataset) — quebra em x≈500:**
+
+- Região esquerda x15–460: melhor **t0=1156–1157** (err med 1,60) vs
+  t0=1218 (err 8,49). Livre (t0, off): **t0=1156, off=−0,50, err 1,65** —
+  deslocamento de **tempo** explica melhor que deslocamento de preço
+  (off livre só = err 4,37).
+- Região direita x460+: melhor **t0=1218** (err 2,71); t0=1157 dá err 13,9.
+- Varredura por janelas de 100 px: x0–500 → t0 ≈ 1136–1160; x500–4790 →
+  t0 ≈ 1213–1225 (**quase constante 1218**) → salto de **+61 min em x≈500**.
+- **Coincidência notável:** o dataset **não tem barras 21:55→23:00 de
+  Dez15** (gap diário de 65 min — igual Dez10/14/16/17; em Jul2025 o gap
+  era 20:55→22:00 = diferença de DST do próprio break). x≈500 ≈ 23:07 no
+  eixo (t0=1218) e o salto de t0 (61 min) ≈ comprimento do gap (65 min).
+  Hipótese: o gráfico comprime/omite o break diário no meio da imagem, **ou**
+  o feed/dataset tem discontinuidade ali.
+
+**(c) Ticks do rodapé — linha localizada com precisão (corrige o `ticks.py`):**
+
+- Os ticks estão em **y1974–1978** (grupos de 4–13 px, dx ≈132 px = 45 min);
+  **y1980–1994 = barra vermelha sólida** (n≈4660 px, largura toda) — scripts
+  antigos miravam y1980+ e falhavam (só 1 grupo).
+- Grupos à esquerda (x=38, 168, 300, 437, 566, 695, 832, 965, 1096…):
+  com **t0=1218** caem ≡15 mod 45 (20:30 · 21:15 · 22:00 · 22:45 …);
+  com t0=1157 cairiam ≡0 → **a fase do eixo favorece t0=1218 também na
+  região esquerda** (falta refazer a checagem formal de fase com os centros
+  dos grupos = pendência).
+
+**(d) Contradição aberta (não resolvida — NÃO escrever veredito novo):**
+
+- Eixo (ticks y1974–1978 + linhas verticais) = **t0=1218 em toda a largura**;
+- Velas da região esquerda + anotações = **−1 h (t0≈1157)**;
+- Salto em x≈500 ≈ gap diário do dataset (65 min).
+- Hipóteses vivas: **(A)** divergência de feed (preço) na janela 20:23–21:54
+  (§2.5c original); **(B)** deslocamento de tempo −1 h só no trecho esquerdo
+  (fit 1,60 vs 8,49 + anotações batem) — impossível num gráfico real sem
+  erro de relógio do feed/dataset; **(C)** o gráfico comprime o gap diário e
+  ticks/verticais precisam ser reanalisados por segmento.
+- Diagnósticos para a próxima: (i) fase formal dos ticks esquerda vs direita
+  com centros dos grupos; (ii) cross-correlação envelope×dataset livre
+  ±90 min com penalidade, esquerda isolada; (iii) checar se o bloco
+  dataset 19:00–21:55 duplica/outro bloco (autocorrelação de preço);
+  (iv) interpretar `ovl_left.png` (gerado, não lido).
+
+**(e) Artefatos novos:** `%TEMP%\opencode\ovl_left.png` (overlay verde =
+t0=1157 vs magenta = t0=1218 sobre crop x0–620/y300–760 — **gerado, não
+interpretado**), `left_0_600.png`, `topleft_3x.png`, detecção de ticks
+(grupos y1974–1978), varredura de gaps do dataset (374 gaps, todos normais:
+fim de semana + break diário).
+
 ## 3. Extração dos círculos (INCOMPLETA — onde parou)
 
 Cores medidas: vermelho `(255,0,0)`, verde `(0,255,0)`, amarelo `(255,255,0)`
@@ -121,11 +191,13 @@ Feito até agora:
 
 ## 4. Próximos passos exatos (retomada)
 
-0. **(novo) Conferir a coincidência −1h das anotações** (§2.5c): entrada
-   3712,7 = low 19:30 e saída 3722,2 ≈ high 20:00 — se for real (e não
-   acaso do feed), as anotações do usuário foram feitas em relógio −1h
-   **e** batem com o dataset; decidir se isso muda alguma coisa no
-   veredito (as baterias já testaram −1h → provável que não).
+0. ~~Conferir a coincidência −1h das anotações~~ **FEITO (§2.6):** a
+   coincidência é **real** (saída buy e entrada sell só batem com −1h;
+   fit regional esquerda = t0≈1157, direita = t0=1218, quebra em x≈500 ≈
+   gap diário do dataset); eixo (ticks+verticais) continua t0=1218 →
+   **contradição aberta, hipóteses A/B/C no §2.6(d)** — nada de veredito
+   novo; baterias já testaram −1h → **veredito SEM EDGE inalterado**.
+   Restam 4 diagnósticos listados no §2.6(d) antes de fechar a questão.
 1. ~~Ler `%TEMP%\opencode\crop_topleft.png`~~ **FEITO (§2.5a)** — são velas
    reais + anotações; anomalia = divergência de feed (§2.5c).
 2. **Rodar template matching otimizado** (ROI/oaconvolve) para achar **todos**
@@ -143,11 +215,14 @@ Feito até agora:
 
 - Calibração/fit: `fit2d.py` (2D — definitivo), `fit.py`, `errscan.py`,
   `verify.py`, `calib.py`, `calib2.py`, `probe_aula.py`, `probe2..9.py`.
+  Sessão 3: fit regional/janelas + gaps do dataset + ticks y1974–1978
+  (scripts avulsos no Temp, mesmo padrão `fit2d.py`).
 - Círculos: `circles.py`, `circles2.py` (erosão r=2), `circles3.py`
   (template matching — **timeout, precisa otimizar**).
 - Crops: `crop_left.png`, `crop_low.png`, `crop_topleft.png` (**interpretado
   §2.5a**), `anom_zoom.png`, `leftzone.png`, `axis_l.png`/`axis_m.png`/
-  `axis_r.png` (rodapé — §2.5b).
+  `axis_r.png` (rodapé — §2.5b), **`left_0_600.png`, `topleft_3x.png`,
+  `ovl_left.png` (sessão 3 — ovl ainda não interpretado)**.
 - Dados: `dataset/XAUUSD_M5.csv` (Dec15–16 = 552 barras; feed difere da imagem
   em ~$2–6 nos extremos).
 - Convenção: venv `.\PythonAI\.venv\Scripts\python.exe`; scripts com

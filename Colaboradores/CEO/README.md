@@ -8,6 +8,25 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**`aula_exemplo` sessão 3 — USUÁRIO MANDOU PARAR/SALVAR
+  ("sim salve e grave"); item 0 do §4 CONCLUÍDO, nada commitado**): (1)
+  **coincidência −1h CONFIRMADA nas anotações** — saída buy (3722,2) e
+  entrada sell (3715,5) **só batem com −1h** (Δ$6–15 no eixo t0=1218;
+  t−60: high 20:05=3721,6 / barra 20:15 contém 3715,5); entrada buy
+  3712,7 bate nos dois (level = low 19:30 e high 20:30); (2) **fit
+  regional novo: quebra estrutural em x≈500** — esquerda x15–460 →
+  t0≈1156–1157 (err 1,60; tempo vence off de preço: 1,65 vs 4,37),
+  direita x460+ → t0=1218 (err 2,71); salto +61 min ≈ **gap diário do
+  dataset 21:55→23:00** (65 min, igual Dez10/14/16/17); (3) **ticks do
+  rodapé localizados em y1974–1978** (não y1980+ = barra vermelha sólida —
+  por isso o `ticks.py` falhava); fase ≡15 mod45 com t0=1218 **também na
+  esquerda** → contradição aberta: eixo=1218 em toda a largura, velas
+  esquerdas+anotações=−1h; hipóteses A (feed) / B (relógio do trecho) /
+  C (gráfico comprime o gap) no **§2.6(d)** do handoff; 4 diagnósticos
+  listados; **veredito SEM EDGE inalterado** (baterias já testaram −1h).
+  **Próximo:** 4 diagnósticos do §2.6(d) → depois item 1 (`circles3`
+  otimizado) → parear entradas/saídas → P&L. Detalhe:
+  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md` §2.6/§4.
 - 2026-12-21 (**`rsi_div` — pedido do usuário "aguardando sua decisão":
   ciclo FECHADO com KEEP, nada commitado**): (1) análise — INCONC D27
   (n=42<50; PF 1.87/maxDD 6.58 ótimos, porem netR 21.26 < baseline 24.22
@@ -591,16 +610,17 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   commit (stage na "Última atividade"); depois aula_exemplo (em curso,
   §2.5/§4 do `HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`: circles3 → parear
   entradas/saídas → P&L piloto).
-- **SESSÃO 2026-12-21 aula_exemplo RETOMADA E SALVA (usuario: "salve tudo
-  em md e pare — vamos continuar depois em outro chat"):** pendência (a)
-  **FECHA** (crop interpretado = velas reais + anotações; §2.5a) e eixo
-  **confirmado pelos ticks do rodapé** (p=2,955/t0=1218 ≡15 mod 45;
-  §2.5b); anomalia = divergência de feed (§2.5c). **Próximo ao retomar:**
-  (0) conferir coincidência −1h das anotações (entrada=low 19:30, saída≈
-  high 20:00) — §4 item 0; (1) otimizar `circles3.py` (ROI/oaconvolve,
-  timeout 120s) → todos os ~20 círculos; (2) parear entradas/saídas → P&L
-  + distância até vertical → relatório honesto (1 dia = piloto). Detalhe:
-  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md` §2.5/§4. Nada
+- **SESSÃO 2026-12-21 aula_exemplo sessão 3 SALVA (usuario: "sim salve e
+  grave — vamos continuar depois em outro chat"):** item 0 do §4 **FECHA**
+  (§2.6 do handoff): −1h real nas anotações + quebra em x≈500 ≈ gap
+  diário do dataset; contradição eixo(1218)×velas esquerdas(−1h) aberta,
+  hipóteses A/B/C + 4 diagnósticos no §2.6(d). **Próximo ao retomar:**
+  (0b) 4 diagnósticos §2.6(d) — fase formal dos ticks esq/dir, cross-corr
+  livre ±90min, autocorrelação do bloco dataset 19:00–21:55, interpretar
+  `ovl_left.png`; (1) otimizar `circles3.py` (ROI/oaconvolve, timeout
+  120s) → todos os ~20 círculos; (2) parear entradas/saídas → P&L +
+  distância até vertical → relatório honesto (1 dia = piloto). Detalhe:
+  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md` §2.6/§4. Nada
   commitado.
 - **SESSÃO 2026-12-21 ordem A→B→C CONCLUÍDA, nada commitado:** A = combo
   sweep DROP → wiring não feito (D47); B = skip; C = `ote` **DROP** de
@@ -679,13 +699,14 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
 > **ORDEM DO USUÁRIO 2026-12-21 (vale para o próximo chat):** dizer
 > «minha vez» e retomar do **§4 do
 > `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`** —
-> **item 0**: conferir a coincidência −1h das anotações (entrada 3712,7 =
-> low 19:30; saída 3722,2 ≈ high 20:00; se real, baterias já testaram −1h
-> → veredito SEM EDGE não muda); **depois** `circles3.py` otimizado
-> (ROI/oaconvolve, timeout 120s → todos os ~20 círculos) e **parear
-> entradas/saídas → P&L** (+ distância até vertical → relatório honesto,
-> 1 dia = piloto). Antes: `.\sync.ps1` + `git status` + anunciar no
-> `dica.txt`.
+> **item 0 FECHADO (§2.6):** −1h real nas anotações/velas esquerdas,
+> eixo continua t0=1218, contradição aberta (hipóteses A/B/C). **Primeiro
+> = 4 diagnósticos do §2.6(d)** (fase dos ticks esq/dir, cross-corr ±90min,
+> autocorrelação do bloco 19:00–21:55, ler `ovl_left.png`); **depois**
+> `circles3.py` otimizado (ROI/oaconvolve, timeout 120s → todos os ~20
+> círculos) e **parear entradas/saídas → P&L** (+ distância até vertical →
+> relatório honesto, 1 dia = piloto). Antes: `.\sync.ps1` + `git status` +
+> anunciar no `dica.txt`.
 >
 > (contexto antigo, já fechado) **Item 5/6 código + sweeps D24 CONCLUÍDO
 > e COMMITADO 2026-12-20:**

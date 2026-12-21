@@ -8,6 +8,59 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**Fase 1 boom_clock — ANÁLISE CONCLUÍDA, SEM EDGE, gate
+  não implementa; NADA commitado**): estudo empírico dos horários do
+  `magic/magicboom/clockmagic.txt` (29+31+1) e `CLOCK.md` (32) em
+  XAUUSD_M5 2025-07-18→2026-12-20 (101k barras): range/ATR ratio
+  0,98–1,00 em todas as grades, controlado por sessão 0,99–1,00, split
+  H1/H2 estável, cauda sem lift, direção win_rate ≈ baseline (0,50),
+  **placebo 200 grids aleatórios: P(placebo≥observado)=1,000**, fuso
+  ±60min nada muda — consistente com `boom_clock_marks` REJECTED
+  anterior. Entrega: `Docs/status/ANALISE-BOOM-CLOCK-20261221.md`;
+  scripts em `%TEMP%\opencode\`. **Pendente:** decisão do usuário —
+  (a) programa boom_vision (imagens `magic/magicboom/new/`),
+  (b) sweep estrutura × `liq_sweep` (SMC), (c) Fase 3 banca pequena,
+  (d) filtro de janelas fracas; commit do doc só com pedido.
+  **UPDATE mesmo dia (1b/1c/1d):** correção −1h (Angola) + microestrutura
+  fake-then-real + condicional 2×2 mark×zona (bigmap) — **tudo sem edge**
+  (4 baterias independentes); doc com §5B/§5C/§5D + leitura do
+  `boom_exemplo.png`.
+  **UPDATE mesmo dia (itens a+b do usuário):** (b) SMC — par
+  `ma_cross,ltf` KEEP no dado novo (n168/+26,47), liq_sweep solo INCONC
+  (tend. DROP), combo `…,liq_sweep` INCONC n16 e calibragem 10 configs
+  **todas INCONC** → SMC **não entra**; `--calibrate` liberado p/ ANDs
+  com liq_sweep (sweep_gates.py, 1 linha). (a) boom_vision — 4 gráficos
+  gerados em `magic/magicboom/new/` (autorização do usuário p/ dir. da
+  stream B; matplotlib no venv c/ aviso) + estudo acumulação→fake→
+  expansão: **candidato vivo** (W12≤2,0ATR n691, inversão 53,7%,
+  H1 51,9%/H2 55,3%, move +0,11 ATR/2h; controle morto 50,7%) mas
+  borderline → exige backtest custos+walk-forward antes de DECISIONS.
+  Docs: `ANALISE-BOOM-VISION-20261221.md` + 4 relatórios SWEEP-GATES
+  novos. **Pendente:** commit (pedido); decisão: backtest do padrão /
+  mais imagens p/ anotação / Fase 3 banca pequena.
+- 2026-12-21 (sessão **retomada «minha vez» HANDOFF-MINMAP-M5 §4.7 —
+  CONCLUÍDA, nada commitado**): (1) ajuste 10→7 no
+  `test_map_calibration_dispatch_minmap_m5` + span do fit de tempo
+  33,5h→21,5h (00:00→21:30 de 18/12) + docstring `ref_levels.py`
+  10→7 âncoras; (2) **suíte VisionMap 359 passed** — no caminho, 1
+  falha nova em `test_trade_overlay.py` (`last_x=1064` fora de
+  800..870): **causa = o refresh §3 do handoff** estendeu o M15 até
+  12-20 23:00, além da última vela da imagem (x=840 = 12-15 04:45);
+  check substituído por pin estável da âncora px=839 ↔ x=840 (§7 do
+  handoff — protege typo que o check de slope não pegava); (3)
+  `zone_extractor` → **rate 1,0** (REF 11/11, H=11 V=10 D=15) →
+  zonemap regenerado com as 7 âncoras (time_range inalterado);
+  (4) `touch_audit` → **resid max 0,42 px, 7 âncoras** (slope
+  2,6813 ≈ esperado 2,6817): 34 toques/10 diagonais, REJECT 58,8% ·
+  BREAK 29,4% · NONE 11,8%, latência média 8,5 barras, 34/34 no ROI;
+  (5) `diag_leg_study` 34 linhas. Outputs regenerados:
+  `VisionMap/output/overlays/m5.overlay.png` +
+  `VisionMap/output/minmap_m5/` (catalog/overlay/leg_study).
+  **Próximo:** decisões de produto **§4.8** do handoff (zonemaps no
+  `zone_walker`, parâmetros M5, treino do C, deslocamento DST §3.1) —
+  perguntar ao usuário; commit só com pedido (stage §9 do handoff,
+  agora c/ `tests/test_trade_overlay.py`). Pendência anterior não
+  executada nesta janela: TREINO boom_clock (linha do dica).
 - 2026-12-20 (sessão **item 5/6 código + sweeps D24 — CONCLUÍDO e salvo
   em md, para e continuar depois; NADA commitado**): (1) **código:**
   `Zone.angle_deg` propagado (zone_sources); colunas
@@ -786,3 +839,80 @@ wiring/sweep `ma_cross ∧ ltf`.
   de commit: acentos D33/D34 em `DECISIONS.md` (só Edit/UTF8) e promoção
   **D36+** (reler o FIM) — commit só mediante pedido. Não mexer no sujo
   das outras streams.
+
+---
+
+## Sessao analise C-modelo (ai.txt) - 2026-12-20 (retomada "minha vez")
+
+- **Feito:** analise COMPLETA do C-modelo antes de codigo (pedido do ai.txt),
+  documentada em `Docs/status/ANALISE-C-MODELO-20261220.md`. Nada de codigo
+  alterado; nada commitado.
+- **Achados principais:** (1) threshold 0.80 validado OOS no walk-forward
+  (precision OOF 92.8%, estavel 0.91-0.95 nos 7 meses) - manter 0.80, nao
+  calibrar apos 0.85 (curva de trade ruidosa); (2) gates ma_cross,ltf NO C
+  cortam o netR pela metade (47.8 -> 23.0R) - NAO wirear; (3) perdas do C se
+  aglomeram em dias/regime (sem cap de entradas/dia, ~12 entradas/dia) e o
+  score satura >=0.90 sem ver regime (72% do ganho do modelo = 2 features de
+  proximidade); (4) OOS real de tempo: no ano bigmap pre-treino o C foi o
+  melhor dos 3 (+8.52R vs oracle +6.48 vs heur -0.46), mas ambiente marginal
+  para todos; (5) bloquear as 4 piores zonas daria +80R - so teto pos-hoc,
+  exige regra causal + amostra nova.
+- **Amostra esgotada:** dataset termina 2026-12-15, treino do modelo ate
+  14/12, zonemap_ref vence 20/12 - janela de referencia esta toda in-sample;
+  validacao definitiva = dado novo (2026-12-15+).
+- **Proximo passo exato (com o usuario):** decidir entre (a) testar
+  `--max-trades-per-day`/cooldown por zona no C (CLI ja existe, ~1min cada),
+  (b) estudar feature de regime/tendencia para SELL, (c) atualizar dataset +
+  mapa para validar OOS de tempo. Comit do docs (`ANALISE-C-MODELO` + dica +
+  README) so mediante pedido.
+- **(a) FEITO 2026-12-20 (mesma sessao, 12 backtests leves):** sweep das
+  familias cap/dia {3,5,8}, stop-day `--daily-loss-limit-r` {2,3,4} e
+  `--max-consec-losses` {3,4} na ref + ano bigmap (dll2/dll3/cap3) com split
+  temporal TRAIN_START=2025-12-29. **Veredito (ANALISE-C-MODELO sec6):**
+  cap bruto **DROP** (ref: C 47.8->10.6..15.1R, a cauda removida era
+  positiva), mcl **DROP**, **dll -2/-3 = unico candidato** (PF 1.32->1.44,
+  netR -15%) mas sem replicacao no OOS pre-treino (C +8.52 -> +1.8..2.9R;
+  ganho todo do segmento tardio, efeito de regime do fluxo, nao do modelo).
+  **Nenhuma guarda wirear**; so promove validando em dado novo (opcao c).
+  Cooldown por zona = codigo pendente + so faz sentido com amostra nova.
+  Relatorios `output/escala/cmodel_*` (gitignored); NADA commitado.
+
+---
+
+## Sessao MINMAP M5 (magic/Minmap_m5/m5.png) - 2026-12-20 (2 janelas, "salve tudo em md e pare")
+
+- **Escopo do usuario:** "precisamos treinar em timeframe menor em M5 -
+  magic/m5.png" (arquivo real `magic/Minmap_m5/m5.png`, 1322x699,
+  TradingView Gold vs US Dollar 5, janela 17-19/12/2026).
+- **Handoff:** `Docs/status/HANDOFF-MINMAP-M5-20261220.md` (untracked).
+- **FEITO:** §2 precos (lstsq) + §2.3 rodape de tempo - ambas as medicoes
+  FECHADAS. **Nenhum arquivo de codigo alterado; nada commitado.**
+- **Achados principais:**
+  - Preco: `price = -0.143370*y + 3723.5557`, residuo max **0.63px** nas
+    11 refs; y=670.5 (3627.413) e ref de verdade (tirar nao muda o fit);
+    y=456 = badge vermelho 3656.931 a excluir; ROI detectado (1,1,1264,678)
+    devolve exatamente as 12 h-lines.
+  - Tempo: `x_centrotexto = -583.95 + 0.53643*t` (t = min desde
+    2026-12-17T00:00Z), resíduo <1px em 7 pontos; = 2.682 px/barra M5.
+    Confirmado por 4 vias independentes (caixa vermelha 15:00 x vertical
+    634.5; cinza 22:00; dia 18 = 00:00; cinza 07:30) + 10 v-lines nos ticks.
+  - **ANOMALIA:** rótulo cortado da borda esquerda le "18:25" (zoom 30x)
+    mas o fit coloca 19:26 ali (60 min) -> EXCLuido das ancoras (box0).
+  - Faixa de labels fica em y=679..697, FORA do ROI (y1=678).
+- **PROXIMO EXATO (passo 3 do §4 do handoff):** escrever em
+  `VisionMap/python/ref_levels.py` -> `REF_LEVELS_MINMAP_M5` (11),
+  `TIME_ANCHORS_MINMAP_M5` (10 ancoras, valores prontos no §2.3),
+  `ROI_OVERRIDES["m5"] = (1,1,1264,678)`, `_MAP_DISPATCH["m5"]`
+  (unicidade da needle "m5" ja verificada: nenhum outro stem de magic/
+  contem "m5") + docstring; depois testes em `test_zone_extractor.py`
+  (dispatch/roi/monotonicidade), suíte baseline 355, zone_extractor com
+  `python -m VisionMap.python.zone_extractor` exigindo rate 1.0.
+- **Depois:** refresh dos 3 CSVs (MT5 `XAUUSDc` - TODAS as ancoras sao
+  > 2026-12-15, audit so funciona apos o refresh) -> touch_audit ->
+  diag_leg_study -> PERGUNTAR AO USUARIO as decisoes de produto do §4.8
+  (quais zonemaps no zone_walker, parametros M5, treino do C).
+- **Avisos:** `read` de imagens em lote devolveu imagem trocada - ler 1
+  arquivo por mensagem. Recortes/OCR em `%TEMP%\opencode\mm5_*` (nao
+  versionados). Nenhum teste pesado rodando no fim da sessao.
+- Sujo alheio intacto: `MQL5/**`, `Dashboard/**`, `Config/**`, `magic/**`,
+  `VisionMap/mapnew/`, `a.txt`, `ai.txt`, `_tmp_patch7.py`.

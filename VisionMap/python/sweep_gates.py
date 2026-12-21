@@ -211,8 +211,8 @@ def main(argv=None) -> int:
         p.strip() for p in args.diag_exclude.split(",") if p.strip())
     if diag_exclude and "diag_angle" not in gates:
         ap.error("--diag-exclude so faz sentido com --gate diag_angle")
-    if args.calibrate and gates != ("liq_sweep",):
-        ap.error("--calibrate só existe p/ liq_sweep "
+    if args.calibrate and "liq_sweep" not in gates:
+        ap.error("--calibrate só existe p/ runs com liq_sweep "
                  "(grade janela×sep do §8); avalie os demais gates no default")
 
     import pandas as pd

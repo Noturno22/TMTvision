@@ -853,6 +853,65 @@ def test_integration_rsi_div_subset():
     assert len(gated) <= len(pure)
 
 
+#-- grade D48 (amend D27: janela de idade do par) ----------------------------
+# AGE: 3 fundos - p1=14 (L1=86.1, RSI 0), p2=29 (L2=85.8 < L1,
+# RSI 27.4) = par (14,29) DIVERGE; p3=41 (L3=86.1 > L2 = sem LL) = par
+# (29,41) NAO diverge. p3 confirmado em i=43; idade do par 1 ate i=43: 14.
+_AGE_CLOSES = _BULL_CLOSES + [
+    90.5, 92.0, 93.2, 94.0, 93.4, 92.0,      # 32..37 rally
+    90.6, 89.4, 88.6,                        # 38..40 queda
+    87.6,                                    # 41 bottom (wick 1.5)
+    88.4, 89.4, 90.4, 91.2, 91.6,            # 42..46 rally
+]
+_AGE_WICKS = [0.3] * len(_AGE_CLOSES)
+_AGE_WICKS[14] = 0.5
+_AGE_WICKS[29] = 1.8
+_AGE_WICKS[41] = 1.5
+_AGE = _bars(_AGE_CLOSES, _AGE_WICKS)
+
+
+def test_rsi_div_age_window_takes_recent_divergent_pair():
+    """D48: o par mais recente (29,41) nao diverge; o anterior (14,29)
+    diverge e cabe na janela -> com age passa, no default D27 nao."""
+    df = _frame(_AGE)
+    pos_l = pivots_2_2(df["high"].to_numpy(float),
+                       df["low"].to_numpy(float))[2]
+    assert [int(p) for p in pos_l] == [14, 29, 41]   # cenario travado
+    ctx = RsiDivCtx(df)                     # default D27 (sem janela)
+    assert ctx.ok(43, +1) is False          # so (29,41): L3 > L2, sem div
+    aged = RsiDivCtx(df, age_bars=14)       # janela alcana p2=29 (43-29)
+    assert aged.ok(43, +1) is True          # acha (14,29): L2<L1 + div
+    young = RsiDivCtx(df, age_bars=13)      # nenhum par com idade <= 13
+    assert young.ok(43, +1) is False
+    assert aged.ok(43, -1) is False         # lado errado (sem pivot high)
+    old = RsiDivCtx(df, age_bars=48)        # monotonico: >= que age=14
+    assert old.ok(43, +1) is True
+
+
+def test_rsi_div_age_window_default_parity_d27():
+    """age_bars=None (default) continua identico ao D27: so o par mais
+    recente; com janela generosa no fixture de 1 par, mesmo resultado."""
+    default = _rsi_ctx(_BULL)
+    aged = RsiDivCtx(_frame(_BULL), age_bars=48)
+    assert aged.age_bars == 48
+    for i in range(len(_BULL)):
+        for d in (+1, -1):
+            assert default.ok(i, d) == aged.ok(i, d), (i, d)
+
+
+def test_rsi_div_factory_exposes_age_param_d48():
+    df = _frame(_BULL)
+    atr = np.full(len(df), 4.0)
+    ctxs = build_gate_contexts(df, atr, ("rsi_div",))
+    assert isinstance(ctxs["rsi_div"], RsiDivCtx)
+    assert ctxs["rsi_div"].age_bars is None          # default D27
+    ctxs2 = build_gate_contexts(df, atr, ("rsi_div",), rsi_age_bars=48)
+    assert ctxs2["rsi_div"].age_bars == 48           # grade D48
+    assert apply_gates(("rsi_div",), ctxs2, 31, +1) is True
+    with pytest.raises(ValueError):                 # guarda D48 (>= 2)
+        RsiDivCtx(df, age_bars=1)
+
+
 #-- gate ma_cross --------------------------------------------------------------
 class _FakeMaBuilder:
     """Duck-type do FeatureBuilder p/ isolar MaCrossCtx (D28)."""

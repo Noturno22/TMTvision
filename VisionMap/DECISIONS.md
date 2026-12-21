@@ -1550,3 +1550,118 @@ acrescenta ao par default (os trades que ele bloqueia dentro de
 **Escopo:** NADA muda no default/vivo/EA. D44 permanece: `diag_reject`
 = candidato KEEP utilizavel ISOLADO (`--heur-gate diag_reject` sob
 pedido), fora do default; wiring no combo testado e rejeitado aqui.
+
+---
+
+## D48 - Amend D27 (`rsi_div`): grade de calibracao janela de idade do par (pre-registrada ANTES dos runs)
+
+**Data:** 2026-12-21 - **Status:** amend do D27 (gatilho do proprio D27:
+"se ao fim dos 7 gates o `rsi_div` importar, retomar com amend em D27
+(parametro calibravel + grade)" - os 7 gates terminaram, `ote` fechado em
+D46, e o usuario pediu o fechamento: "rsi_div aguardando sua decisao".
+Este amend NAO muda a definicao minima no default (age_bars ausente =
+comportamento D27 identico), so registra a grade calibravel que o D27
+deixou em aberto - espelho exato do D45 p/ `ote`)
+
+**Contexto:** `rsi_div` ficou INCONCLUSIVO em 2026-12-18 (D27: n=42 <
+50, PF 1.87, netR +21.26 vs baseline 169/1.21/+24.22, maxDD 6.58, WR
+42.9%; gargalo = exigir divergencia no par MAIS RECENTE - um par
+divergente pouco mais antigo nao vale; qualidade dos mantidos alta, porem
+netR 2.96R abaixo da baseline e o proprio D27 anotou "mesmo com n >= 50 o
+KEEP reprovaria no netR"). Relaxar a recencia e o unico eixo que aumenta
+n E puxa o netR de volta para cima: no limite (janela infinita) o gated
+converge para a baseline (n=169/PF 1.21/netR +24.22), entao entre o
+default e o limite pode existir config que passe os 4 criterios D24 - ou
+uma conclusiva que reprova = DROP honesto.
+
+**Parametro calibravel:** `age_bars` = janela de idade do par de pivos:
+o gate procura o par mais recente CONFIRMADO (`pos+2 <= i`) cujo piv novo
+`p2` esteja a <= `age_bars` barras de `i` e DIVERGIR a favor; sem janela
+(default) = so o par mais recente (D27, inalterado byte-a-byte). Pares
+nao divergentes sao pulados (dentro da janela); `p1 < 14` encerra a
+busca (pares mais antigos tem p1 ainda menor). Monotonico: janelas
+maiores contem as menores (n nunca cai). Causal: todo p2 <= i-2.
+Idade medida de `p2` (a propria div) ate `i`.
+
+**Grade pre-registrada (3 runs, alivio crescente; harness D24 congelado:
+M15 `dataset/XAUUSD_M15.csv`, `zonemap_ref` (default), spread 0.20,
+fonte all, baseline R1 pura do MESMO run):**
+
+| Run | `age_bars` | Alivio |
+|---|---|---|
+| G0 (default D27, conhecido) | nenhum (só par mais recente) | nenhum - INCONC n=42 (2026-12-18) |
+| G1 | 48 barras (12h) | pequeno - ~2-4 pares M15 na janela |
+| G2 | 96 barras (24h) | medio |
+| G3 | 192 barras (48h) | grande |
+
+**Regra de decisao (espelho D45/§8, anti-cherry-picking):** rodar G1; se
+`n_trades >= 50` (conclusivo) -> veredito = criterio D24 desse run e
+**PARA** (G1 = alivio mais conservador). Senao rodar G2; idem. Senao G3.
+Se nenhum dos 3 atingir n >= 50 -> segue **INCONCLUSIVO** (nao fecha como
+DROP/KEEP - honestidade §2). Config conclusiva que falhar qualquer
+criterio KEEP (netR >= baseline, PF >= baseline, n >= 50, maxDD <= 1.2x
+baseline) -> **DROP**.
+
+**Escopo do codigo (ferramenta, minha stream):** `RsiDivCtx(age_bars=)`
++ `build_gate_contexts(rsi_age_bars=)` + CLI `--rsi-age` no
+`sweep_gates` (mesmo precedente do `--ote-band/--ote-leg` do D45 e do
+`--diag-reject-min` do D42); nada de default/vivo/EA muda com este amend.
+
+**Alternativas rejeitadas (para a grade):**
+- X contagem de pares `k` (ultimos k pares): sem bound de idade - o
+  k-esimo par pode ser arbitrariamente antigo (mesmo defeito "preso numa
+  div antiga" rejeitado no D27);
+- X qualquer par divergente da historia: rejeitado no D27;
+- X nao-estrito (`<=`/`>=`): igualdade de extremos e rara -> alivio ~0,
+  nao tira n de 42;
+- X RSI period {9, 21}: nao direcional em n e mexe no port Wilder-14
+  congelado no D27;
+- X exigir sobrecompra/sobrevenda no 2o piv: criterio extra nao pedido
+  no §5 (rejeitado no D27).
+
+**Fora deste amend:** veredito do `rsi_div` so depois dos runs (entrada
+proxima, D49+).
+
+---
+
+## D49 - Veredito `rsi_div` (D27 + grade D48): KEEP - fecha INCONC de 2026-12-18
+
+**Data:** 2026-12-21 - **Status:** veredito (grade D48 pre-registrada +
+1 run conclusivo; criterio D24 congelado, MESMO harness: M15
+`dataset/XAUUSD_M15.csv`, zonemap_ref, spread 0.20, fonte all, 33.691
+barras, baseline R1 pura 209 / PF 1.14 / netR +19.46 / maxDD 21.62)
+
+**Decisao:** `rsi_div` = **KEEP** com a janela de idade `age_bars=48`
+(12h). Fim do ciclo do gate 5: INCONCLUSIVO (D27, 2026-12-18, n=42) ->
+grade de idade pre-registrada (D48) -> **KEEP** (este).
+
+**Run G1 (alivio mais conservador da grade D48: age_bars=48): CONCLUSIVO
+n = 142 >= 50** -> regra D48 para aqui (G2=96 e G3=192 NAO rodados -
+anti-cherry-picking).
+
+| Metrica | R1 pura (baseline) | R1+rsi_div age=48 |
+|---|---|---|
+| N trades | 209 | 142 |
+| Win rate | 33.0% | 35.2% |
+| PF (R) | 1.14 | 1.29 |
+| netR (liquido) | +19.46 | **+27.47** |
+| Max drawdown (R) | 21.62 | 12.53 |
+| Expectativa (R/trade) | 0.093 | 0.193 |
+
+Todos os 4 criterios D24 passam: n 142 >= 50; PF 1.29 >= 1.14; netR
++27.47 >= +19.46; maxDD 12.53 <= 25.94 (1.2x). O default D27 (so o par
+mais recente) continua registrado como INCONC no relatorio de 2026-12-18
+(n=42) - o KEEP e da CONFIG CALIBRADA age=48. Custo: o gated abre 67
+trades a menos que a baseline e ainda assim entrega +8R a mais (WR e
+expectativa sobem; maxDD cai 42%).
+
+**Escopo:** ferramenta, minha stream - `RsiDivCtx(age_bars)` +
+`build_gate_contexts(rsi_age_bars)` + CLI `--rsi-age` (D48). NADA de
+default/vivo/EA muda: `DEFAULT_HEUR_GATES` segue `("ma_cross","ltf")`
+(D36). `rsi_div` entra como gate utilizavel SOB PEDIDO
+(`--gate rsi_div --rsi-age 48`), mesmo precedente do `diag_reject@0.95`
+isolado do D44. Combo `ma_cross,ltf,rsi_div` NAO foi sweepado (só com
+pedido - mesmo caminho do D47).
+
+**Evidencia:** `Docs/status/SWEEP-GATES-rsi_div_g1_age48-20261221.md`
++ nota no relatorio antigo `SWEEP-GATES-rsi_div-20261218.md`.

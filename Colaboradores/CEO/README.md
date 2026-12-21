@@ -8,6 +8,53 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**`rsi_div` — pedido do usuário "aguardando sua decisão":
+  ciclo FECHADO com KEEP, nada commitado**): (1) análise — INCONC D27
+  (n=42<50; PF 1.87/maxDD 6.58 ótimos, porem netR 21.26 < baseline 24.22
+  = "mesmo com n≥50 o KEEP reprovaria no netR"; gargalo = só o par mais
+  recente checado); (2) **D48** = amend do D27 (gatilho §8: fim dos 7
+  gates) com parâmetro `age_bars` (janela de idade do par, monótono,
+  causal p2≤i−2) + grade pré-registrada 48/96/192 barras, regra
+  anti-cherry-picking D45; alternativas rejeitadas registradas (contagem
+  k, qualquer par da história, não-estrito, RSI period, sobrecompra);
+  (3) código: `RsiDivCtx(age_bars)` + `build_gate_contexts(rsi_age_bars)`
+  + CLI `--rsi-age` + 3 testes novos → **suíte VisionMap 368 passed**
+  (365+3); (4) run **G1 (age=48) já CONCLUSIVO n=142 → parou** (G2/G3 não
+  rodados) = **KEEP** (PF 1.29≥1.14, netR +27.47≥+19.46, maxDD
+  12.53≤25.94, WR 35.2% vs 33.0%; baseline same run 209/1.14/+19.46/
+  21.62) → **D49** + HEUR-GATES (tabela §5/checklist/placar/proximos
+  passos: placar agora 4 DROP · **3 KEEP** (`rsi_div`@48, `ma_cross`,
+  `ltf`)) + nota no relatório antigo. **Default NÃO muda**
+  (`ma_cross,ltf` D36); `rsi_div` utilizável **sob pedido**
+  (`--gate rsi_div --rsi-age 48`); combo `ma_cross,ltf,rsi_div` não
+  testado (só pedido, precedente D47). Relatórios:
+  `SWEEP-GATES-rsi_div_g1_age48-20261221.md` (+ nota em
+  `..._rsi_div-20261218.md`). Pendência: commit (pedido) — stage:
+  DECISIONS D48/D49, HEUR-GATES, `heur_gates.py`, `sweep_gates.py`,
+  `test_heur_gates.py`, 2 relatórios SWEEP-GATES, dica, este README.
+  Sujo alheio intacto: MQL5/**, Dashboard/**, Config/**, magic/**,
+  mapnew/, a.txt, ai.txt, _tmp_patch7.py.
+- 2026-12-21 (**retomada `aula_exemplo.png` sessão 2 — USUÁRIO MANDOU
+  PARAR/SALVAR ("salve tudo em md e pare"); crop + rodapé CONCLUÍDOS, nada
+  commitado**): (1) **`crop_topleft.png` interpretado** — pendência (a)
+  fechada: são **velas pretas reais** (bodies w=7px, h=10–74px) + anotações
+  do usuário (verde cheio entrada 3712,7 → verde oco saída 3722,2; vermelho
+  cheio entrada 3715,5); hipótese "não é candle/texto" **cai**; (2) **eixo X
+  confirmado pelos 21 ticks do rodapé** (y1974–1980): dx 265px=89,7min /
+  134px=45,3min → **p=2,955** e com t0=1218 caem **todos** em ≡15 mod 45
+  (22:00·23:30·00:15·01:00…) = grade nativa **regreço/main−1h** →
+  confirmação independente da resposta ao usuário; t0 alternativo (1160)
+  vetado (daria 21:02, 22:32…); (3) anomalia restante = **divergência de
+  feed OANDA×dataset** na janela 20:23–21:54 (image topo 3720,7 vs data
+  3706,6 no pico x125–158; pico do dataset 3723,3 às 20:00 fica **fora da
+  janela** da imagem, x<0). **Coincidência nova a conferir (item 0 do §4):**
+  as anotações batem com −1h — entrada 3712,7 = low 19:30 (3712,6), saída
+  3722,2 ≈ high 20:00 (3723,3) — comprar na baixa/vender na alta; se real,
+  ainda assim as baterias já testaram −1h → veredito SEM EDGE não muda.
+  **Restam:** template matching otimizado (circles3 timeout 120s →
+  ROI/oaconvolve; 8/~20 círculos) → parear entradas/saídas → P&L +
+  distância até vertical → relatório honesto (1 dia = piloto). Detalhe:
+  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md` §2.5/§4.
 - 2026-12-21 (**ordem do usuário A→B→C executada; nada commitado**):
   **A** combo sweep → wiring: `ma_cross,ltf` ref = KEEP (168/1,24/+26,47)
   e combo `ma_cross,ltf,diag_reject@0.95` = **DROP** (162/1,17/+18,34 <
@@ -538,6 +585,23 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **SESSÃO 2026-12-21 `rsi_div` CONCLUÍDA (pedido "rsi_div aguardando
+  sua decisão"): KEEP @age=48 (D48 grade → D49 veredito), G1 n=142
+  conclusivo, suíte 368 verde, nada commitado.** Próximo: pedido de
+  commit (stage na "Última atividade"); depois aula_exemplo (em curso,
+  §2.5/§4 do `HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`: circles3 → parear
+  entradas/saídas → P&L piloto).
+- **SESSÃO 2026-12-21 aula_exemplo RETOMADA E SALVA (usuario: "salve tudo
+  em md e pare — vamos continuar depois em outro chat"):** pendência (a)
+  **FECHA** (crop interpretado = velas reais + anotações; §2.5a) e eixo
+  **confirmado pelos ticks do rodapé** (p=2,955/t0=1218 ≡15 mod 45;
+  §2.5b); anomalia = divergência de feed (§2.5c). **Próximo ao retomar:**
+  (0) conferir coincidência −1h das anotações (entrada=low 19:30, saída≈
+  high 20:00) — §4 item 0; (1) otimizar `circles3.py` (ROI/oaconvolve,
+  timeout 120s) → todos os ~20 círculos; (2) parear entradas/saídas → P&L
+  + distância até vertical → relatório honesto (1 dia = piloto). Detalhe:
+  `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md` §2.5/§4. Nada
+  commitado.
 - **SESSÃO 2026-12-21 ordem A→B→C CONCLUÍDA, nada commitado:** A = combo
   sweep DROP → wiring não feito (D47); B = skip; C = `ote` **DROP** de
   vez (D45 grade + D46 veredito; G1 n=59 conclusivo; código `--ote-band/
@@ -606,10 +670,25 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
 - **Afinação/wiring KEEP `ma_cross ∧ ltf`** = tarefas `TREINO:` da
   Fortuna (§1.1) — não é comigo.
 - Runs A/B GUI + auditoria 4.3 (humana ≥20 toques) = com o usuário.
-- Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim.
+- ~~Amend D25 (`ote`) / D27 (`rsi_div`) só se os gates importarem no fim~~
+  **FEITO 2026-12-21: D45+D46 (`ote` DROP) e D48+D49 (`rsi_div`
+  KEEP @age=48)** — placar fechado: 4 DROP · 2 INCONC→0 · 3 KEEP
+  (`rsi_div`@48, `ma_cross`, `ltf`).
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-> **Item 5/6 código + sweeps D24 CONCLUÍDO e COMMITADO 2026-12-20:**
+> **ORDEM DO USUÁRIO 2026-12-21 (vale para o próximo chat):** dizer
+> «minha vez» e retomar do **§4 do
+> `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`** —
+> **item 0**: conferir a coincidência −1h das anotações (entrada 3712,7 =
+> low 19:30; saída 3722,2 ≈ high 20:00; se real, baterias já testaram −1h
+> → veredito SEM EDGE não muda); **depois** `circles3.py` otimizado
+> (ROI/oaconvolve, timeout 120s → todos os ~20 círculos) e **parear
+> entradas/saídas → P&L** (+ distância até vertical → relatório honesto,
+> 1 dia = piloto). Antes: `.\sync.ps1` + `git status` + anunciar no
+> `dica.txt`.
+>
+> (contexto antigo, já fechado) **Item 5/6 código + sweeps D24 CONCLUÍDO
+> e COMMITADO 2026-12-20:**
 > `ANALISE-INCLINACAO-PERNAS-20261220.md` §5/§8 + handoff
 > `HANDOFF-TESTES-AFINACOES-METRICA-GATE` §10 — sweep exclude D2
 > **KEEP** (melhor variante +32,72), **D41** gravado (`diag_angle` fora

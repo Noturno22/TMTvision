@@ -503,13 +503,25 @@ class RsiDivCtx:
     vendorado de `boom/decision.py::rsi`. `zone`/`level` ignorados
     (propriedade de mercado, como `liq_sweep`). Pré-computa pivôs e RSI
     1× por run — NUNCA por barra.
+
+    `age_bars` (D48, amend do D27): janela de idade do par em barras M15.
+    Com janela, o gate varre os pares confirmados do mais recente para o
+    mais antigo e passa no primeiro cujo `p2` tenha `i - p2 <= age_bars`
+    e divergir a favor (pares não divergentes são pulados; `p1 < period`
+    encerra — pares mais antigos têm p1 ainda menor). Sem janela
+    (default, D27 inalterado) = só o par mais recente é checado.
     """
 
-    def __init__(self, m15: pd.DataFrame, *, period: int = RSI_PERIOD):
+    def __init__(self, m15: pd.DataFrame, *, period: int = RSI_PERIOD,
+                 age_bars: int | None = None):
+        if age_bars is not None and int(age_bars) < 2:
+            raise ValueError(
+                "age_bars deve ser >= 2 barras (p2 <= i-2; D48)")
         highs = m15["high"].to_numpy(dtype=float)
         lows = m15["low"].to_numpy(dtype=float)
         closes = m15["close"].to_numpy(dtype=float)
         self.period = int(period)
+        self.age_bars = None if age_bars is None else int(age_bars)
         self.rsi = rsi_series(closes, self.period)
         pos_h, lvl_h, pos_l, lvl_l = pivots_2_2(highs, lows)
         self.pos = {+1: pos_l, -1: pos_h}
@@ -517,13 +529,17 @@ class RsiDivCtx:
         self.n = len(m15)
 
     def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
-        """True se o par mais recente de pivôs confirmados diverge a favor.
+        """True se um par confirmado de pivôs diverge a favor (D48).
 
         - LONG (+1): pivot lows, `low[p2] < low[p1]` ∧ `rsi[p2] > rsi[p1]`;
         - SHORT (-1): pivot highs, `high[p2] > high[p1]` ∧
           `rsi[p2] < rsi[p1]` (estrito dos dois lados);
-        - par = dois pivôs do lado mais recentes com `pos+2 <= i`; sem
-          par ou com RSI placeholder no pivô anterior → gate fechado.
+        - par = dois pivôs do lado com `pos+2 <= i`; sem par ou com RSI
+          placeholder no pivô anterior → gate fechado;
+        - `age_bars=None` (D27): só o par mais recente (j = c);
+        - `age_bars=N` (D48): pares `j = c, c-1, ...` com `i - pos[j] <=
+          N`, do mais recente para o mais antigo, no primeiro divergente;
+          nenhum na janela → fechado.
         """
         if direction not in (1, -1):
             return False
@@ -533,14 +549,25 @@ class RsiDivCtx:
         c = int(np.searchsorted(pos, i - PIVOT_K, side="right")) - 1
         if c < 1:
             return False
-        p1, p2 = int(pos[c - 1]), int(pos[c])
-        if p1 < self.period:      # RSI real nos dois (fallback 50.0 fora)
-            return False
-        l1, l2 = float(lvl[c - 1]), float(lvl[c])
-        r1, r2 = float(self.rsi[p1]), float(self.rsi[p2])
-        if direction > 0:
-            return l2 < l1 and r2 > r1
-        return l2 > l1 and r2 < r1
+        if self.age_bars is None:
+            js = (c,)
+        else:
+            js = tuple(j for j in range(c, 0, -1)
+                       if i - int(pos[j]) <= self.age_bars)
+        for j in js:
+            p1, p2 = int(pos[j - 1]), int(pos[j])
+            if p1 < self.period:  # RSI real nos dois (50.0 fora); pares
+                break             # mais antigos têm p1 ainda menor (D48)
+            l1, l2 = float(lvl[j - 1]), float(lvl[j])
+            r1, r2 = float(self.rsi[p1]), float(self.rsi[p2])
+            if direction > 0:
+                if l2 < l1 and r2 > r1:
+                    return True
+            elif l2 > l1 and r2 < r1:
+                return True
+            if self.age_bars is None:
+                return False      # D27: só o par mais recente conta
+        return False
 
 
 def _gate_rsi_div(ctx: RsiDivCtx, i: int, direction: int,
@@ -818,7 +845,8 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         diag_reject_min: float = DIAG_REJECT_MIN,
                         ote_min_retr: float = OTE_MIN_RETR,
                         ote_max_retr: float = OTE_MAX_RETR,
-                        ote_min_leg_atr: float = OTE_MIN_LEG_ATR) -> dict:
+                        ote_min_leg_atr: float = OTE_MIN_LEG_ATR,
+                        rsi_age_bars: int | None = None) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
@@ -837,6 +865,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     `ote_min_retr`/`ote_max_retr`/`ote_min_leg_atr`: banda OTE e perna
     mínima do gate `ote` (D25 default 0.618/0.79/1.0; grade de
     calibração banda × perna pré-registrada em D45 — só o sweep usa).
+    `rsi_age_bars`: janela de idade do par do gate `rsi_div` (D27 default
+    None = só o par mais recente; grade de calibração pré-registrada em
+    D48 = 48/96/192 barras — só o sweep usa).
     """
     ctxs: dict = {}
     for name in gates:
@@ -857,7 +888,7 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
         elif name == "ob_fvg":
             ctxs[name] = ObFvgCtx(m15, atr)
         elif name == "rsi_div":
-            ctxs[name] = RsiDivCtx(m15)
+            ctxs[name] = RsiDivCtx(m15, age_bars=rsi_age_bars)
         elif name == "ma_cross":
             if builder is None:
                 raise ValueError(

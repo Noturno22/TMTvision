@@ -126,6 +126,8 @@ def render_report(gate: str, base, gated, verdict: str, reasons: list[str],
         lines.insert(3, f"> Parametros diag_reject: {meta['diag_reject']}")
     if meta.get("ote") is not None:
         lines.insert(3, f"> Parametros ote: {meta['ote']}")
+    if meta.get("rsi_div") is not None:
+        lines.insert(3, f"> Parametros rsi_div: {meta['rsi_div']}")
     return "\n".join(lines) + "\n"
 
 
@@ -206,6 +208,10 @@ def main(argv=None) -> int:
     ap.add_argument("--ote-leg", type=float, default=None,
                     help="gate ote: perna minima em ATR (default D25 1.0; "
                          "grade D45 testa 0.75)")
+    ap.add_argument("--rsi-age", type=int, default=None,
+                    help="gate rsi_div: janela de idade do par em barras "
+                         "M15 (default D27 = so o par mais recente; "
+                         "grade D48 usa 48/96/192)")
     ap.add_argument("--calibrate", action="store_true",
                     help="grade §8: janela 2..6 x sep {0.5,0.25} no mesmo run")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
@@ -256,6 +262,13 @@ def main(argv=None) -> int:
         if not (args.ote_leg > 0):
             ap.error("--ote-leg deve ser > 0 (ATR)")
         ote_min_leg = float(args.ote_leg)
+    # janela de idade do par do `rsi_div` (D48): grade pre-registrada
+    # 48/96/192; default None = comportamento D27 (par mais recente).
+    if args.rsi_age is not None:
+        if "rsi_div" not in gates:
+            ap.error("--rsi-age só faz sentido com --gate ... rsi_div")
+        if args.rsi_age < 2:
+            ap.error("--rsi-age deve ser >= 2 barras (p2 <= i-2; D48)")
 
     import pandas as pd
 
@@ -307,7 +320,8 @@ def main(argv=None) -> int:
                                    diag_reject_min=args.diag_reject_min,
                                    ote_min_retr=ote_min_retr,
                                    ote_max_retr=ote_max_retr,
-                                   ote_min_leg_atr=ote_min_leg)
+                                   ote_min_leg_atr=ote_min_leg,
+                                   rsi_age_bars=args.rsi_age)
         sigs = gen_mode_heuristic(m15, source, atr, builder,
                                   gates=gates, gate_ctxs=ctxs)
         if args.source != "all":
@@ -337,6 +351,9 @@ def main(argv=None) -> int:
     if "ote" in gates:
         meta["ote"] = (f"band=[{ote_min_retr}, {ote_max_retr}] "
                        f"leg={ote_min_leg}xATR (D45)")
+    if "rsi_div" in gates and args.rsi_age is not None:
+        meta["rsi_div"] = (f"age={args.rsi_age} barras (D48) | "
+                           "default = so o par mais recente (D27)")
 
     if args.calibrate:
         # ordem da grade: default primeiro; alívio crescente p/ achar a

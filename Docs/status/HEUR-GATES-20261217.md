@@ -41,7 +41,7 @@
 | 2 | `sr_strength` | **DROP** | 60 | 0.70 | −14.26 | `SWEEP-GATES-sr_strength-20261218.md` |
 | 3 | `ote` | **DROP** (fecha INCONC; D45+D46) | 59 (grade G1) | 0.98 | −0.71 | `SWEEP-GATES-ote-20261218.md` (INCONC) + `SWEEP-GATES-ote_g1_band050-20261221.md` (**D46**) |
 | 4 | `ob_fvg` | **DROP** | 135 | 1.13 | +11.94 | `SWEEP-GATES-ob_fvg-20261218.md` |
-| 5 | `rsi_div` | **INCONCLUSIVO** | 42 | 1.87 | +21.26 | `SWEEP-GATES-rsi_div-20261218.md` |
+| 5 | `rsi_div` | **KEEP @age=48 (fecha INCONC; D48+D49)** | 142 (grade G1; default 42 inconc) | 1.29 | +27.47 | `SWEEP-GATES-rsi_div-20261218.md` (INCONC, D27) + `SWEEP-GATES-rsi_div_g1_age48-20261221.md` (**D49**) |
 | 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
 | 7 | `ltf` | **KEEP** | 173 | 1.09 | +10.46 | `SWEEP-GATES-ltf-20261218.md` |
 | 8 | `diag_reject` | **KEEP @0.95 (grade alta; default 0.5 inerte = D43)** | 1040 (M5) / 216 (M15) | 1.07 (M5) / 1.23 (M15) | +60.70 (M5) / +33.76 (M15) | `SWEEP-GATES-diag_reject_{p50,p65,p80,m15_p80}-20261221.md` (D43) + `{p90,p95,m15_p95}-20261221.md` (**D44**) |
@@ -115,7 +115,7 @@
 - Sem calibração sancionada (só `liq_sweep` tem grade §8; default já é
   conclusivo).
 
-### 5. `rsi_div` — INCONCLUSIVO (2026-12-18)
+### 5. `rsi_div` — KEEP @age=48 (fecha INCONC; D48+D49, 2026-12-21)
 
 - Definição mínima (D27, registrada ANTES do código — §8 do handoff):
   port do RSI-14 Wilder de `boom/decision.py::rsi:18-41`
@@ -131,9 +131,22 @@
   2.96R abaixo da baseline; **mesmo com n ≥ 50 o KEEP reprovaria no
   netR**. Gargalo = exigir divergência no par mais recente (par
   divergente antigo não vale).
-- Sem calibração sancionada (só `liq_sweep` tem grade §8; D27 não
+- ~~Sem calibração sancionada (só `liq_sweep` tem grade §8; D27 não
   congelou parâmetro calibrável — como o D25). Se ao fim dos 7 gates
-  este gate importar: amend em D27 (parâmetro + grade) antes de rerodar.
+  este gate importar: amend em D27 (parâmetro + grade) antes de rerodar.~~
+- **UPDATE 2026-12-21 (D48 grade → D49): KEEP com `age_bars=48`.** O
+  gatilho do §8 disparou (7 gates fim + pedido do usuário). Grade de
+  janela de idade do par pré-registrada em **D48** (48/96/192 barras,
+  regra anti-cherry-picking do D45: para na 1ª conclusiva n ≥ 50). Run
+  **G1 (48 barras = 12h) já CONCLUSIVO n=142** → G2/G3 não rodados:
+  PF 1.29 ≥ 1.14, netR **+27.47** ≥ +19.46, maxDD 12.53 ≤ 25.94 (1.2×),
+  WR 35.2% vs 33.0% = **KEEP em todos os critérios D24** (baseline do
+  run: 209 / 1.14 / +19.46 / 21.62, 33.691 barras). Relatório:
+  `SWEEP-GATES-rsi_div_g1_age48-20261221.md`. Escopo: gate utilizável
+  **SOB PEDIDO** (`--gate rsi_div --rsi-age 48`), `DEFAULT_HEUR_GATES`
+  segue `("ma_cross","ltf")` (D36); combo `ma_cross,ltf,rsi_div` não
+  testado (só com pedido — precedente D47). Código: `RsiDivCtx(age_bars)`
+  + `build_gate_contexts(rsi_age_bars)` + CLI `--rsi-age`.
 
 ### 6. `ma_cross` — KEEP (2026-12-18)
 
@@ -242,16 +255,18 @@ pedido (D44). Relatórios: `SWEEP-GATES-ma_cross_ltf-20261221-combo.md`
 | `pos+2 ≤ j ≤ i` | ✅ invariante em `find_sweep_events` | n/a | ✅ confirmação do pivô final em `OteCtx.ok` | ✅ 3ª barra do FVG (`k+2 ≤ i`) + confirmação do pivô OB em `ObFvgCtx.ok` | ✅ par de pivôs com `pos+2 ≤ i` em `RsiDivCtx.ok` | n/a (sem pivôs; frescor = última troca de estado ≤ i, pré-computada) | n/a (sem pivôs; causalidade = M5 só via fecho `time+5min ≤ m15_close`, pré-computado) |
 | Subconjunto R1 | ✅ teste + assert no `sweep_gates.py` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ teste + assert no `sweep_gates.py` |
 | Suíte verde | ✅ 132 passed | ✅ 132 passed | ✅ 141 passed (150 com testes de outras sessões) | ✅ 160 passed | ✅ 170 passed | ✅ 181 passed | ✅ 214 passed |
-| Sweep com custos | ✅ | ✅ | ✅ (INCONC n=27 → grade D45 G1 conclusiva n=59 → **DROP**, D46) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONCLUSIVO, n=42 < 50) | ✅ (KEEP, n=131 conclusivo) | ✅ (KEEP, n=173 conclusivo) |
-| Veredito registrado | ✅ (D24 + este arquivo) | ✅ | ✅ (D25 + este arquivo) | ✅ (D26 + este arquivo) | ✅ (D27 + este arquivo) | ✅ (D28 + este arquivo) | ✅ (D29 + este arquivo) |
+| Sweep com custos | ✅ | ✅ | ✅ (INCONC n=27 → grade D45 G1 conclusiva n=59 → **DROP**, D46) | ✅ (DROP, n=135 conclusivo) | ✅ (INCONC n=42 (D27) → grade D48 G1 age=48 conclusiva n=142 → **KEEP**, D49) | ✅ (KEEP, n=131 conclusivo) | ✅ (KEEP, n=173 conclusivo) |
+| Veredito registrado | ✅ (D24 + este arquivo) | ✅ | ✅ (D25 + este arquivo) | ✅ (D26 + este arquivo) | ✅ (D27 + D48 + D49 + este arquivo) | ✅ (D28 + este arquivo) | ✅ (D29 + este arquivo) |
 
 ## Próxima ação
 
 **Os 7 gates do plano estão avaliados** (ciclo completo §5 do handoff).
 Placar final: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
 **DROP** (fecha INCONC; D45+D46, 2026-12-21) · 4 `ob_fvg` DROP ·
-5 `rsi_div` INCONC. · 6 `ma_cross` **KEEP** · 7 `ltf` **KEEP** — dois
-gates sobreviveram (`ma_cross`, `ltf`).
+5 `rsi_div` **KEEP @age=48** (fecha INCONC; D48+D49, 2026-12-21) ·
+6 `ma_cross` **KEEP** · 7 `ltf` **KEEP** — três gates sobreviveram
+(`rsi_div` @age=48, `ma_cross`, `ltf`); default segue `ma_cross,ltf`
+(D36), os demais sob pedido.
 
 **Fase 2 concluída (2026-12-19): sweep conjunto `ma_cross,ltf`.**
 `sweep_gates --gate ma_cross,ltf --spread 0.20` (MESMO harness, baseline
@@ -278,10 +293,15 @@ Próximos passos:
 2. Pendências opcionais (só se os gates importarem no fim): grade
    banda × perna mínima com **D25** amendado (`ote`) — ~~pendente~~
    **FEITO 2026-12-21 (D45 grade → D46 DROP)** — e parâmetro + grade
-   com **D27** amendado (`rsi_div`) — segue pendente.
+   com **D27** amendado (`rsi_div`) — ~~segue pendente~~ **FEITO
+   2026-12-21 (D48 grade → D49 KEEP @age=48; G1 n=142 conclusivo,
+   G2/G3 não rodados)**.
 3. Runs A/B pela GUI + auditoria humana 4.3 ficam com o usuário
    (PLANO-VISIONMAP-TUDO §marcos).
 4. ~~Wiring do `diag_reject@0.95` no default~~ — sweep do combo
    `ma_cross,ltf,diag_reject@0.95` **DROP** (D47, 2026-12-21): default
    segue `("ma_cross","ltf")`; `diag_reject` isolado continua candidato
    sob pedido (D44).
+5. `rsi_div` @age=48 = KEEP **sob pedido** (`--gate rsi_div --rsi-age
+   48`); default não muda. Combo `ma_cross,ltf,rsi_div` não testado —
+   sweep só com pedido (precedente D47).

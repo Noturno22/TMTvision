@@ -8,6 +8,28 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-21 (**`aula_exemplo` sessão 4 — 4 diagnósticos do §2.6(d)
+  EXECUTADOS, contradição segue aberta, nada commitado**): script
+  `%TEMP%\opencode\diag4.py`; (i) **fase formal dos ticks (Rayleigh, 20
+  grupos y1974–1978):** t0=1218 → 14,8 min ≡15 mod45 (r=0,997, p≈0), esq
+  (n=6)=15,2 e dir (n=14)=14,6 = **mesma grade das verticais nos dois
+  lados** (com 1157 cairiam ≡0, grade sem verticais; nota: espaçamento
+  múltiplo de 45 min concentra fase p/ qualquer t0 — discrimina a identidade
+  da grade) → **pendência (c) fechada: eixo 1218 em toda a largura**;
+  (ii) **cross-corr envelope×dataset livre ±90 min:** esquerda **s=−61
+  (t0=1157) err 1,52**, penalizado λ=0,02/0,05 → **s=−59** (não é overfit),
+  s=0 → err 8,34; **controle direito s=0 err 2,38** (método válido);
+  (iii) **autocorr bloco Dec15 19:00–21:55 (36 barras): nenhum duplicado
+  fora** (top não-adjacente mad $62,65; mad<2,3 só adjacentes) →
+  **dataset duplicado REFUTADO**; (iv) **`ovl_left.png` interpretado:**
+  verde (t0=1157) abraça as velas, magenta (1218) deslocado. **Status das
+  hipóteses:** A (só preço) enfraquece · B (tempo −1h só na esquerda) =
+  melhor p/ dados mas choca com o eixo · C (comprime o gap) = coincidência
+  forte (+61 ≈ gap 65; fronteira x≈500 ≈ 21:55/23:00) **mas labels lineares
+  sem pulo +65** → não fecha sozinha. **Nada de veredito; SEM EDGE
+  inalterado.** Detalhe: handoff **§2.6f**, §4 item 0 + §5 atualizados.
+  **Próximo:** pergunta do §2.6f (labels×gap) → `circles3` otimizado →
+  parear entradas/saídas → P&L.
 - 2026-12-21 (**`aula_exemplo` sessão 3 — USUÁRIO MANDOU PARAR/SALVAR
   ("sim salve e grave"); item 0 do §4 CONCLUÍDO, nada commitado**): (1)
   **coincidência −1h CONFIRMADA nas anotações** — saída buy (3722,2) e
@@ -604,6 +626,16 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **SESSÃO 2026-12-21 `aula_exemplo` sessão 4 CONCLUÍDA (4 diagnósticos
+  §2.6(d) → §2.6f do handoff), nada commitado:** eixo 1218 formal nos dois
+  lados · cross-corr confirma −61 (penalizado −59) · dataset duplicado
+  refutado · `ovl_left` = verde abraça as velas; contradição **ABERTA**
+  (A enfraquece · B melhor p/ dados × eixo · C não fecha sozinha); veredito
+  SEM EDGE inalterado. **Próximo:** pergunta do §2.6f (por que labels não
+  pulam o gap / por que dir não está −65) → (1) `circles3.py` otimizado
+  (ROI/oaconvolve, timeout 120s) → ~20 círculos → (2) parear entradas/
+  saídas → P&L + distância até vertical → relatório honesto (1 dia =
+  piloto).
 - **SESSÃO 2026-12-21 `rsi_div` CONCLUÍDA (pedido "rsi_div aguardando
   sua decisão"): KEEP @age=48 (D48 grade → D49 veredito), G1 n=142
   conclusivo, suíte 368 verde, nada commitado.** Próximo: pedido de
@@ -614,12 +646,8 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   grave — vamos continuar depois em outro chat"):** item 0 do §4 **FECHA**
   (§2.6 do handoff): −1h real nas anotações + quebra em x≈500 ≈ gap
   diário do dataset; contradição eixo(1218)×velas esquerdas(−1h) aberta,
-  hipóteses A/B/C + 4 diagnósticos no §2.6(d). **Próximo ao retomar:**
-  (0b) 4 diagnósticos §2.6(d) — fase formal dos ticks esq/dir, cross-corr
-  livre ±90min, autocorrelação do bloco dataset 19:00–21:55, interpretar
-  `ovl_left.png`; (1) otimizar `circles3.py` (ROI/oaconvolve, timeout
-  120s) → todos os ~20 círculos; (2) parear entradas/saídas → P&L +
-  distância até vertical → relatório honesto (1 dia = piloto). Detalhe:
+  hipóteses A/B/C + 4 diagnósticos no §2.6(d). ~~Próximo: 4 diagnósticos~~
+  **FEITOS na sessão 4 (§2.6f)** — ver bloco acima. Detalhe:
   `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md` §2.6/§4. Nada
   commitado.
 - **SESSÃO 2026-12-21 ordem A→B→C CONCLUÍDA, nada commitado:** A = combo
@@ -699,14 +727,15 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
 > **ORDEM DO USUÁRIO 2026-12-21 (vale para o próximo chat):** dizer
 > «minha vez» e retomar do **§4 do
 > `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`** —
-> **item 0 FECHADO (§2.6):** −1h real nas anotações/velas esquerdas,
-> eixo continua t0=1218, contradição aberta (hipóteses A/B/C). **Primeiro
-> = 4 diagnósticos do §2.6(d)** (fase dos ticks esq/dir, cross-corr ±90min,
-> autocorrelação do bloco 19:00–21:55, ler `ovl_left.png`); **depois**
-> `circles3.py` otimizado (ROI/oaconvolve, timeout 120s → todos os ~20
-> círculos) e **parear entradas/saídas → P&L** (+ distância até vertical →
-> relatório honesto, 1 dia = piloto). Antes: `.\sync.ps1` + `git status` +
-> anunciar no `dica.txt`.
+> **item 0 FECHADO (§2.6) + 4 diagnósticos FECHADOS (§2.6f):** eixo 1218
+> formal nos dois lados, cross-corr −61 confirmado (penalizado −59),
+> dataset duplicado refutado, `ovl_left` = verde abraça as velas;
+> contradição ABERTA (A/B/C status no §2.6f). **Primeiro = pergunta do
+> §2.6f** (por que os labels não pulam o gap / por que o dado à direita não
+> está −65); **depois** `circles3.py` otimizado (ROI/oaconvolve, timeout
+> 120s → todos os ~20 círculos) e **parear entradas/saídas → P&L**
+> (+ distância até vertical → relatório honesto, 1 dia = piloto). Antes:
+> `.\sync.ps1` + `git status` + anunciar no `dica.txt`.
 >
 > (contexto antigo, já fechado) **Item 5/6 código + sweeps D24 CONCLUÍDO
 > e COMMITADO 2026-12-20:**

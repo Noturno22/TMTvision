@@ -159,12 +159,57 @@ explicada. O veredito SEM EDGE não muda (baterias já testaram −1h).**
   ±90 min com penalidade, esquerda isolada; (iii) checar se o bloco
   dataset 19:00–21:55 duplica/outro bloco (autocorrelação de preço);
   (iv) interpretar `ovl_left.png` (gerado, não lido).
+  → **OS 4 FORAM EXECUTADOS — ver §2.6(f) (retomada sessão 4).**
 
 **(e) Artefatos novos:** `%TEMP%\opencode\ovl_left.png` (overlay verde =
-t0=1157 vs magenta = t0=1218 sobre crop x0–620/y300–760 — **gerado, não
-interpretado**), `left_0_600.png`, `topleft_3x.png`, detecção de ticks
+t0=1157 vs magenta = t0=1218 sobre crop x0–620/y300–760 — **interpretado
+§2.6f(iv)**), `left_0_600.png`, `topleft_3x.png`, detecção de ticks
 (grupos y1974–1978), varredura de gaps do dataset (374 gaps, todos normais:
 fim de semana + break diário).
+
+### 2.6f RETOMADA 2026-12-21 (sessão 4) — 4 diagnósticos EXECUTADOS
+
+Script: `%TEMP%\opencode\diag4.py` (venv; 20 grupos de tick y1974–1978;
+envelope pretos width≤16; dataset 101034 barras 2025-07-18→2026-12-20).
+
+- **(i) Fase formal dos ticks (Rayleigh):** com **t0=1218** → fase média
+  **14,8 min ≡15 mod 45** (r=0,997, p≈0); esquerda x<1600 (n=6) = **15,2**,
+  direita (n=14) = 14,6 → **os dois lados na grade ≡15 = mesma grade das 24
+  verticais**. Com t0=1157 → 43,8 (≈ grade ≡0, onde não há verticais).
+  Cuidado de leitura: o espaçamento dos ticks é múltiplo de 45 min, então
+  **qualquer** t0 concentra fase — o que discrimina é a identidade da grade:
+  só t0=1218 é compatível com as verticais (§2.3). **Pendência do §2.6(c)
+  fechada: eixo t0=1218 em toda a largura, formalmente.**
+- **(ii) Cross-correlação envelope×dataset livre ±90 min:** esquerda x15–460
+  → melhor **s=−61 (t0=1157), err 1,52** (h 1,07 + b 0,45); com **penalidade
+  λ=0,02 e 0,05 → s=−59** (não é overfit de amplitude); s=0 → err 8,34.
+  **Controle direito x460–4790 → s=0 (t0=1218), err 2,38** = método válido.
+  Confirma §2.6(b) por método independente (3º).
+- **(iii) Autocorr do bloco Dec15 19:00–21:55 (36 barras):** melhor match =
+  ele mesmo (corr 1,000); top por mad = janelas adjacentes do mesmo dia
+  (19:05 mad 1,05; 18:55 mad 1,08); **nenhum bloco duplicado fora** — melhor
+  não-adjacente = 2025-09-12 13:15 (corr 0,940 mas **mad $62,65**); mad<2,3
+  só em adjacentes/duplicatas do mesmo dia. **Dataset duplicado = REFUTADO.**
+- **(iv) `ovl_left.png` interpretado:** o envelope **verde (t0=1157) abraça
+  as velas** (top/bot colados no candle); **magenta (t0=1218) deslocado**
+  para fora do candle → confirmação visual: esquerda = −61 min.
+
+**Status das hipóteses após os 4 diagnósticos (contradição segue ABERTA,
+nenhum veredito novo; SEM EDGE inalterado — baterias já testaram −1h):**
+
+- **(A) divergência de feed (só preço)** → **enfraquece**: tempo vence
+  preço (fit livre 1,65 vs 4,37; cross-corr err 1,52 em tempo).
+- **(B) deslocamento de tempo −1h só no trecho esquerdo** → **segue a melhor
+  explicação dos dados** (3 métodos independentes + anotações batem), mas
+  **choca com o eixo** (i): ticks+verticais = 1218 nos dois lados; impossível
+  num gráfico real sem erro de relógio do feed/dataset naquela janela.
+- **(C) gráfico comprime o gap diário** → **coincidência numérica forte**:
+  salto +61 min ≈ gap 65 min; fronteira x≈500: dados esquerdos terminam
+  ≈21:52 ≈ início do gap (21:55), direita começa ≈22:53 ≈ fim (23:00) —
+  **mas** os labels são lineares (ticks ≡15 dos dois lados, sem pulo de +65)
+  e o dado à direita bate com t0=1218 sem offset → **C sozinho não fecha**.
+- **Próxima pergunta da retomada:** por que os labels não pulam o gap (ou por
+  que o dado à direita não está −65) — só depois: `circles3` → P&L.
 
 ## 3. Extração dos círculos (INCOMPLETA — onde parou)
 
@@ -197,7 +242,12 @@ Feito até agora:
    gap diário do dataset); eixo (ticks+verticais) continua t0=1218 →
    **contradição aberta, hipóteses A/B/C no §2.6(d)** — nada de veredito
    novo; baterias já testaram −1h → **veredito SEM EDGE inalterado**.
-   Restam 4 diagnósticos listados no §2.6(d) antes de fechar a questão.
+   ~~Restam 4 diagnósticos listados no §2.6(d) antes de fechar a questão.~~
+   **4 diagnósticos EXECUTADOS (§2.6f, sessão 4):** eixo =1218 formal nos
+   dois lados; cross-corr confirma −61 (penalizado −59); dataset duplicado
+   **refutado**; `ovl_left` = verde abraça as velas. **Contradição segue
+   ABERTA** (A enfraquece · B melhor p/ dados × eixo · C não fecha sozinha)
+   — próxima pergunta no §2.6f; depois `circles3` → P&L.
 1. ~~Ler `%TEMP%\opencode\crop_topleft.png`~~ **FEITO (§2.5a)** — são velas
    reais + anotações; anomalia = divergência de feed (§2.5c).
 2. **Rodar template matching otimizado** (ROI/oaconvolve) para achar **todos**
@@ -217,6 +267,8 @@ Feito até agora:
   `verify.py`, `calib.py`, `calib2.py`, `probe_aula.py`, `probe2..9.py`.
   Sessão 3: fit regional/janelas + gaps do dataset + ticks y1974–1978
   (scripts avulsos no Temp, mesmo padrão `fit2d.py`).
+  Sessão 4: **`diag4.py`** = os 4 diagnósticos §2.6f (fase Rayleigh dos
+  ticks, cross-corr ±90 min com penalidade, autocorr do bloco 19:00–21:55).
 - Círculos: `circles.py`, `circles2.py` (erosão r=2), `circles3.py`
   (template matching — **timeout, precisa otimizar**).
 - Crops: `crop_left.png`, `crop_low.png`, `crop_topleft.png` (**interpretado

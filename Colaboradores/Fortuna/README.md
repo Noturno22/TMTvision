@@ -7,6 +7,17 @@
 - **Status:** ativo nos gates/treino; **MT5 proibido por padrão** — não editar `MQL5/**`, não compilar com MetaEditor, não rodar tester (exceção pontual 2026-12-19: tester MT5 rodado a pedido do usuário e concluído)
 
 ## Última atividade
+- 2026-12-22: **Stops Guard validado no tester headless + MARCO baseline ouro**
+  (`Docs/status/HANDOFF-STOPS-GUARD-20261222.md`): GUI PID 20776 fechada, API
+  reerguida, Run A repetido floor=0 vs 7 (160 inputs espelho, XAUUSDc M15
+  01–18/12, dep 1000 lev 1:1000). **floor=0 (default) = `invalid_stops=0`,
+  152 trades, WR 44.7%, PF 1.39, +156.53 USD, maxDD 62.42, 10m17s** — marco a
+  bater; floor=7 = 0 stops mas +100.70 (137 REJECT, net −36%) → **não
+  promover**. Broker real: point=0.001, digits=3, spread=0.200,
+  stops/freezes_level=0 → piso 7 USD = 7000 points. Build
+  `DC5A94E8FF7BFCA5` 0 errors/0 warnings; PNGs `runA_floor{0,7}_20261222.png`.
+  Próximo: afinar (grade fina do piso 1–6, `InpAIScoreMin`, saída) para chegar
+  até **+200 no mesmo teste** mantendo `invalid_stops=0`, sem OOS ainda.
 - 2026-12-20: **Passo 2 das diagonais CONCLUÍDO** (handoff `Docs/status/HANDOFF-VISIONMAP-DIAGONAIS-PASSO2-20261220.md`, §6 itens 1–9 marcados) — `ref_levels.py` gravado (REF_LEVELS/ROI/TIME_ANCHORS M5/M15/M30, needle M15 antes do M5), 3 testes novos + fix da janela de `test_render_overlay_label_offset`, suíte 305 passed, CLI 3/3 rate=1.0 passed=True, `test_fit.py` re-rodado OK, zonemaps `zonemap_diagonais_m{5,15,30}.json` + touch_audit (13/16/17 toques).
 - 2026-12-20: **Parte 2** — `Docs/status/ANALISE-BANCA-100USD-20261219.md` (N0–N3 = marcos de patrimônio; sizing por saldo, gargalo de margem, regras propostas). Só análise.
 - 2026-12-18: sync com `origin/TMTvision` (HEAD `86d1ea0`, upstream configurado); `build-ea.ps1` corrigido (aspas em `/compile:` e `/log:`); build com log novo: 0 errors, 0 warnings, `.ex5` publicado nos 2 destinos do terminal. **Trabalho MQL5 congelado** — decisão do usuário em 18/12 (AGENTS.md §1.1).

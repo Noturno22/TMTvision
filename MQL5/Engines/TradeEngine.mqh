@@ -33,9 +33,10 @@ private:
    int    m_atrHandle;
    double m_atrNow;             // ATR cached for the current manage pass
    bool   m_manageEnabled;      // false while BOOM waits for the scalp TP
-   CGannMap *m_gannMap;         // optional: TP snap onto map lines
-   bool   m_snapTP;
-   bool   m_paperMode;
+    CGannMap *m_gannMap;         // optional: TP snap onto map lines
+    bool   m_snapTP;
+    bool   m_paperMode;
+   double m_minRiskPriceFloor;  // 0 = off
 
 public:
    //+------------------------------------------------------------------+
@@ -53,10 +54,11 @@ public:
        m_atrHandle          = INVALID_HANDLE;
        m_atrNow             = 0.0;
        m_manageEnabled      = true;
-      m_gannMap            = NULL;
-      m_snapTP             = false;
-      m_paperMode          = false;
-   }
+       m_gannMap            = NULL;
+       m_snapTP             = false;
+       m_paperMode          = false;
+       m_minRiskPriceFloor  = 0.0;
+    }
    
    //+------------------------------------------------------------------+
    //| Destructor                                                       |
@@ -70,9 +72,108 @@ public:
       }
    }
    
-   //+------------------------------------------------------------------+
-   //| Set trade management parameters                                  |
-   //+------------------------------------------------------------------+
+     //+------------------------------------------------------------------+
+     //| Ajusta SL/TP ao stop/freeze level do simbolo antes do OrderSend. |
+     //| Deve ser chamado ANTES do Approve para o risco usar a distancia  |
+     //| real que sera enviada ao servidor.                               |
+     //| Com piso de risco ativo, retorna false e rejeita o sinal se o SL |
+     //| inverter direcao / ficar absurdo ou o risco ficar abaixo do piso.|
+     //+------------------------------------------------------------------+
+     bool NormalizeStops(TradeSignal &signal) const
+     {
+        if(signal.type != SIGNAL_BUY && signal.type != SIGNAL_SELL)
+           return true;
+        
+        const int digits = (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS);
+        const double point = SymbolInfoDouble(m_symbol, SYMBOL_POINT);
+        const long stops = SymbolInfoInteger(m_symbol, SYMBOL_TRADE_STOPS_LEVEL);
+        const long freeze = SymbolInfoInteger(m_symbol, SYMBOL_TRADE_FREEZE_LEVEL);
+        const long minDist = (stops > freeze) ? stops : freeze;
+        const double buffer = ((minDist > 0) ? (double)minDist * point : 0.0) + point;
+        const double bid = SymbolInfoDouble(m_symbol, SYMBOL_BID);
+        const double ask = SymbolInfoDouble(m_symbol, SYMBOL_ASK);
+        if(point <= 0.0 || bid <= 0.0 || ask <= 0.0)
+           return true;
+        
+        double sl = NormalizeDouble(signal.stopLoss, digits);
+        double tp = NormalizeDouble(signal.takeProfit, digits);
+        const double origSL = sl;
+        const double origTP = tp;
+        
+        if(signal.type == SIGNAL_BUY)
+        {
+           if(sl > 0.0 && sl > bid - buffer)
+              sl = NormalizeDouble(bid - buffer, digits);
+           if(tp > 0.0 && tp < bid + buffer)
+              tp = NormalizeDouble(bid + buffer, digits);
+        }
+        else
+        {
+           if(sl > 0.0 && sl < ask + buffer)
+              sl = NormalizeDouble(ask + buffer, digits);
+           if(tp > 0.0 && tp > ask - buffer)
+              tp = NormalizeDouble(ask - buffer, digits);
+        }
+        
+        if(sl != origSL || tp != origTP)
+        {
+           Print("[TradeEngine] stops normalized (", EnumToString(signal.type),
+                 ") SL ", DoubleToString(origSL, digits), "->", DoubleToString(sl, digits),
+                 " TP ", DoubleToString(origTP, digits), "->", DoubleToString(tp, digits),
+                 " minDist=", minDist, " points");
+           signal.stopLoss = sl;
+           signal.takeProfit = tp;
+        }
+        
+        if(m_minRiskPriceFloor > 0.0)
+        {
+           const double entryRef = (signal.type == SIGNAL_BUY) ? ask : bid;
+           string reason = "";
+           if(!MathIsValidNumber(sl) || sl <= 0.0)
+              reason = "SL ausente ou invalido";
+           else if((signal.type == SIGNAL_BUY && sl >= entryRef)
+                || (signal.type == SIGNAL_SELL && sl <= entryRef))
+              reason = "SL inverte direcao vs preco de execucao";
+           else if(tp > 0.0 && ((signal.type == SIGNAL_BUY && tp <= entryRef)
+                             || (signal.type == SIGNAL_SELL && tp >= entryRef)))
+              reason = "TP inverte direcao vs preco de execucao";
+           else if(MathMin(MathAbs(signal.entryPrice - sl), MathAbs(entryRef - sl)) < m_minRiskPriceFloor)
+              reason = "risco |entry-sl| abaixo do piso";
+           
+           if(reason != "")
+           {
+              Print("[TradeEngine] stops REJECT (", EnumToString(signal.type),
+                    ") reason=", reason, " floor=", DoubleToString(m_minRiskPriceFloor, digits),
+                    " ", StopsDiag(signal.stopLoss, signal.takeProfit, sl, tp,
+                                  digits, point, bid, ask, stops, freeze));
+              return false;
+           }
+        }
+        return true;
+     }
+     
+     string StopsDiag(const double reqSL, const double reqTP, const double sl, const double tp,
+                      const int digits, const double point, const double bid, const double ask,
+                      const long stops, const long freeze) const
+     {
+        return "symbol=" + m_symbol
+             + " bid=" + DoubleToString(bid, digits)
+             + " ask=" + DoubleToString(ask, digits)
+             + " sl_req=" + DoubleToString(reqSL, digits)
+             + " tp_req=" + DoubleToString(reqTP, digits)
+             + " sl_norm=" + DoubleToString(sl, digits)
+             + " tp_norm=" + DoubleToString(tp, digits)
+             + " stops_level=" + IntegerToString(stops)
+             + " freeze_level=" + IntegerToString(freeze)
+             + " point=" + DoubleToString(point, digits)
+             + " digits=" + IntegerToString(digits)
+             + " spread=" + DoubleToString(ask - bid, digits);
+     }
+
+    
+    //+------------------------------------------------------------------+
+    //| Set trade management parameters                                  |
+    //+------------------------------------------------------------------+
    void SetParameters(double beTriggerATR, double trailATR, double partialRatio,
                       double trailMinStepATR = 0.3)
    {
@@ -94,6 +195,11 @@ public:
    void SetPaperMode(const bool enabled)
    {
       m_paperMode = enabled;
+   }
+
+   void SetMinRiskPriceFloor(const double floor)
+   {
+      m_minRiskPriceFloor = (floor > 0.0) ? floor : 0.0;
    }
 
    //+------------------------------------------------------------------+
@@ -202,8 +308,18 @@ public:
          }
       }
       
-      m_trade.SetExpertMagicNumber(magic);
-      m_trade.SetDeviationInPoints(m_slippage);
+       // Final guard: Gann TP snap (or a stale price) can leave stops
+       // inside the broker stop/freeze zone -> OrderSend "invalid stops".
+       TradeSignal adjusted = signal;
+       adjusted.stopLoss = sl;
+       adjusted.takeProfit = tp;
+        if(!NormalizeStops(adjusted))
+           return false;
+        sl = adjusted.stopLoss;
+        tp = adjusted.takeProfit;
+       
+       m_trade.SetExpertMagicNumber(magic);
+       m_trade.SetDeviationInPoints(m_slippage);
       m_trade.SetTypeFilling(ORDER_FILLING_IOC);
 
       if(m_paperMode)
@@ -237,7 +353,16 @@ public:
       }
       else
       {
-         Print("[TradeEngine] Order FAILED: ", m_trade.ResultRetcodeDescription());
+         const long rc = m_trade.ResultRetcode();
+         Print((rc == TRADE_RETCODE_INVALID_STOPS ? "[TradeEngine] [Invalid stops] " : "[TradeEngine] Order FAILED: "),
+               m_trade.ResultRetcodeDescription(), " retcode=", rc, " ",
+               StopsDiag(signal.stopLoss, signal.takeProfit, sl, tp,
+                         (int)SymbolInfoInteger(m_symbol, SYMBOL_DIGITS),
+                         SymbolInfoDouble(m_symbol, SYMBOL_POINT),
+                         SymbolInfoDouble(m_symbol, SYMBOL_BID),
+                         SymbolInfoDouble(m_symbol, SYMBOL_ASK),
+                         SymbolInfoInteger(m_symbol, SYMBOL_TRADE_STOPS_LEVEL),
+                         SymbolInfoInteger(m_symbol, SYMBOL_TRADE_FREEZE_LEVEL)));
       }
       
       return result;

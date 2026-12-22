@@ -1002,6 +1002,7 @@ g_risk.SetParameters(InpRiskPerTradePct, InpMaxDailyDrawdownPct, InpMaxWeeklyDra
     g_risk.SetLimits(InpMaxOrdersPerMinute, InpMaxOrdersPerBar);
    g_trade.SetParameters(InpBreakevenTriggerATR, InpTrailingATR, InpPartialCloseRatio,
                           InpTrailMinStepATR);
+   g_trade.SetMinRiskPriceFloor(InpMinRiskPriceFloor);
    g_trade.SetPaperMode(InpAIPaperMode);
    // BOOM split entry: keep long-leg management OFF until the scalp hits TP.
    if(g_strategyMode == STRATEGY_BOOM && InpBoomSplitEntry)
@@ -1290,7 +1291,17 @@ void OnTick()
       }
 
       TradeSignal signal = cands[ci].sig;
-
+      
+      // Keep SL/TP inside the broker stop/freeze zone BEFORE sizing:
+      // the risk engine must price the distance that is actually sent.
+      if(g_trade != NULL && !g_trade.NormalizeStops(signal))
+      {
+         string _sr = cands[ci].name + ": stops rejected (min risk floor / invalid SL)";
+         g_fileLog.Log(EVENT_RISK_BLOCK, _Symbol, _sr);
+         Print("[TradeEngine] ", _sr);
+         continue;
+      }
+      
       // Gann map filter/confluence: block entries into a line; bonus when the map agrees
       if(g_gannMap != NULL && g_gannMap.Valid()
          && (InpGannBlockIntoResistance || (InpGannConfluenceBonus && f.confGann)))

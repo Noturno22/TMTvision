@@ -203,8 +203,8 @@ input double InpMaxWeeklyDrawdownPct = 20.0;    // Max weekly drawdown (%)
 input int    InpMaxConsecLosses      = 3;       // Max consecutive losses
 input int    InpCooldownMinutes      = 60;      // Cooldown after max losses (min)
 input double InpStopEquityPct        = 20.0;    // Emergency stop equity (%)
-input double InpMaxRiskPerLegPct     = 5.0;     // Max leg risk (% do saldo) - teto por perna (regra N0 = 5%)
-input bool   InpRiskPerLegHardBlock  = true;    // Bloqueia se risco da perna a min-lote > InpMaxRiskPerLegPct; false = fallback min-lote legado
+input double InpMaxRiskPerLegPct     = 5.0;     // Max leg risk (% do saldo) - regra N0: bloqueia se risco REAL do lote aprovado > cap
+input bool   InpRiskPerLegHardBlock  = true;    // N0 hard block (risco min-lote OU real do lote > InpMaxRiskPerLegPct); false = fallback min-lote legado
 input double InpRiskMarginBuffer     = 3.0;     // Box de margem: free margin >= n x margem do lote
 input int    InpMaxOpenTrades        = 2;       // Max open positions
 input double InpMinRR                = 1.8;     // Minimum risk:reward ratio
@@ -252,6 +252,9 @@ input double InpTrailingATR          = 1.0;     // Trailing stop distance (ATR)
 input double InpTrailMinStepATR      = 0.3;     // Trailing min step before modify (ATR)
 input double InpPartialCloseRatio    = 0.5;     // Partial close ratio (50%)
 
+input group "=== Stops Guard ==="
+input double InpMinRiskPriceFloor    = 0.0;     // Piso |entry-sl| em unidades de preco (0=off; XAUUSD ref 7.0)
+
 //+------------------------------------------------------------------+
 //| LOGGING PARAMETERS                                                |
 //+------------------------------------------------------------------+
@@ -270,7 +273,7 @@ enum AIFailMode
 input group "=== VisionMap AI ==="
 input bool   InpAIEnabled            = true;
 input string InpAIEndpoint           = "http://127.0.0.1:8000/ai/score";
-input double InpAIScoreMin           = 0.38;
+input double InpAIScoreMin           = 0.80;
 input int    InpAITimeoutMs          = 190;
 input AIFailMode InpAIFailMode       = AI_FAIL_BLOCK;
 input bool   InpAIPaperMode          = false;
@@ -674,6 +677,11 @@ bool ValidateConfig()
    if(InpMaxOrdersPerBar < 0)
    {
       Print("[CONFIG] ERROR: MaxOrdersPerBar must be >= 0");
+      return false;
+   }
+   if(InpMinRiskPriceFloor < 0.0)
+   {
+      Print("[CONFIG] ERROR: MinRiskPriceFloor must be >= 0");
       return false;
    }
 

@@ -28,6 +28,7 @@ from VisionMap.python.feature_builder import (
 from VisionMap.python.backtest_compare import (
     DEFAULT_EXIT_MODE,
     DEFAULT_EXIT_VARIANT,
+    DEFAULT_MIN_RISK_USD,
 )
 from VisionMap.python.heur_gates import (
     DEFAULT_HEUR_GATES,
@@ -446,7 +447,8 @@ class LiveFeatureService:
 
     def r1_signal(self, *, symbol: str, bar_time,
                   exit_variant: str | None = DEFAULT_EXIT_VARIANT,
-                  exit_mode: str = DEFAULT_EXIT_MODE) -> dict | None:
+                  exit_mode: str = DEFAULT_EXIT_MODE,
+                  min_risk_usd: float = DEFAULT_MIN_RISK_USD) -> dict | None:
         """Sinal R1 da última barra FECHADA <= `bar_time`.
 
         Retorna o payload de `signal_r1.signal_payload` quando há setup,
@@ -494,8 +496,9 @@ class LiveFeatureService:
                                       self._builder.atr14, i,
                                       gates=DEFAULT_HEUR_GATES,
                                       gate_ctxs=gate_ctxs,
-                                      exit_variant=exit_variant,
-                                      exit_mode=exit_mode)
+                                       exit_variant=exit_variant,
+                                       exit_mode=exit_mode,
+                                       min_risk_usd=min_risk_usd)
         except Exception:
             return None                    # gate indisponivel = sem sinal
         return signal_payload(sig)

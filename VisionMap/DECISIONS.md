@@ -1665,3 +1665,39 @@ pedido - mesmo caminho do D47).
 
 **Evidencia:** `Docs/status/SWEEP-GATES-rsi_div_g1_age48-20261221.md`
 + nota no relatorio antigo `SWEEP-GATES-rsi_div-20261218.md`.
+
+## D50 - Piso causal de risco `|entry-sl|`: FERRAMENTA `--min-risk-usd` (default off) + PEDIDO ao EA
+
+**Data:** 2026-12-22 - **Status:** decisao de produto (CEO / stream A;
+analise antes do codigo, `PLANO-EXUGAR-LOSSES-MAPA21DEZ-20261222.md` §9 +
+`ANALISE-EXUGAR-LOSSES-20261222.md`).
+
+**Problema:** SL colado na entrada = 61-64% de todos os SLs em `<=2 barras`
+nos overlays do `mapa ate 21 dez` (B_heur 51/80 = -52,5R; C_modelo 101/166
+= -103,9R), mesma origem dos 71 `[Invalid stops]` do Run A (GUI). Risco
+`|entry-sl| < 6 USD` tem WR 18% / PF 0,62 no C_modelo.
+
+**Decisao:** (1) adicionar piso causal CONFIGURAVEL `--min-risk-usd`
+(default 0 = off) no harness VisionMap + parametro equivalente (default 0) em
+`signal_r1.heuristic_signal_at` / `live_features.r1_signal` (paridade
+preservada); (2) abrir/reforcar `PEDIDO:` a stream B/MQL5 para piso minimo de
+risco em `NormalizeStops` + rejeicao explicita de sinal + log detalhado dos
+`[Invalid stops]`. **NADA de default/vivo/EA alterado**: sem prova
+out-of-sample (§8 do plano), a promocao a default depende de validacao em
+outra janela/simbolo e de `invalid_stops == 0` no tester.
+
+**Referencia:** XAUUSDc cent 1:1000 (Run A GUI, dep 1000); valor inicial
+proposto 7 USD de preco XAUUSD, confirmar unidade/points no broker e escala
+propria por simbolo (EURUSD).
+
+**Evidencia (reproducao real, `m15_cut.csv`, spread 0,2, hmin/p50,
+`ma_cross,ltf`):** default 0 = baseline exato; `--min-risk-usd 7` →
+B_heur 133→100, WR 45,0%, PF 1,51→1,76, +41,50→+42,85R;
+C_modelo(0,5) 250→193, PF 1,22→1,45, +38,12→+53,66R;
+B_teto(oracle) 108→97, PF 1,56→1,42, +36,64→+24,87R (oracle piora, esperado;
+filtro e para modos causais). 2 testes novos (filter_min_risk + paridade
+vivo/backtest); suite VisionMap 370 passed.
+
+**Escopo:** ferramenta, minha stream (`backtest_compare.py`, `signal_r1.py`,
+`live_features.py`, 2 testes) + `Docs/status/PLANO-EXUGAR-LOSSES-MAPA21DEZ-20261222.md`
+§9 + `dica.txt`. `MQL5/**` intocado (stream B, via PEDIDO). Nada commitado.

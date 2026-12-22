@@ -65,6 +65,7 @@ HEUR_MAX_BARS_SINCE = 12   # toque nas ultimas 12 barras (heuristica R1)
 EXIT_MODES = ("linha", "dist", "hmin", "hdist", "scale")  # saidas da R1 (D37/D38)
 DEFAULT_EXIT_MODE = "hmin"       # D38: hmin/p50 promovido (usuario 2026-12-20)
 DEFAULT_EXIT_VARIANT = "p50"     # variante do modo hibrido/dist (D38)
+DEFAULT_MIN_RISK_USD = 0.0       # D50: piso de risco |entry-sl| (0 = desligado)
 MODE_A = "A_fixo"
 MODE_B_ORACLE = "B_teto_oracle"
 MODE_B_HEUR = "B_heuristica"
@@ -596,6 +597,20 @@ def filter_source(signals: list[Signal], source: str) -> list[Signal]:
     if not source or source == "all":
         return signals
     return [s for s in signals if s.source == source]
+
+
+def filter_min_risk(signals: list[Signal], min_risk_usd: float) -> list[Signal]:
+    """Piso causal de risco `|entry - sl|` (D50); 0 = desligado (baseline).
+
+    `entry` e `sl` sao conhecidos no sinal, entao o filtro e pre-entrada e
+    nao usa futuro. Unidade = preco do simbolo (USD no XAUUSD); configuravel
+    por simbolo/conta. Destinado aos modos causais (B-heur / C-modelo): o
+    teto oracle explora SLs curtos e piora com o corte.
+    """
+    if min_risk_usd <= 0.0:
+        return signals
+    return [s for s in signals
+            if s.sl > 0.0 and abs(float(s.entry) - float(s.sl)) >= min_risk_usd]
 
 
 #-- simulador (idêntico p/ todos os modos) -----------------------------------
@@ -1136,6 +1151,10 @@ def main(argv=None) -> int:
                     help="stop-day apos N perdas consecutivas no dia (0=desligado)")
     ap.add_argument("--block-zone-dirs", default="",
                     help="bloqueia zona/dir (ex.: H13:-1,D7:-1)")
+    ap.add_argument("--min-risk-usd", type=float, default=DEFAULT_MIN_RISK_USD,
+                    help="piso causal de risco |entry-sl| em preco da moeda "
+                         "(ex.: 7 no XAUUSD); 0 = desligado (baseline D50); "
+                         "corta SL no ruido antes da entrada")
     ap.add_argument("--no-overlay", action="store_true",
                     help="nao grava o PNG do historico de entradas por modo "
                          "(default: grava em VisionMap/output/overlays/)")
@@ -1191,6 +1210,9 @@ def main(argv=None) -> int:
             cand_by_bar, min_score=args.model_min_score,
             require_reaction=args.model_reaction)
     mode_order = [MODE_A, MODE_B_ORACLE, MODE_B_HEUR] + ([MODE_C_MODEL] if MODE_C_MODEL in signals else [])
+    if args.min_risk_usd > 0.0:
+        signals = {m: filter_min_risk(s, args.min_risk_usd)
+                   for m, s in signals.items()}
     if args.source != "all":
         signals = {m: filter_source(s, args.source) for m, s in signals.items()}
     max_open = max(1, int(args.max_open))
@@ -1218,9 +1240,10 @@ def main(argv=None) -> int:
             t = float(raw)
             sweep.append((t, simulate(
                 MODE_C_MODEL,
-                filter_source(select_model_signals(cand_by_bar, min_score=t,
-                                                  require_reaction=args.model_reaction),
-                              args.source),
+                filter_source(filter_min_risk(
+                    select_model_signals(cand_by_bar, min_score=t,
+                                         require_reaction=args.model_reaction),
+                    args.min_risk_usd), args.source),
                 m15, **sim_kw, **cost,
             )))
 
@@ -1257,6 +1280,7 @@ def main(argv=None) -> int:
         "daily_loss_limit_r": float(args.daily_loss_limit_r),
         "max_consec_losses": int(args.max_consec_losses),
         "block_zone_dirs": sorted([f"{z}:{d}" for z, d in block_zone_dirs]),
+        "min_risk_usd": float(args.min_risk_usd),
     }
 
     daily = {r.mode: _daily_stats(r.trades, m15.index) for r in results}

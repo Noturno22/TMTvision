@@ -8,6 +8,22 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-22 (**decisão §9 do plano exugar losses — D50, nada commitado**):
+  aprovadas camadas 1+2 com **default OFF** e sem alterar vivo/EA. Código A:
+  `--min-risk-usd` (default 0) em `backtest_compare.py` (`filter_min_risk`,
+  todos os modos + sweep + meta) + `min_risk_usd` em
+  `signal_r1.heuristic_signal_at` / `live_features.r1_signal` (paridade) + 2
+  testes, **suíte 370 passed**. Reprodução real: default 0 = baseline exato;
+  `--min-risk-usd 7` → B_heur 100/45,0%/1,76/+42,85R, C_modelo(0,5)
+  193/1,45/+53,66R, oracle piora (24,87R, esperado). Referência = XAUUSDc cent
+  1:1000 (7 USD de preço, confirmar unidade). `PEDIDO:` reforçado em
+  `dica.txt` à B (piso em `NormalizeStops` + rejeição + log `[Invalid stops]`).
+  Docs: `DECISIONS.md` D50 + `PLANO-EXUGAR-LOSSES-MAPA21DEZ-20261222.md` §9 +
+  `RESULTADO-EXUGAR-LOSSES-MINRISK7-20261222.md` (detalhamento do efeito,
+  tabelas base vs filtrado e esclarecimento de que −41% = queda de SLs
+  rápidos, não de retorno).
+  **Próximo:** aguardar B/validação OOS antes de promover a default/vivo/EA;
+  pedido de commit só com ordem do usuário.
 - 2026-12-22 (**estudo clockmagic/boomagic via TradingView REAL — Playwright+Edge
   logado, nada commitado**): desbloqueio = endpoint
   `charts-storage/get/layout/nBAayVGV/sources/batch/symbol` devolve os **762

@@ -9,6 +9,7 @@ from VisionMap.python.backtest_compare import (
     MODE_C_MODEL,
     Signal,
     _make_signal,
+    filter_min_risk,
     filter_source,
     gen_mode_model,
     render_report,
@@ -232,6 +233,26 @@ def test_filter_source_applies_to_signals():
     assert [s.zone_id for s in filter_source(sigs, "other")] == ["z2"]
     assert len(filter_source(sigs, "all")) == 2
     assert filter_source(sigs, "") == sigs
+
+
+def test_filter_min_risk_piso_causal():
+    sigs = [
+        Signal(entry_bar=10, direction=1, level=1990.0, zone_id="curto",
+               entry=2000.0, sl=1996.0),          # risco 4
+        Signal(entry_bar=20, direction=-1, level=2010.0, zone_id="limite",
+               entry=2000.0, sl=2007.0),          # risco 7
+        Signal(entry_bar=30, direction=1, level=1980.0, zone_id="longo",
+               entry=2000.0, sl=1990.0),          # risco 10
+        Signal(entry_bar=40, direction=1, level=0.0, zone_id="sem_sl",
+               entry=2000.0, sl=0.0),
+    ]
+    assert filter_min_risk(sigs, 0.0) == sigs
+    assert [s.zone_id for s in filter_min_risk(sigs, 7.0)] == ["limite", "longo"]
+    assert [s.zone_id for s in filter_min_risk(sigs, 9.0)] == ["longo"]
+    assert filter_min_risk(sigs, 99.0) == []
+    res = simulate(MODE_C_MODEL, filter_min_risk(sigs, 99.0),
+                   _make_m15(120))
+    assert res.n_trades == 0
 
 
 def test_report_single_source_when_filter_applies():

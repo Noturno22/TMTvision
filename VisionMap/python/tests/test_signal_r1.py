@@ -11,6 +11,7 @@ import pytest
 from VisionMap.python.backtest_compare import (
     DEFAULT_EXIT_MODE,
     DEFAULT_EXIT_VARIANT,
+    filter_min_risk,
     gen_mode_heuristic,
 )
 from VisionMap.python.feature_builder import FeatureBuilder
@@ -169,6 +170,28 @@ def test_parity_with_backtest(gates):
         # gating de fato filtra algo neste cenario (senao o teste e cego)
         pure = gen_mode_heuristic(m15, source, atr, builder)
         assert len(got) < len(pure)
+
+
+def test_min_risk_parity_with_backtest():
+    """D50: piso causal `min_risk_usd` filtra igual no vivo e no backtest."""
+    m15 = _m15_touch()
+    h1 = _h1_rising(m15)
+    source = _Source([_Zone("H0", LEVEL), _Zone("H1", TARGET)])
+    atr = atr_series(m15, 14).to_numpy(float)
+    builder = FeatureBuilder(m15, h1)
+    baseline = gen_mode_heuristic(m15, source, atr, builder)
+    assert baseline, "cenario sem sinal — teste fraco"
+
+    for floor in (0.0, 5.0, 20.0):
+        expected = filter_min_risk(baseline, floor)
+        got = []
+        for i in range(DEFAULT_WARMUP, len(m15)):
+            sig = heuristic_signal_at(builder, source, atr, i,
+                                      min_risk_usd=floor)
+            if sig is not None:
+                got.append(sig)
+        assert [_key(s) for s in got] == [_key(s) for s in expected]
+    assert len(filter_min_risk(baseline, 20.0)) < len(baseline)
 
 
 @pytest.mark.parametrize("gates", [(), DEFAULT_HEUR_GATES])

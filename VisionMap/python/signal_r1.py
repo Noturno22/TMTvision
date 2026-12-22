@@ -20,6 +20,7 @@ from __future__ import annotations
 from VisionMap.python.backtest_compare import (
     DEFAULT_EXIT_MODE,
     DEFAULT_EXIT_VARIANT,
+    DEFAULT_MIN_RISK_USD,
     EXIT_MODES,
     HEUR_MAX_BARS_SINCE,
     HEUR_MAX_DIST_ATR,
@@ -27,6 +28,7 @@ from VisionMap.python.backtest_compare import (
     _dist_exit,
     _make_signal,
     _reaction,
+    filter_min_risk,
 )
 from VisionMap.python.heur_gates import apply_gates
 from VisionMap.python.labels import TOL_ATR_MULT
@@ -38,7 +40,8 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
                         gates: tuple[str, ...] = (),
                         gate_ctxs: dict | None = None,
                         exit_variant: str | None = DEFAULT_EXIT_VARIANT,
-                        exit_mode: str = DEFAULT_EXIT_MODE) -> Signal | None:
+                        exit_mode: str = DEFAULT_EXIT_MODE,
+                        min_risk_usd: float = DEFAULT_MIN_RISK_USD) -> Signal | None:
     """Sinal R1 da barra FECHADA `i`; `None` se nao ha setup nesta barra.
 
     `builder`/`source`/`atr` sao os mesmos objetos do backtest
@@ -137,6 +140,9 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
             gates, gate_ctxs, i, sig.direction, zone=sig_z,
             level=sig.level):
         sig = None
+    # D50: piso causal de risco (default 0 = desligado; paridade preservada)
+    if sig is not None and min_risk_usd > 0.0:
+        sig = (filter_min_risk([sig], min_risk_usd) or [None])[0]
     return sig
 
 

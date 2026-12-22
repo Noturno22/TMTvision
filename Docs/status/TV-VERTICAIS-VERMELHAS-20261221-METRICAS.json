@@ -1,0 +1,91 @@
+{
+  "window_marks": 55,
+  "with_data": 46,
+  "missing_data": 9,
+  "missing": [
+    {
+      "utc": "2026-12-14 22:00:00",
+      "id": "n7Nfr4"
+    },
+    {
+      "utc": "2026-12-15 22:00:00",
+      "id": "VElqcU"
+    },
+    {
+      "utc": "2026-12-20 22:00:00",
+      "id": "Bfx9Ox"
+    },
+    {
+      "utc": "2026-12-21 01:00:00",
+      "id": "A5sDEe"
+    },
+    {
+      "utc": "2026-12-21 02:00:00",
+      "id": "bln5RG"
+    },
+    {
+      "utc": "2026-12-21 04:00:00",
+      "id": "bNrZtN"
+    },
+    {
+      "utc": "2026-12-21 06:00:00",
+      "id": "QKk5Mc"
+    },
+    {
+      "utc": "2026-12-21 10:00:00",
+      "id": "3vryjy"
+    },
+    {
+      "utc": "2026-12-21 13:00:00",
+      "id": "aUsN23"
+    }
+  ],
+  "ratio_mean": 3.3201136664998536,
+  "ratio_median": 3.0261300586826985,
+  "baseline_n": 632,
+  "baseline_ratio_mean": 3.540272194468932,
+  "placebo_p_ge": 0.8485,
+  "obs_mean": 3.3201136664998536,
+  "by_session": {
+    "Asia": {
+      "n": 16,
+      "ratio_mean": 3.3667322257479912,
+      "ratio_median": 3.0400830670375445,
+      "up": 8,
+      "down": 8,
+      "up_rate": 0.5,
+      "baseline_mean": 3.300052330394532,
+      "baseline_n": 195
+    },
+    "London": {
+      "n": 8,
+      "ratio_mean": 3.8699786498588544,
+      "ratio_median": 3.69739251463984,
+      "up": 3,
+      "down": 5,
+      "up_rate": 0.375,
+      "baseline_mean": 3.885379762903842,
+      "baseline_n": 168
+    },
+    "NY": {
+      "n": 17,
+      "ratio_mean": 2.949958423077325,
+      "ratio_median": 2.697321809768879,
+      "up": 10,
+      "down": 7,
+      "up_rate": 0.5882352941176471,
+      "baseline_mean": 3.3904904580672155,
+      "baseline_n": 224
+    },
+    "Late": {
+      "n": 5,
+      "ratio_mean": 3.549678131168013,
+      "ratio_median": 2.4504832137925847,
+      "up": 2,
+      "down": 3,
+      "up_rate": 0.4,
+      "baseline_mean": 4.038403548945107,
+      "baseline_n": 45
+    }
+  }
+}

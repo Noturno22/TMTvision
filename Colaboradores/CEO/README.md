@@ -8,6 +8,61 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-22 (**estudo clockmagic/boomagic via TradingView REAL — Playwright+Edge
+  logado, nada commitado**): desbloqueio = endpoint
+  `charts-storage/get/layout/nBAayVGV/sources/batch/symbol` devolve os **762
+  desenhos** do chart com `time_t`/price/cor (TZ=Etc/UTC). Artefatos:
+  `VisionMap/output/boom_tv/tv_nBAayVGV_drawings.csv`, `tv_red_verts_window.csv`,
+  `tv_00..14_back.png`. Janela 10/12 00:15→21/12 13:00 = **55 verticais vermelhas**
+  (grade clockmagic 45min, fase 15/0/30). **Teste nas marcas REAIS**: range60/ATR14
+  3.421 vs baseline 3.615 (ratio 0.946, placebo p=0.79) → **SEM EDGE** confirmado
+  também nas marcas desenhadas. Círculos na janela = só 2 (estrutura rara, não
+  relógio). Relatório `Docs/status/ANALISE-BOOM-TV-DRAWINGS-20261222.md`.
+  **Próximo:** cruzar pontos de reação (círculos/horizontais/trendlines) com M5
+  p/ medir MFE/MAE da estrutura desenhada à mão.
+- 2026-12-21 (**`runs A/B` sessão 1 — USUÁRIO MANDOU PARAR ("salve tudo em
+  md e pare"); TUDO GRAVADO no `Docs/status/HANDOFF-TESTES-AB-20261221.md`,
+  nada commitado**): Runs A/B do gate de score **fechados** —
+  **Run A** (usuário, GUI): XAUUSDc M15 01–18/12, dep 1000, lev 1:1000,
+  mode 7 AI=true ScoreMin=0.0 → 75 trades, WR 58.7%, **PF 1.49,
+  net +102.78**, maxDD 37.67, 14min25s, **71 ordens falharam
+  `[Invalid stops]`** (PEDIDO p/ MQL5 em `dica.txt`); **Run B**
+  (CEO, headless `terminal64 /config` com `runB_min.ini` — receita
+  provada): mode 2 AI=false, mesmos 160 inputs → 20 trades, WR 65%,
+  **PF 2.39, net +40.40**, maxDD 11.93, **4.6 s**, 0 invalid stops.
+  **PNGs visuais dos 2 runs** (pedido do usuário: todo teste registrado
+  em PNG): `VisionMap/output/test_runs/runA_score0_gui_20261221.png` +
+  `runB_boom_20261221.png`, gerados pelo novo
+  `VisionMap/python/test_run_png.py` (reconstrói equity do log do agent,
+  K calibrado ≈1 = validado). Achados: **conta é CENT — XAUUSDm não
+  existe** (só XAUUSDc com dados; adaptabilidade XAUUSDm/XAUUSD/
+  XAUUSDr/XAUUSDz pedida = pendência 1 do handoff); WIP compilado
+  0 errors (hash A9E3852390F93789); API ON durante os runs (caiu no
+  fim — reiniciar); retrain = no-op (v3 FAIL, v2 ativa). INIs:
+  Deposit 1000 + Leverage 1:1000 (pedido).
+- 2026-12-21 (**`aula_exemplo` sessão 5 — USUÁRIO MANDOU PARAR ("salve e
+  pare"); pergunta do §2.6f RESPONDIDA e GRAVADA no §2.6g, nada commitado**):
+  **labels do rodapé PULAM o gap: +60 min** — leituras 19:30@173 ·
+  21:00@436 · 00:15@840 · 02:30@1239 · 07:45@2170 · 08:30@2301 ·
+  10:00@2571 · 10:45@2701 · 14:30@3368 · 16:00@3633 · 16:45@3766 ·
+  17:30@3898 · 20:30@4428; Δx/Δt≈2,95 em todos os pares exceto
+  21:00→00:15 (Δx=404px=137min p/ 195min → +58≈60; +60 exato = 399px);
+  fase pré ≡0 / pós ≡15 mod45 ✓; t0 labels esq=1113 / dir=1171 (pulo no
+  mesmo x≈460–500 das velas). **"Eixo 1218 em toda a largura" era
+  circular** (grade uniforme de x; Rayleigh trivial com t0 fixo; §2.3
+  derivado do t0) → §2.6f(i) enfraquece; **C CONFIRMADA no eixo, B
+  dissolve, A só pela anomalia de preço §2.5c**. **Anomalia nova: labels =
+  dataset −45 min** (offset 43,9/45,3 — não 60; anotações "−1h" batem sem
+  offset no relógio das velas t0=1157, Δ0–3) — aberto: CSV pode estar +45
+  (origem/fuso), gap imagem 60 vs dataset 65. **Oddidades:** 6× "Wed 16
+  Dec '26" idêntico (reler — `cl_a/b/c` não confiáveis), `jump_lab.png`
+  não lido, dígitos vermelhos y1885–1985 sem significado. **SEM EDGE
+  inalterado** (−45 não testado pelas baterias — veredito novo só via
+  gate). Detalhe: handoff **§2.6g**, §2.6f nota + §4 item 0 + §5.
+  **Próximo:** reler date labels + `jump_lab.png` → checar origem do offset
+  −45 → §4 item 2 (filtrar falsos x701 + ler `circles6_montage.png`) →
+  item 3 (t,p)×pivots com t0 dividido 1157/1218 → parear F→H → P&L →
+  relatório honesto.
 - 2026-12-21 (**`aula_exemplo` sessão 4b — USUÁRIO MANDOU PARAR ("grave
   tudo em um md"); template matching OTIMIZADO e GRAVADO no handoff
   §3.1/§4/§5, nada commitado**): `circles3` timeout resolvido por
@@ -645,6 +700,16 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   `Docs/status/HANDOFF-VALIDACAO-R1-20261218.md` (§5–§7).
 
 ## Fazendo agora
+- **SESSÃO 2026-12-21 `aula_exemplo` sessão 5 SALVA (usuário: "salve e
+  pare, vamos continuar depois"), nada commitado:** §2.6g no handoff =
+  labels do rodapé pulam +60 min (C confirmada no eixo; "eixo 1218"
+  circular), labels = dataset −45 (checar origem/fuso do CSV), oddidades
+  (6× date idêntico, `jump_lab.png` não lido). **Próximo (retomar):**
+  (a) reler date labels (`cl_a/b/c`) + ler `jump_lab.png`, (b) offset −45 ×
+  origem do dataset, (c) §4 item 2: filtrar 65 falsos x701 → ler
+  `circles6_montage.png`, (d) item 3 (t,p)×pivots com t0 dividido (1157
+  esq / 1218 dir), (e) parear F→H → P&L + distância → relatório honesto
+  (1 dia = piloto; SEM EDGE inalterado).
 - **SESSÃO 2026-12-21 `aula_exemplo` sessão 4b ENCERRADA pelo usuário
   ("grave tudo em um md"), nada commitado:** template matching resolvido
   (`circles6.py`: 47 candidatos + 65 falsos x701 pendentes; montagem
@@ -751,6 +816,21 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   (`rsi_div`@48, `ma_cross`, `ltf`).
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
+> **SESSÃO RUNS A/B (2026-12-21, parada "salve tudo em md e pare") —
+> retomada exata:** ler `Docs/status/HANDOFF-TESTES-AB-20261221.md`
+> (completo). **Ordem:** (1) `.\sync.ps1` + `git status` + anunciar no
+> `dica.txt`; (2) **pendência 1** = `run_tester.ps1` adaptativo de
+> símbolo (prioridade XAUUSDm→XAUUSD→XAUUSDr→XAUUSDz→XAUUSDc, prefilter
+> history ≥1MB — receita do /config está no §2.2 do handoff);
+> (3) **pendência 2** = `[Invalid stops]` do Run A (71 falhas; WIP
+> NormalizeStops não evitou — PEDIDO já em `dica.txt`, decidir com o
+> usuário/stream MQL5); (4) reiniciar API (caiu no fim da sessão);
+> (5) análise comparativa A/B (§3 do handoff) → DECISIONS/handoff do
+> gate (reler o FIM do DECISIONS); (6) commit só com pedido (stage do
+> §5.6 do handoff: `test_run_png.py` + 2 PNGs + handoff + dica + README).
+> Marcos do PLANO que continuam com o usuário: auditoria 4.3, REF big
+> view 18/26.
+>
 > **ORDEM DO USUÁRIO 2026-12-21 (vale para o próximo chat):** dizer
 > «minha vez» e retomar do **§4 do
 > `Docs/status/HANDOFF-BOOM-AULA-EXEMPLO-20261221.md`** —

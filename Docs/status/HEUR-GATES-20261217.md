@@ -45,6 +45,7 @@
 | 6 | `ma_cross` | **KEEP** | 131 | 1.29 | +25.45 | `SWEEP-GATES-ma_cross-20261218.md` |
 | 7 | `ltf` | **KEEP** | 173 | 1.09 | +10.46 | `SWEEP-GATES-ltf-20261218.md` |
 | 8 | `diag_reject` | **KEEP @0.95 (grade alta; default 0.5 inerte = D43)** | 1040 (M5) / 216 (M15) | 1.07 (M5) / 1.23 (M15) | +60.70 (M5) / +33.76 (M15) | `SWEEP-GATES-diag_reject_{p50,p65,p80,m15_p80}-20261221.md` (D43) + `{p90,p95,m15_p95}-20261221.md` (**D44**) |
+| 9 | `wyckoff_accum` | **KEEP @G3 flat0.20/tol1.00/minT1 (D52)** | 162 (combo `ma_cross,ltf,wyckoff_accum`) | 1.27 | +29.27 | `SWEEP-GATES-ma_cross_ltf_{ctrl,wyckoff_accum_g1,g2,g3,wyckoff_range_g4}-20261223.md` (**D52**) |
 
 ## Detalhe por gate avaliado
 
@@ -246,6 +247,33 @@ baseline +19.46; e pior que `ma_cross,ltf` sozinho em tudo —
 pedido (D44). Relatórios: `SWEEP-GATES-ma_cross_ltf-20261221-combo.md`
 + `SWEEP-GATES-ma_cross_ltf_diag_reject_p95-20261221.md`.
 
+### 9. `wyckoff_accum` — **KEEP @G3** (2026-12-23, ver **D52**; fora do plano original dos 7, pós-plano como o `diag_reject`)
+
+- **Domínio:** M15 `XAUUSD_M15` janela completa 2025-07-18 → 2026-12-20
+  (33691 barras), spread 0.20, fonte all, **combo AND com o default**
+  (`--gate ma_cross,ltf,wyckoff_accum`); baseline R1 pura do MESMO run =
+  209 / 1.14 / +19.46 / 21.62; controle C0 (`ma_cross,ltf` sem wyckoff)
+  = 168 / 1.24 / +26.47 / 24.05 (réplica exata do D36).
+- **Ciclo completo:** detector estrito nunca acusou no real
+  (`PHASE_COUNTS={UNKNOWN:22909}`) → diagnóstico (gargalo = `flat 0.02`
+  vs p50 real 0,109 + `tol 0.25/minT 2` = 1,9%) → thresholds expostos
+  via CLI `--wyckoff-*` (D45, suíte 374) → grade pré-registrada
+  G1–G3 + contingência G4 → **D52 KEEP**.
+- **Resultado (todos conclusivos e KEEP vs baseline pura):** G1
+  (flat 0.10/tol 0.50) = 166/1.26/+28.55/21.97 (2 bloqueados ≈ −2R) ·
+  G2 (flat 0.10/tol 1.00) = idêntico ao G1 · **G3 (flat 0.20/tol 1.00)
+  = 162/1.27/+29.27/19.90 = vencedora** (6 bloqueados ≈ −2.8R, +2.80
+  netR e −4.15 DD vs C0) · G4 `wyckoff_range` (contingência disparada,
+  bloqueios todos <10) = 159/1.27/+28.49/19.90 (KEEP mas pior netR).
+- **Fragilidades (D52):** efeito pequeno (2–6 trades de 168),
+  in-sample única janela, thresholds calibrados no próprio dado →
+  **OOS + cache ctx antes de qualquer promoção a default**.
+- **Escopo:** utilizável **sob pedido** (`--gate ma_cross,ltf,wyckoff_accum
+  --wyckoff-flat 0.20 --wyckoff-tol 1.00 --wyckoff-min-touches 1`);
+  `DEFAULT_HEUR_GATES` segue `("ma_cross","ltf")` (D36).
+  Código: `wyckoff.py`/`wyckoff_gate.py` + wiring (handoff
+  `HANDOFF-WYCKOFF-VISIONMAP-20261223.md`).
+
 ## Checklist executado por gate (§7)
 
 | Item | liq_sweep | sr_strength | ote | ob_fvg | rsi_div | ma_cross | ltf |
@@ -267,6 +295,11 @@ Placar final: 1 `liq_sweep` DROP · 2 `sr_strength` DROP · 3 `ote`
 6 `ma_cross` **KEEP** · 7 `ltf` **KEEP** — três gates sobreviveram
 (`rsi_div` @age=48, `ma_cross`, `ltf`); default segue `ma_cross,ltf`
 (D36), os demais sob pedido.
+
+**Pós-plano:** 8 `diag_reject` **KEEP @0.95** isolado (D44; combo com
+default DROP, D47) · 9 `wyckoff_accum` **KEEP @G3** (D52, 2026-12-23;
+combo com default testado = o próprio KEEP; sob pedido, OOS+cache antes
+de default).
 
 **Fase 2 concluída (2026-12-19): sweep conjunto `ma_cross,ltf`.**
 `sweep_gates --gate ma_cross,ltf --spread 0.20` (MESMO harness, baseline

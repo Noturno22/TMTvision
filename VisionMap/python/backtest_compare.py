@@ -1190,7 +1190,8 @@ def main(argv=None) -> int:
     else:
         m15 = _load_ohlcv(args.m15)
         h1 = _load_ohlcv(args.h1) if args.h1 else None
-    m5 = _load_ohlcv(args.m5) if "ltf" in gates and args.m5 else None
+    needs_m5 = any(g == "ltf" or g.startswith("wyckoff_") for g in gates)
+    m5 = _load_ohlcv(args.m5) if needs_m5 and args.m5 else None
     if args.since:
         m15 = m15[m15.index >= pd.Timestamp(args.since)]
 

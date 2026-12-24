@@ -53,6 +53,11 @@ from VisionMap.python.heur_gates import (  # noqa: E402
     build_gate_contexts,
 )
 from VisionMap.python.market_data import atr as atr_series  # noqa: E402
+from VisionMap.python.wyckoff import (  # noqa: E402
+    RANGE_ATR_MULT,
+    SLOPE_FLAT_ATR_MULT,
+    TOUCH_TOL_ATR_MULT,
+)
 from VisionMap.python.zone_sources import build_source  # noqa: E402
 from VisionMap.python.zone_walker import (  # noqa: E402
     DEFAULT_WARMUP,
@@ -212,6 +217,19 @@ def main(argv=None) -> int:
                     help="gate rsi_div: janela de idade do par em barras "
                          "M15 (default D27 = so o par mais recente; "
                          "grade D48 usa 48/96/192)")
+    ap.add_argument("--wyckoff-flat", type=float, default=None,
+                    help="gate wyckoff_*: slope flat |slope|<=mult*ATR "
+                         f"(default {SLOPE_FLAT_ATR_MULT}; diagnostico "
+                         "2026-12-23: grade 0.10/0.20)")
+    ap.add_argument("--wyckoff-tol", type=float, default=None,
+                    help="gate wyckoff_*: tolerancia de toque em ATR "
+                         f"(default {TOUCH_TOL_ATR_MULT}; grade 0.50/1.00)")
+    ap.add_argument("--wyckoff-min-touches", type=int, default=None,
+                    help="gate wyckoff_*: min de toques por linha "
+                         "(default 2; grade 1)")
+    ap.add_argument("--wyckoff-range", type=float, default=None,
+                    help="gate wyckoff_*: largura max da faixa em ATR "
+                         f"(default {RANGE_ATR_MULT}; grade 2.0)")
     ap.add_argument("--calibrate", action="store_true",
                     help="grade §8: janela 2..6 x sep {0.5,0.25} no mesmo run")
     ap.add_argument("--m15", default=str(_ROOT / "dataset" / "XAUUSD_M15.csv"))
@@ -269,12 +287,36 @@ def main(argv=None) -> int:
             ap.error("--rsi-age só faz sentido com --gate ... rsi_div")
         if args.rsi_age < 2:
             ap.error("--rsi-age deve ser >= 2 barras (p2 <= i-2; D48)")
+    # thresholds do detector Wyckoff (diagnostico 2026-12-23, grade
+    # pre-registrada em dica.txt antes dos runs): default = constantes.
+    wyckoff_params = (args.wyckoff_flat, args.wyckoff_tol,
+                      args.wyckoff_min_touches, args.wyckoff_range)
+    if any(p is not None for p in wyckoff_params) and not any(
+            g.startswith("wyckoff_") for g in gates):
+        ap.error("--wyckoff-* só faz sentido com --gate ... wyckoff_*")
+    if args.wyckoff_flat is not None and args.wyckoff_flat <= 0:
+        ap.error("--wyckoff-flat deve ser > 0 (ATR)")
+    if args.wyckoff_tol is not None and args.wyckoff_tol <= 0:
+        ap.error("--wyckoff-tol deve ser > 0 (ATR)")
+    if args.wyckoff_min_touches is not None and args.wyckoff_min_touches < 1:
+        ap.error("--wyckoff-min-touches deve ser >= 1")
+    if args.wyckoff_range is not None and args.wyckoff_range <= 0:
+        ap.error("--wyckoff-range deve ser > 0 (ATR)")
+    wyckoff_min_touches = (args.wyckoff_min_touches
+                           if args.wyckoff_min_touches is not None else 2)
+    wyckoff_range_atr = (args.wyckoff_range
+                         if args.wyckoff_range is not None else RANGE_ATR_MULT)
+    wyckoff_flat_atr = (args.wyckoff_flat
+                        if args.wyckoff_flat is not None else SLOPE_FLAT_ATR_MULT)
+    wyckoff_tol_atr = (args.wyckoff_tol
+                       if args.wyckoff_tol is not None else TOUCH_TOL_ATR_MULT)
 
     import pandas as pd
 
     m15 = _load_ohlcv(args.m15)
     h1 = _load_ohlcv(args.h1) if args.h1 else None
-    m5 = _load_ohlcv(args.m5) if "ltf" in gates and args.m5 else None
+    needs_m5 = any(g == "ltf" or g.startswith("wyckoff_") for g in gates)
+    m5 = _load_ohlcv(args.m5) if needs_m5 and args.m5 else None
     if args.since:
         m15 = m15[m15.index >= pd.Timestamp(args.since)]
 
@@ -321,7 +363,11 @@ def main(argv=None) -> int:
                                    ote_min_retr=ote_min_retr,
                                    ote_max_retr=ote_max_retr,
                                    ote_min_leg_atr=ote_min_leg,
-                                   rsi_age_bars=args.rsi_age)
+                                   rsi_age_bars=args.rsi_age,
+                                   wyckoff_min_touches=wyckoff_min_touches,
+                                   wyckoff_range_atr=wyckoff_range_atr,
+                                   wyckoff_flat_atr=wyckoff_flat_atr,
+                                   wyckoff_tol_atr=wyckoff_tol_atr)
         sigs = gen_mode_heuristic(m15, source, atr, builder,
                                   gates=gates, gate_ctxs=ctxs)
         if args.source != "all":
@@ -354,6 +400,12 @@ def main(argv=None) -> int:
     if "rsi_div" in gates and args.rsi_age is not None:
         meta["rsi_div"] = (f"age={args.rsi_age} barras (D48) | "
                            "default = so o par mais recente (D27)")
+    if any(g.startswith("wyckoff_") for g in gates):
+        meta["wyckoff"] = (f"flat={wyckoff_flat_atr} tol={wyckoff_tol_atr} "
+                           f"min_touches={wyckoff_min_touches} "
+                           f"range={wyckoff_range_atr}xATR "
+                           f"(defaults {SLOPE_FLAT_ATR_MULT}/"
+                           f"{TOUCH_TOL_ATR_MULT}/2/{RANGE_ATR_MULT})")
 
     if args.calibrate:
         # ordem da grade: default primeiro; alívio crescente p/ achar a

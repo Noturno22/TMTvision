@@ -1755,3 +1755,73 @@ suite VisionMap 372 passed (PythonAI: 2 falhas pre-existentes de
 
 **Escopo:** minha stream (`backtest_compare.py`, `ai.py`, 2 testes) + status +
 `dica.txt`. `MQL5/**` intocado (stream B / PEDIDO). Nada commitado.
+---
+
+## D52 - Veredito `wyckoff_accum` (diagnostico + grade pre-registrada G1-G4): KEEP - gate utilizavel sob pedido, default NAO muda
+
+**Data:** 2026-12-23 - **Status:** veredito (grade pre-registrada no
+`dica.txt` ANTES dos runs, criterio D24 congelado, MESMO harness: M15
+`dataset/XAUUSD_M15.csv`, spread 0.20, fonte all, janela completa
+2025-07-18 -> 2026-12-20 = 33.691 barras, baseline R1 pura 209 / PF 1.14
+/ netR +19.46 / maxDD 21.62)
+
+**Nota (2026-12-24, resolucao do merge):** renumerado de D51 para D52 - o
+numero D51 ja estava ocupado no remoto pelo piso causal `min_risk` (2026-12-24).
+
+**Contexto:** o detector Wyckoff estrito do VisionMap (`wyckoff.py`,
+portado do StructureContext) **nunca acusou** no dado real
+(`PHASE_COUNTS={UNKNOWN: 22909}`, gated == baseline) - gate fail-open.
+Diagnostico §2.1 do handoff `HANDOFF-WYCKOFF-VISIONMAP-20261223.md`:
+gargalo = `flat 0.02xATR` (p50 real |slope|/ATR = 0,109 = 5x o limiar) +
+toques `tol 0.25/minT 2` (1,9% passam); largura e eventos SC/SOS NAO sao
+gargalo. Fix 1b: thresholds expostos via CLI `--wyckoff-*` (precedente
+D45, defaults = constantes, suíte 374 passed).
+
+**Grade pre-registrada (anti-cherry-picking D45) - todos os 4 runs
+CONCLUSIVOS e KEEP vs baseline pura (critério congelado):**
+
+| Run | Config | N | WR | PF | netR | maxDD | Bloq vs C0 |
+|---|---|---|---|---|---|---|---|
+| C0 (controle) | `ma_cross,ltf` | 168 | 35.1% | 1.24 | +26.47 | 24.05 | - (réplica exata do D36) |
+| G1 | `wyckoff_accum` flat 0.10 tol 0.50 minT 1 | 166 | 35.5% | 1.26 | +28.55 | 21.97 | 2 (~-2R) |
+| G2 | `wyckoff_accum` flat 0.10 tol 1.00 minT 1 | 166 | 35.5% | 1.26 | +28.55 | 21.97 | 2 (identico ao G1) |
+| **G3** | `wyckoff_accum` flat 0.20 tol 1.00 minT 1 | **162** | **35.8%** | **1.27** | **+29.27** | **19.90** | 6 (~-2.8R) |
+| G4 (contingencia) | `wyckoff_range` flat 0.20 tol 1.00 minT 1 | 159 | 35.8% | 1.27 | +28.49 | 19.90 | 9 |
+
+Contingencia pre-registrada disporou: todos os bloqueios < 10 vs C0 ->
+G4 `wyckoff_range` rodado (tambem KEEP, porem netR +28.49 < G3 +29.27
+com mesmo DD - range bloqueia ACC+DIST, menos interpretavel).
+
+**Decisao:** `wyckoff_accum` = **KEEP**, variante vencedora **G3
+(flat 0.20 · tol 1.00 · minT 1 · range 1.5)**: vs controle C0 entrega
++2.80 netR e -4.15 maxDD cortando so 6 de 168 trades (os bloqueados
+somavam ~-2.8R); vs baseline pura passa os 4 criterios D24 com folga
+(PF 1.27 >= 1.14, netR +29.27 >= +19.46, n 162 >= 50, DD 19.90 <= 25.94).
+Mecanismo coerente: remove trades tomados em zona de acumulacao (chop).
+
+**Escopo:** NADA de default/vivo/EA muda: `DEFAULT_HEUR_GATES` segue
+`("ma_cross","ltf")` (D36). O gate vira **utilizavel SOB PEDIDO** (mesmo
+precedente do `rsi_div@48` D49 e do `diag_reject@0.95` D44):
+
+```
+python -m VisionMap.python.sweep_gates --gate ma_cross,ltf,wyckoff_accum --spread 0.20 \
+  --wyckoff-flat 0.20 --wyckoff-tol 1.00 --wyckoff-min-touches 1
+```
+
+**Promocao a `DEFAULT_HEUR_GATES` so depois de:** (a) cache/incremental
+do `WyckoffCtx` (§5.2 do handoff - hoje ~110s/run, ~5,5 min na janela
+completa com window=400); (b) validacao OOS (outra janela/simbolo);
+(c) pedido do usuario.
+
+**Fragilidades registradas (honestidade §2):** efeito pequeno (2-6
+trades de 168); in-sample unica janela (2025-07 -> 2026-12); G1 == G2
+byte-a-byte (tol 0.50 -> 1.00 sem efeito nesses limiares); classificacao
+depende de thresholds calibrados no proprio dado (diagnostico + grade no
+mesmo periodo) - OOS obrigatorio antes de qualquer promocao.
+
+**Evidencia:** `Docs/status/SWEEP-GATES-ma_cross_ltf_ctrl-20261223.md`
++ `SWEEP-GATES-ma_cross_ltf_wyckoff_accum_g1-20261223.md` +
+`..._g2-20261223.md` + `..._g3-20261223.md` +
+`SWEEP-GATES-ma_cross_ltf_wyckoff_range_g4-20261223.md` +
+handoff `HANDOFF-WYCKOFF-VISIONMAP-20261223.md` §2.1/§5/§6 +
+HEUR-GATES §9. Nada commitado (commit so com pedido).

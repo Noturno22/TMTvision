@@ -1,8 +1,9 @@
 # HANDOFF — Validação das anotações manuais de `magic/magicboom/aula_exemplo.png`
 
 - **Stream:** A (CEO) — análise só-leitura da imagem da stream B (`magic/**` intocado).
-- **Sessão:** 2026-12-21 (3 sessões, todas interrompidas pelo usuário
-  "salve tudo em md e pare" — última: sessão 3, item 0 do §4 fechado §2.6).
+- **Sessão:** 2026-12-21 (sessões 1–5 interrompidas pelo usuário "salve e
+  pare"; sessão 4b paralela gravou §3.1 circles; esta grava a sessão 5 =
+  pergunta do §2.6f respondida no §2.6g).
 - **Nada commitado** nesta sessão (docs só com pedido — §3/§4 do AGENTS).
 
 ## 1. Objetivo (pedido do usuário)
@@ -208,8 +209,62 @@ nenhum veredito novo; SEM EDGE inalterado — baterias já testaram −1h):**
   ≈21:52 ≈ início do gap (21:55), direita começa ≈22:53 ≈ fim (23:00) —
   **mas** os labels são lineares (ticks ≡15 dos dois lados, sem pulo de +65)
   e o dado à direita bate com t0=1218 sem offset → **C sozinho não fecha**.
-- **Próxima pergunta da retomada:** por que os labels não pulam o gap (ou por
-  que o dado à direita não está −65) — só depois: `circles3` → P&L.
+- ~~Próxima pergunta da retomada~~ **RESPONDIDA no §2.6g:** os labels do
+  rodapé **pulavam** +60 min (o erro era do referencial, não dos labels) —
+  C confirmada no eixo; só depois: `circles3` → P&L.
+
+### 2.6g RETOMADA 2026-12-21 (sessão 5) — pergunta do §2.6f RESPONDIDA: os labels do rodapé PULAM o gap (+60 min)
+
+**(a) Leitura direta dos labels de hora** (`label_montage.png`, 29 labels com
+x-ranges; lidos 13): 19:30@173 · 21:00@436 · 00:15@840 · 02:30@1239 ·
+07:45@2170 · 08:30@2301 · 10:00@2571 · 10:45@2701 · 14:30@3368 ·
+16:00@3633 · 16:45@3766 · 17:30@3898 · 20:30@4428.
+
+- Δx/Δt ≈ **2,95 px/min** em todos os pares **exceto 21:00→00:15**:
+  Δx = 404 px = 137 min de eixo para **195 min de relógio** → o relógio
+  adianta **+58 ≈ +60 min** (salto exato +60 = 399 px — Δ5 px de jitter).
+- Fase dos labels: **pré-gap ≡0 mod 45** (19:30, 21:00), **pós-gap ≡15**
+  (00:15, 02:30, 07:45, 10:00…) → pulo de fase **+15 ≡ +60 min** ✓.
+- **t0 por leitura direta dos labels: esq = 1113 · dir = 1171** (pulo +58 no
+  mesmo x≈460–500 do pulo das velas).
+
+**(b) "Eixo t0=1218 em toda a largura" era CIRCULAR:**
+posições de ticks/verticais = grade **uniforme de x** (não codificam salto
+de valor); Rayleigh com t0 fixo dá fase ≡15 trivialmente (§2.6f(i)); as
+leituras do §2.3 (x=302→22:00, x=701→00:15) derivam do próprio t0=1218.
+**§2.6f(i) enfraquece** — o eixo não é evidência contra o pulo.
+
+**(c) Hipótese C CONFIRMADA no eixo:** labels + velas pulam **no mesmo x**
+(gap comprimido na imagem). **B dissolve** (não há choque); **A vive só
+pela anomalia de preço §2.5c.**
+
+**(d) Anomalia nova — labels = dataset −45 min (constante, não 60):**
+offset medido **43,9 min (esq) / 45,3 (dir)** com os ticks. Reenquadramento
+das anotações "−1h" do §2.6: no **relógio das velas** (t0=1157) batem **sem
+offset** (Δ0–3 min); em relação aos labels estes ficam **−45 min atrás**
+(Δ0–4 min). **Aberto:** (1) o `dataset/XAUUSD_M5.csv` pode estar **+45**
+(checar origem/fuso do feed); (2) feeds com relógios diferentes; (3) **gap
+da imagem = 60 min vs dataset = 65 min** (coerente com os diffs de preço
+$2–6 já vistos). Baterias testaram 0 e −1h; **−45 não foi testado** —
+veredito novo exige o processo de gate (§2 do AGENTS); aqui só registro.
+**SEM EDGE inalterado.**
+
+**(e) Oddidades pendentes:**
+- **6× "Wed 16 Dec '26" idênticos** (x518–762, 916–1160, 1449–1687,
+  1847–2091, 3043–3288, 4104–4349) + "Wed 16" (1713, 2775, 2909, 4503) +
+  "Dec '26" (246, 1313, 2377, 3441, 3970) — **não explicado**; leituras
+  `cl_a/b/c` **NÃO confiáveis** (tool embaralhou imagens nesta sessão) →
+  **reler os date labels na retomada**.
+- ≥8 anotações novas (círculos) visíveis entre x≈400–980, além dos 3 do
+  `crop_topleft`.
+- Dígitos vermelhos (0,2,0,2,0,0,1,0,1,0) na faixa y1885–1985 —
+  significado desconhecido.
+
+**(f) Artefatos da sessão 5:** `label_montage.png` (29 labels + x-ranges),
+`date_montage.png` (6× data idêntica), `lab_a/b/full.png`, `tl_0..5.png`,
+`jump_candles.png` (velas contínuas na fronteira — gap comprimido, sem seam;
+linha sólida x=701 confirmada), `jump_lab.png` (x400–1300 ticks+labels —
+**GERADO, NÃO LIDO**), `above_band/l/m/r.png`.
 
 ## 3. Extração dos círculos (INCOMPLETA — onde parou)
 
@@ -293,9 +348,15 @@ Evolução e filtros:
    ~~Restam 4 diagnósticos listados no §2.6(d) antes de fechar a questão.~~
    **4 diagnósticos EXECUTADOS (§2.6f, sessão 4):** eixo =1218 formal nos
    dois lados; cross-corr confirma −61 (penalizado −59); dataset duplicado
-   **refutado**; `ovl_left` = verde abraça as velas. **Contradição segue
-   ABERTA** (A enfraquece · B melhor p/ dados × eixo · C não fecha sozinha)
-   — próxima pergunta no §2.6f; depois `circles3` → P&L.
+   **refutado**; `ovl_left` = verde abraça as velas. ~~Contradição segue
+   ABERTA~~ → **RESOLVIDA no §2.6g (sessão 5):** labels do rodapé **pulam
+   +60 min** no mesmo x≈460–500 → **C confirmada no eixo** (B dissolve; A
+   só pela anomalia de preço §2.5c; §2.6f(i) enfraquece — "eixo 1218 em
+   toda a largura" era circular). **Labels = dataset −45 min** (nova
+   anomalia — checar origem/fuso do CSV; gap imagem 60 vs dataset 65).
+   **Pendências da sessão 5:** reler date labels (`cl_a/b/c` não
+   confiáveis) + ler `jump_lab.png` + checar offset −45 → depois
+   `circles3` → P&L. **SEM EDGE inalterado.**
 1. ~~Ler `%TEMP%\opencode\crop_topleft.png`~~ **FEITO (§2.5a)** — são velas
    reais + anotações; anomalia = divergência de feed (§2.5c).
 2. ~~Rodar template matching otimizado~~ **PARCIAL (§3.1, sessão 4b):**
@@ -324,6 +385,12 @@ Evolução e filtros:
   (scripts avulsos no Temp, mesmo padrão `fit2d.py`).
   Sessão 4: **`diag4.py`** = os 4 diagnósticos §2.6f (fase Rayleigh dos
   ticks, cross-corr ±90 min com penalidade, autocorr do bloco 19:00–21:55).
+  Sessão 5: **`label_montage.png`** (29 labels de hora + x-ranges),
+  `date_montage.png` (6× "Wed 16 Dec '26" idênticos), `lab_a.png`/
+  `lab_b.png`/`lab_full.png`, `tl_0..5.png`, **`jump_candles.png`**
+  (fronteira x≈500 — velas contínuas, gap comprimido, sem seam),
+  **`jump_lab.png`** (x400–1300 ticks+labels — **GERADO, NÃO LIDO**),
+  `above_band.png` + `above_l/m/r.png`.
 - Círculos: `circles.py`, `circles2.py` (erosão r=2), `circles3.py`
   (template matching — timeout), **`circles4.py`** (matched-filter por
   componente — resolveu o timeout), **`circles5.py`** (skip de linha +

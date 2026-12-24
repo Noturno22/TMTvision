@@ -813,7 +813,14 @@ def _gate_diag_reject(ctx: DiagRejectCtx, i: int, direction: int,
     return ctx.ok(i, direction, zone, level)
 
 
-#: registry: nome → GateFn(ctx, i, direction, zone, level) -> bool
+from VisionMap.python.wyckoff import (  # defaults do detector (calibracao)
+    RANGE_ATR_MULT,
+    SLOPE_FLAT_ATR_MULT,
+    TOUCH_TOL_ATR_MULT,
+)
+from VisionMap.python.wyckoff_gate import WYCKOFF_GATES, WyckoffPhaseCtx
+
+#: registry: nome -> GateFn(ctx, i, direction, zone, level) -> bool
 GATES: dict = {
     "liq_sweep": _gate_liq_sweep,
     "sr_strength": _gate_sr_strength,
@@ -824,6 +831,7 @@ GATES: dict = {
     "ltf": _gate_ltf,
     "diag_angle": _gate_diag_angle,
     "diag_reject": _gate_diag_reject,
+    **WYCKOFF_GATES,
 }
 
 #: Gates padrao da R1 (D36): sweep conjunto 2026-12-19 KEEP
@@ -846,7 +854,11 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         ote_min_retr: float = OTE_MIN_RETR,
                         ote_max_retr: float = OTE_MAX_RETR,
                         ote_min_leg_atr: float = OTE_MIN_LEG_ATR,
-                        rsi_age_bars: int | None = None) -> dict:
+                        rsi_age_bars: int | None = None,
+                        wyckoff_min_touches: int = 2,
+                        wyckoff_range_atr: float = RANGE_ATR_MULT,
+                        wyckoff_flat_atr: float = SLOPE_FLAT_ATR_MULT,
+                        wyckoff_tol_atr: float = TOUCH_TOL_ATR_MULT) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
@@ -868,6 +880,10 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     `rsi_age_bars`: janela de idade do par do gate `rsi_div` (D27 default
     None = só o par mais recente; grade de calibração pré-registrada em
     D48 = 48/96/192 barras — só o sweep usa).
+    `wyckoff_min_touches`/`wyckoff_range_atr`/`wyckoff_flat_atr`/
+    `wyckoff_tol_atr`: thresholds do detector Wyckoff (defaults = constantes
+    de `wyckoff.py`; diagnóstico 2026-12-23 mostrou default nunca confirma
+    no dado real — HANDOFF-WYCKOFF §2.1 — grade de calibração via sweep).
     """
     ctxs: dict = {}
     for name in gates:
@@ -907,6 +923,19 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                     "gate diag_reject exige scores=map {(barra, zone_id): p} "
                     "pre-computado via _model_candidates e injetado (D15)")
             ctxs[name] = DiagRejectCtx(diag_reject_scores, diag_reject_min)
+        elif name in ("wyckoff_accum", "wyckoff_dist", "wyckoff_range"):
+            if m5 is None:
+                raise ValueError(
+                    f"gate {name} exige m5=DataFrame (dataset XAUUSD_M5.csv)")
+            # um unico contexto Wyckoff compartilhado (caro: replay sequencial)
+            if "_wyckoff" not in ctxs:
+                ctxs["_wyckoff"] = WyckoffPhaseCtx(
+                    m15, m5,
+                    min_touches=wyckoff_min_touches,
+                    range_atr_mult=wyckoff_range_atr,
+                    flat_atr_mult=wyckoff_flat_atr,
+                    tol_atr_mult=wyckoff_tol_atr)
+            ctxs[name] = ctxs["_wyckoff"]
         else:
             raise KeyError(
                 f"gate desconhecido: {name!r} (disponiveis: {sorted(GATES)})")

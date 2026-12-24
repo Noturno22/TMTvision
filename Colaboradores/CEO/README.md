@@ -8,6 +8,161 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-24 (**pull travado RESOLVIDO + docs salvos; usuário mandou parar;
+  nada commitado**): sync do início falhou (remoto `b44b857..9c930ec` × 5
+  arquivos locais). Resolução: `git stash push` parcial dos 5 → pull
+  fast-forward → `stash pop` com conflito em `DECISIONS.md`/`dica.txt`/
+  `zone_decisions*.csv` (backtest_compare auto-merge OK) → resolução manual
+  (binary-safe, `dica.txt` encoding misto): **ambos os blocos mantidos**;
+  **colisão D51 resolvida = wyckoff renumerado D52** (D51 do remoto = piso
+  `min_risk` 24/12) + cross-refs D51→D52 em HEUR-GATES e handoff Wyckoff;
+  zone_decisions = 1807 linhas do remoto (source `tester`→`""`) + 26 novas
+  locais; tester = remoto 24 + local 332.515 (união). Verificado: 0
+  marcadores, stash completo preservado (`stash@{0}` = **BACKUP — não
+  poppar**, drop após commit), **suíte VisionMap 376 passed**. Detalhe:
+  `Docs/status/HANDOFF-SYNC-PULL-RESOLUCAO-20261224.md`. **Próximo:**
+  `sync.ps1` → implementar §2/§3 do `HANDOFF-F2-CORRECAO-FRAME-20261223.md`
+  (ancorar frame em `bar_time`) → suíte → reiniciar API → `TREINO:` r4/r5
+  (`features_hash` idêntico) → novo marco real XAUUSDm. Commit só com pedido
+  (stage no handoff §5/§6).
+- 2026-12-23 (**retomada «minha vez» F2 §6 — ANÁLISE DE DESIGN CONCLUÍDA,
+  código NÃO escrito, usuário mandou salvar e parar; nada commitado**):
+  sincronização OK; anúncio no `dica.txt`; leitura completa de
+  `live_features.py`, `test_live_features.py`, `feature_builder.py`,
+  `market_data.py`, usos do provider e estilo de log da API. **Design da
+  correção §6.1–6.4 fechado** em `Docs/status/HANDOFF-F2-CORRECAO-FRAME-20261223.md`:
+  D1 janela ancorada `âncora=data(bar_time)−24d / fim=eod` via
+  `copy_rates_range` (~18 fetches/run, pureza por parâmetros de janela +
+  causalidade do builder **confirmada**: features ≤i, label fora de
+  FEATURE_COLUMNS); D2 Protocol + `m15/h1/m5_range` (Mt5=range+CSV
+  mesmo corte, estático=slice); D3 hit do cache = TTL + âncora igual +
+  `first≥âncora` + `last≥bar_time` (cauda `anchors=None` nunca serve
+  `bar_time` = fix do r1); D4 `cache_key` ganha âncora (colisão fim de
+  semana); D5 `_r1_gate_contexts(symbol, bar_time)` com `m5_range`
+  alinhado; D6 proveniência `provider=live|csv` logada por request via
+  `print("[frame] …")`; D7/D8 escopo e alternativas rejeitadas; tabela
+  de edits §3, armadilhas §4, análise de TODOS os testes existentes (§7 —
+  devem passar sem mudança; `_CountingProvider` ganha repasses de range) +
+  T1–T4 novos (pureza, reancoragem, estabilidade no dia, paridade CSV).
+  **Próximo:** implementar §2/§3 do handoff novo → suíte verde (374+4) →
+  reiniciar API → `TREINO:` r4/r5 → gate `features_hash` 100% igual →
+  novo marco real XAUUSDm. sync OK; commit só com pedido (stage §8.8).
+- 2026-12-23 (**retomada «minha vez» — D13 charts Wyckoff VALIDADO +
+  Fase 2 registrada/critério descartado + F1 confirmado; nada
+  commitado**): (1) **Validação D13 dos charts por-trade do gate
+  CONCLUÍDA** — `VisionMap/output/wyckoff_charts_g3/` = 169
+  `trade_*.png` (161 kept + 6 blocked + 1 cascade + 1 new; desvio
+  honesto do previsto 168 = tags saem da lógica do gate) + 6 grids +
+  `blocked_grid` + `cascade_grid` + CSVs; **169/169 nomes batem com
+  CSV**; checklist visual 3 kept (#010/#019/#108) + **6/6 blocked
+  (#031/#106/#135/#147/#148/#156) = todos elementos §7.2 OK e 6/6
+  `fase=ACCUMULATION` + selo BLOCKED** (KEEP D51 visual não
+  enfraquece; `#031` único blocked R+ = tp); fase sem lookahead
+  (`wyckoff_phases_g3.csv` replay causal). Handoff Wyckoff §5.3/§7.4
+  marcados. **PENDENTE: conferência humana do usuário** (sugestão:
+  `blocked_grid.png` + `trade_grid_P1.png`). (2) **Fase 2
+  CONCLUÍDA/DESCARTADA:** r3 extraído (`runF2_r3.htm` = **+52.34**,
+  119 trades, PF 1.12, DD 117.14/10.44%) → triplo r1 +28.30 / r2
+  +131.81 / r3 +52.34 = spread 4.7× → **critério |Δnet|≤10% FALHOU**
+  (frame cauda viva, §0 do F2) → **usuário mandou DESCARTAR o critério
+  de marco** (registrado `HANDOFF-F2-DIAG-FRAME` §7.1: substituto =
+  gate `features_hash` idêntico r4/r5 como critério primário, net
+  informativo; novo marco real XAUUSDm só pós-correção §6 +
+  determinismo). (3) **F1.2/F1.4/F1.5 confirmados FEITOS** (§1.3–1.5
+  do F2: export `copy_rates_range` M15 1288/M1 19290 + diff; ex5
+  `719C59A3` 12:24 auditado; guard/score 200 + bridge 292/452/419 ms)
+  — marcadores atualizados no `HANDOFF-DIAG-RUNA-REAL10` §F1.2/4/5 +
+  §6. **Próximo:** implementar correção §6.1–6.4 do
+  `HANDOFF-F2-DIAG-FRAME` (ancorar frame em `bar_time`) → suíte verde
+  → reiniciar API → r4/r5 → novo marco. sync OK; commit só com
+  pedido.
+- 2026-12-23 (**diagnóstico do "Run A horrível" + Fase 1 conta REAL10 —
+  STOP do usuário, nada commitado**): o run de 23/12 10:11 (mode7,
+  ScoreMin 0, floor 0, janela 01–18/12) rodou **+23.76** em
+  **XAUUSDm/Exness-MT5Trial9 (DEMO)** vs marco **+156.53** em
+  XAUUSDc/Real21 — inputs efetivos idênticos (diff 163× só2 triviais) →
+  causa raiz = **histório sendo reescrito durante os runs**
+  (`Trial9\XAUUSDm\2026.hcc` reescrito 23/12 10:43 pós-run; variação
+  brutal mesmo setup: +145.85→+29.59→+34.47→+31.97→+23.76). Conta real
+  **482078464 @ Exness-MT5Real10** conectada 11:02 (hedging, 341 símbolos,
+  balance 27.26). Fase 1: histórico Real10 XAUUSDm **baixado (101 MB,
+  estável pós-11:34)**; specs XAUUSDm (point 0.001/contract 100/
+  tick 0.1/stops 0) salvas; **export de barras INCOMPLETO** (bug:
+  `copy_rates_from` devolve barras terminando em date_from → usar
+  `copy_rates_range`); ex5 publicado = 22/12 20:25 (MD5 ECA54564, pós-edit
+  HFT 20:23; fontes combo 02:30 não publicadas); bridge WinError5 414×
+  (transiente provável, provar). **Próximo:** refazer F1.2 → F1.4 (ex5)
+  → F1.5 (API/bridge) → `TREINO:` Fase 2 (2–3 runs, |Δnet|≤10% → novo
+  marco real XAUUSDm). HFT fora (ordem do usuário); sync não rodou.
+  Handoff: `Docs/status/HANDOFF-DIAG-RUNA-REAL10-20261223.md`.
+- 2026-12-23 (**Wyckoff unificado no VisionMap — PAUSA a pedido do usuário;
+  nada commitado**): gate `wyckoff_*` implementado em `VisionMap/python/`
+  (`wyckoff.py` = detector de fase por barra M15 espelho do StructureContext,
+  replay causal M15≤i + último M5 fechado; `wyckoff_gate.py` = 3 gates
+  `wyckoff_accum/dist/range`; wiring em `heur_gates.py`/`backtest_compare.py`/
+  `sweep_gates.py` carregando M5; 3 testes no-lookahead) — suíte
+  **373 passed**. Teste real 2026-01-01→agora (22.909 barras M15, spread 0.20,
+  3 runs): `PHASE_COUNTS={UNKNOWN: 22909}` → **0 ACCUM, 0 trades removidos,
+  gated ≡ baseline** (168/WR 35.1%/PF 1.24/netR +26.47/DD 24.05 — replica o
+  KEEP D36 = harness correto); detector estrito (range ≤1.5×ATR, 2+ toques,
+  flat slope, SC/SOS com spike de volume) **nunca confirmou** no dado real →
+  gate fail-open. Limitações: `precompute_phases` 171s/22.9k barras e ~110s
+  por run via `build_gate_contexts` (precisa cache antes de default); série
+  sintética dos testes passa, real não → thresholds calibráveis. Chart
+  sintético `output/wyckoff_accum_test.png` rejeitado pelo usuário vs padrão
+  `magic/magicboom/new/backtest/` (115 charts por-trade + grids, split
+  calibra/valida); charts por-trade não gerados (0 eventos). **DEFAULT_HEUR_GATES
+  intacto** (`ma_cross,ltf` D36); nada em `DECISIONS.md`; nada em `MQL5/**`.
+  Handoff completo: `Docs/status/HANDOFF-WYCKOFF-VISIONMAP-20261223.md` (§5 =
+  5 próximos passos: calibrar detector → cache ctx → charts padrão boom_vision
+  → sweep/DECISIONS D31+ → commit só com pedido). **Retomada 2026-12-23
+  (passo 1 CONCLUÍDO + G1; usuário mandou parar "salvar md"):**
+  (a) diagnóstico §2.1 (`%TEMP%\opencode\wyckoff_diag.py`, 168s): gargalo =
+  `flat 0.02` (p50 real \|slope\|/ATR = 0.109) + `tol 0.25/minT 2` (1,9%);
+  largura e eventos OK; `range_valid` default = 12/22.896 = 0,052%; grid
+  relaxado teto 5,0%; (b) thresholds **expostos não hardcoded** (D45):
+  `precompute_phases`/`WyckoffPhaseCtx`/`build_gate_contexts` + CLI
+  `--wyckoff-{flat,tol,min-touches,range}` no `sweep_gates`, defaults =
+  constantes; teste novo de threading/retro-compat; **suíte 374 passed**;
+  (c) grade pré-registrada G1–G3 no `dica.txt` + C0 controle (replicou D36
+  exato 168/1.24/+26.47) + **G1 = KEEP parcial** (flat 0.10/tol 0.50/minT 1:
+  166 trades, PF 1.26, netR +28.55, DD 21.97 — 2 bloqueados ≈ −2R; relatórios
+  `SWEEP-GATES-ma_cross_ltf_{ctrl,wyckoff_accum_g1}-20261223.md).
+  **PENDENTE:** G2/G3 (comandos no handoff §6, ~5,5 min/run) → contingência
+  G4 `wyckoff_range` → veredito → `DECISIONS.md` D51 (reler FIM); depois
+  cache ctx (§5.2) e charts boom_vision (§5.3). Nada commitado.
+  **FEITO 2026-12-23 (retomada «minha vez»):** G2 = idêntico ao G1
+  (166/1.26/+28.55/21.97); **G3 vencedora** (flat 0.20/tol 1.00: 162
+  trades, WR 35.8%, PF 1.27, netR +29.27, DD 19.90 — +2.80 netR e −4.15
+  DD vs C0, 6 bloqueados ≈ −2.8R); contingência G4 disparou (bloqueios
+  todos <10) → `wyckoff_range` 159/+28.49/19.90 KEEP mas pior que G3.
+  **D51 escrito** (KEEP @G3, utilizável sob pedido, default intacto,
+  promoção a default = cache ctx + OOS + pedido) + HEUR-GATES linha 9/§9/
+  placar + handoff §5/§6 marcados. **Próximo:** cache ctx (§5.2) → charts
+  boom_vision (**plano detalhado = §7 do handoff Wyckoff**: dump de trades
+  → fases G3 → render 168 PNGs + grids em `output/wyckoff_charts_g3/` →
+  validação → conferência do usuário) → OOS; commit só com pedido (stage:
+  DECISIONS D51, HEUR-GATES, handoff Wyckoff, 3 relatórios g2/g3/g4,
+  dica, este README).
+- 2026-12-22 (**plano OOS StopsGuard committed + Fase 0/desbloqueio da grade**):
+  `Docs/status/PLANO-STOPSGUARD-OOS-20261222.md` commitado (`b44b857`,
+  `[VISIONMAP]`, 370 passed, sync/push OK). Separa Alavanca A (fix
+  `NormalizeStops`, `floor=0`: 0 `[Invalid stops]` + +156.53 em 01–18/12 →
+  candidata a default após OOS) de Alavanca B (`floor>0`: corta 87 trades e
+  piora net nessa janela → manter OFF salvo OOS); corrige unidade do piso
+  (`point=0.001`, 7 USD = 7000 points, não 700); ressalva run 14:31
+  inconclusivo. Fase 0 conferida: API `/ai/guard` + `/ai/score` 200, build
+  `.ex5` `DC5A94E8`, diff 160 inputs = só FromDate/ToDate/Report.
+  Destravado `terminal64` PID 18720 (abriu GUI sem iniciar testing por ~30
+  min) → relançado `w2_floor0.ini` (janela OOS 27/11→21/12): baseline
+  floor=0 = 132 trades, WR 34.8%, PF 1.18, net +60.29, `invalid_stops=0`,
+  REJECT=0. Fortuna retomou a grade 0..6 (floor=1 preliminar: 76 trades,
+  PF 1.53, net +118.70, 0 stops); CEO não interfere mais no terminal64.
+  INIs Fase 1 preparados (`oos1a_xau_floor0.ini` 19→21/12,
+  `oos1b_eur_floor0.ini` EURUSDm 02→30/11), não rodados.
+  **Próximo:** aguardar FIM da grade 0..6 + rodar Fase 1a/1b (sem paralelo
+  pesado) → Fase 3 decisão (`DECISIONS.md` D51+) → `PEDIDO:` a B se promover
+  default. Suíte VisionMap 370 passed na sessão.
 - 2026-12-22 (**decisão §9 do plano exugar losses — D50, nada commitado**):
   aprovadas camadas 1+2 com **default OFF** e sem alterar vivo/EA. Código A:
   `--min-risk-usd` (default 0) em `backtest_compare.py` (`filter_min_risk`,
@@ -832,6 +987,27 @@ MYBULLET- 2026-12-21 (**erro + recuperação + estudo novo, nada commitado**): e
   (`rsi_div`@48, `ma_cross`, `ltf`).
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
+> **ORDEM DO USUÁRIO 2026-12-23 (retomada atual — itens 1–3
+> CONCLUÍDOS, ver "Última atividade" acima):** (1) ~~validar D13 +
+> registrar Wyckoff~~ **FEITO** (só falta a conferência das imagens
+> pelo usuário); (2) ~~registrar Fase 2 + descartar critério de
+> marco~~ **FEITO** (`HANDOFF-F2-DIAG-FRAME` §7.1); (3) ~~F1.2→F1.4→
+> F1.5~~ **CONFIRMADO FEITO**; (4) sync OK / **commit só com pedido**.
+> **PRÓXIMO PASSO CONCRETO:** implementar §6.1–6.4 do
+> `Docs/status/HANDOFF-F2-DIAG-FRAME-20261223.md` — ancorar o frame
+> do servidor em `bar_time` (`live_features.py` `_fetch_frames`/
+> `Mt5BarsProvider` + `_r1_gate_contexts` M5 + log `provider=live|csv`
+> + 4 testes em `test_live_features.py`) → suíte VisionMap verde →
+> reiniciar API → r4/r5 com gate de `features_hash` 100% igual →
+> aí sim novo marco real XAUUSDm (net médio informativo). Commit
+> `VisionMap/**` só com pedido (stage provável: `wyckoff*.py`,
+> `heur_gates.py`, `backtest_compare.py`, `sweep_gates.py`,
+> `test_wyckoff_gate.py`, `DECISIONS.md` D51, HEUR-GATES, handoff
+> Wyckoff + F2 + DIAG-RUNA, 5 relatórios SWEEP, `wyckoff_charts.py`,
+> dica, README — PNGs só se pedido).
+>
+> (ordem anterior 2026-12-21, contextos de aula_exemplo ainda
+> abertos se o usuário pedir — §4 do HANDOFF-BOOM-AULA-EXEMPLO)
 > **SESSÃO RUNS A/B (2026-12-21, parada "salve tudo em md e pare") —
 > retomada exata:** ler `Docs/status/HANDOFF-TESTES-AB-20261221.md`
 > (completo). **Ordem:** (1) `.\sync.ps1` + `git status` + anunciar no

@@ -5,33 +5,33 @@
 > em `dica.txt`. Divisão + regras decididas pelo usuário em 2026-12-18.
 > **Dilla (C) removida como dev por tempo indeterminado — decisão do
 > usuário em 2026-12-24; arquivos dela e working tree suja passam a ser
-> trabalho de todos (§1).**
+> trabalho de todos (§1).** **Streams A e B são de todos (§1) — decisão
+> do usuário 2026-12-24: sem dono exclusivo, só prefixo/suíte/revisão.**
 
-## 1. Divisão de streams (dono exclusivo — ninguém toca na stream dos outros)
+## 1. Divisão de streams (A e B ABERTAS a todos — decisão do usuário 2026-12-24)
 
-| Dev | Nome | Stream | Diretórios/arquivos (dono) | Status |
+| Dev | Nome | Stream | Diretórios/arquivos (referência) | Status |
 |---|---|---|---|---|
 | **A** | **CEO** (sessão dos gates) | **VISIONMAP + API** | `VisionMap/**`, `dataset/**`, `PythonAI/**`, `Docs/status/HEUR-GATES*`, `Docs/status/SWEEP-GATES*`, `Docs/status/HANDOFF-HEUR-GATES*`, `Docs/status/ANALISE-*` | ativa |
 | **B** | **Fortuna** (sessão MQL5 → gates) | **MQL5 (pausada) + gates (§1.1)** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` (**pausados** — não editar sem designação do usuário) + **treino VisionMap XAUUSD/EURUSD e gates (§1.1)** | MQL5 **pausada**; foco gates |
 | **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` + **estratégia HFT (§1.1)** | **removida (tempo indeterminado, 2026-12-24)** — stream C sem dev |
 
-Regras de posse:
-- Só o **dono** edita e commita os arquivos da sua stream (**Fortuna (B)** tem mesmas permissões do CEO e pode editar qualquer stream — §1 abaixo).
-- **Stream C orfã (decisão do usuário 2026-12-24):** com a Dilla removida,
-  `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`,
-  `Docs/README.md`, escopo HFT (§1.1) e o **working tree sujo**
-  (`MQL5/**`, `Dashboard/**`, `Config/**`, `magic/**`) são **trabalho de
-  todos** — A e B podem editar/commitar esses arquivos diretamente, sem
-  `PEDIDO:`; mantêm as regras de git seguro do §3 (stage seletivo, suíte
-  verde, mensagem com prefixo) e revisão entre si.
-- Precisa mexer em arquivo de outro stream? Deixe `PEDIDO: <o que e porquê>`
-  em `dica.txt` e espere o dono responder — nunca edite por conta própria.
-- **Fortuna (B) - decisão do usuário 2026-12-18/19:** tem as **mesmas
-  permissões do CEO** para alterar, commitar e pushar — pode mexer em
-  **qualquer arquivo** (inclusive de outras streams, `MQL5/**` incluso),
-  sem necessidade de autorização/PEDIDO. As regras de git seguro do §3
-  continuam valendo (sem `git add -A`, stage só do que ela alterou,
-  prefixo da stream, suíte verde, documentação junto §4).
+Regras de posse (atualizadas 2026-12-24 — **streams A e B são de
+todos**):
+- **A e B = mesma permissão total** (decisão do usuário 2026-12-24):
+  qualquer sessão edita/commita/pusha em **qualquer stream** (inclusive
+  `MQL5/**`, `VisionMap/**`, `Dashboard/**`, `Config/**`, `magic/**`,
+  escopo HFT) **sem `PEDIDO:`**. O "dono" da tabela acima vale só como
+  **referência de contexto** (quem criou/coordena), não como exclusividade.
+- O que **continua valendo para todos** (§3/§4): stage seletivo (nunca
+  `git add -A`), suíte verde da stream tocada, mensagem com prefixo
+  (`[VISIONMAP]`/`[MQL5]`/`[DASH]`/`[API]`), documentação junto,
+  **aviso em `dica.txt` antes de mexer em arquivo parado/trabalhando por
+  outra sessão** (para não chocar) e revisão mútua (o outro lê o diff).
+- **Stream C orfã (2026-12-24):** `Dashboard/**`, `Config/**`,
+  `start_dashboard.*`, `README.md`, `Docs/README.md`, escopo HFT e o
+  **working tree sujo** (`MQL5/**`, `Dashboard/**`, `Config/**`,
+  `magic/**`) são trabalho de todos — idem regras acima.
 - Arquivo **novo** → dono = criador; cai na stream do diretório onde nasceu.
 - Arquivo em `Docs/` sem dono explícito → aviso em `dica.txt` antes de editar.
 

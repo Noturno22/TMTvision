@@ -1701,3 +1701,57 @@ vivo/backtest); suite VisionMap 370 passed.
 **Escopo:** ferramenta, minha stream (`backtest_compare.py`, `signal_r1.py`,
 `live_features.py`, 2 testes) + `Docs/status/PLANO-EXUGAR-LOSSES-MAPA21DEZ-20261222.md`
 §9 + `dica.txt`. `MQL5/**` intocado (stream B, via PEDIDO). Nada commitado.
+
+
+## D51 - Piso causal `min_risk` OOS: promocao a DEFAULT do harness/sinal vivo para XAUUSD (6 USD), EA segue congelado
+
+**Data:** 2026-12-24 - **Status:** decisao de produto (CEO / stream A; analise antes do codigo,
+`Docs/status/ANALISE-MELHOR-ESTRATEGIA-MINRISK6-20261224.md`, fechando o gate OOS do D50).
+
+**Problema:** D50 deixou `--min-risk-usd` default off sem prova out-of-sample;
+SL colado na entrada (`SL<=2 barras` = 61-64% dos SLs; `|entry-sl|<6 USD` WR 18% /
+PF 0,62) segue sendo a maior fonte de loss. Faltava validar o piso em
+outra janela/zonemap antes de promover.
+
+**Estudo OOS (harness `backtest_compare`, `ma_cross,ltf`, spread 0,2, `hmin/p50`,
+so filtro causal `|entry-sl| >= floor`; 4 janelas / 3 zonemaps, 2 disjoint de
+`zonemap_ref`):** `floor=6` melhora WR, PF, netR, maxDD e corta `SL<=2b` em
+TODAS as 4 janelas no modo B_heur (R1):
+- `ref_is` (m15_cut 15/12->15/12 04:45): 133->113 trades, WR 39,8->44,2%,
+  PF 1,51->1,73, +41,50->+47,16R, DD 7,07->6,28, SL<=2b 51->34 (-33%).
+- `ref_full` (15/12->20/12): 168->137, WR 35,1->40,9%, PF 1,24->1,50,
+  +26,47->+41,06R, DD 24,05->13,04, SL<=2b 67->42 (-37%).
+- `new_estudo_oos` (zonemap_new_estudo, 02/10->14/11, DISJOINT): 98->67,
+  WR 23,5->28,4%, PF 1,02->1,17, +1,30->+8,20R, DD 27,53->16,62,
+  SL<=2b 26->11 (-58%).
+- `bigmap_oos` (zonemap_bigmap, 18/07/25->20/12/26, DISJOINT): 468->377,
+  WR 15,0->15,9%, PF 1,00->1,06, +1,91->+20,50R, DD 63,73->42,98,
+  SL<=2b 165->123 (-25%).
+
+**Grade fina:** `floor=6` e o sweet spot; `floor=1..3` nao filtra ruido;
+`floor=7` e pior em `ref_is` (+42,85 vs +47,16R) e `bigmap_oos` (-1,09R vs
++20,50R). Piso proporcional a ATR (`0,55..0,9*ATR`) FALHA no OOS
+`new_estudo` (netR negativo em todo k) -> rejeitado: piso em USD de preco
+e causal e mais robusto. Gates `rsi_div@48` empilhados com `ma_cross,ltf`
+derrubam netR nas 4 janelas (cortam volume demais) -> NAO wirar. Stop-day
+(`daily_loss_limit_r`/`max_consec_losses`) ajuda `bigmap` mas piora
+`ref_is/ref_full` -> sobreajuste, rejeitado.
+
+**Decisao:** (1) promover `MIN_RISK_USD_BY_SYMBOL = {"XAUUSD":6.0,
+"XAUUSDM":6.0,"XAUUSDC":6.0}` + `min_risk_usd_for_symbol()` em
+`backtest_compare.py`: CLI `--min-risk-usd` default = 6 no XAUUSD / off nos
+demais (`--min-risk-usd 0` reproduz baseline), e `ai.py::_live_signal` passa
+o piso do simbolo ao `r1_signal` (paridade vivo/backtest preservada; escala
+propria por simbolo, EURUSD off). (2) `DEFAULT_MIN_RISK_USD = 0.0` e
+`InpMinRiskPriceFloor = 0.0` NO EA (marco ouro congelado +156,53, 0 invalid
+stops) NAO mudam: promocao do piso no EA depende de tester com piso 6
+(grade 1..6 do PEDIDO a stream B) + `invalid_stops==0` e netR >= baseline.
+
+**Evidencia:** `Docs/status/ANALISE-MELHOR-ESTRATEGIA-MINRISK6-20261224.md`
+(tabelas completas das 4 janelas x 8 pisos x gates x stop-day x ATR);
+2 testes novos (`min_risk_usd_for_symbol` + `_live_signal` XAUUSD/EURUSD);
+suite VisionMap 372 passed (PythonAI: 2 falhas pre-existentes de
+`test_gann_map.py` por dataset ampliado, sem relacao).
+
+**Escopo:** minha stream (`backtest_compare.py`, `ai.py`, 2 testes) + status +
+`dica.txt`. `MQL5/**` intocado (stream B / PEDIDO). Nada commitado.

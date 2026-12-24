@@ -18,6 +18,7 @@ if str(ROOT / "PythonAI") not in sys.path:
     sys.path.insert(0, str(ROOT / "PythonAI"))
 
 from VisionMap.python import score_one, scoreboard
+from VisionMap.python.backtest_compare import min_risk_usd_for_symbol
 from VisionMap.python.feature_builder import FEATURE_COLUMNS, session_of
 from VisionMap.python.live_features import LiveFeatureService, default_service
 from VisionMap.python.resolve_outcomes import is_overdue, parse_bar_time
@@ -322,7 +323,8 @@ def _live_signal(request: ScoreRequest) -> TradeSignal | None:
     if fn is None:
         return None
     try:
-        payload = fn(symbol=request.symbol, bar_time=request.bar_time)
+        payload = fn(symbol=request.symbol, bar_time=request.bar_time,
+                     min_risk_usd=min_risk_usd_for_symbol(request.symbol))
     except Exception:
         return None
     if not payload:

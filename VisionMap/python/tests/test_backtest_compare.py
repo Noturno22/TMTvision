@@ -255,6 +255,16 @@ def test_filter_min_risk_piso_causal():
     assert res.n_trades == 0
 
 
+def test_min_risk_usd_for_symbol_promovido_d51():
+    """D51: piso causal 6 USD promovido para XAUUSD; outros simbolos off."""
+    from VisionMap.python.backtest_compare import min_risk_usd_for_symbol
+
+    for sym in ("XAUUSD", "XAUUSDm", "XAUUSDC", " xauusdc "):
+        assert min_risk_usd_for_symbol(sym) == 6.0
+    for sym in ("EURUSD", "EURUSDm", "GBPUSD", "", "XAUUSDc2"):
+        assert min_risk_usd_for_symbol(sym) == 0.0
+
+
 def test_report_single_source_when_filter_applies():
     """--source zonemap: trades e relatorio so com a fonte pedida."""
     m15 = _make_m15(200, start=2000.0)

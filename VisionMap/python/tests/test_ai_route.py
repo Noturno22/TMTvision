@@ -222,12 +222,27 @@ def test_score_includes_signal_from_live_service(monkeypatch, tmp_path: Path):
 
     assert stub.signal_calls, "gerador R1 não foi chamado"
     assert stub.signal_calls[0]["symbol"] == "XAUUSDm"
+    assert stub.signal_calls[0]["min_risk_usd"] == 6.0
     assert response.signal is not None
     assert response.signal.side == "buy"
     assert response.signal.zone_id == "H0"
     assert response.signal.tp > response.signal.entry > response.signal.sl
     # D35: gate decide pela zona do sinal (H0 = decisions[0] aqui)
     assert response.approve is True
+
+
+def test_score_promoted_min_risk_only_for_xauusd(monkeypatch, tmp_path: Path):
+    """D51: piso causal 6 USD no vivo so para XAUUSD; EURUSD segue off."""
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), {"version": "2"}, "zone_model_v2"))
+    stub = _SignalLive([_live_row()], dict(_R1_PAYLOAD))
+    monkeypatch.setattr(ai, "_live", stub)
+
+    ai.score(ScoreRequest(symbol="EURUSDm", price=1.08, atr14=0.002,
+                          bar_time="2026.12.17 20:40:00"))
+    assert stub.signal_calls[0]["min_risk_usd"] == 0.0
 
 
 def test_score_signal_none_when_no_setup(monkeypatch, tmp_path: Path):

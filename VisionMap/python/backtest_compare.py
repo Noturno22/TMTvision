@@ -66,6 +66,17 @@ EXIT_MODES = ("linha", "dist", "hmin", "hdist", "scale")  # saidas da R1 (D37/D3
 DEFAULT_EXIT_MODE = "hmin"       # D38: hmin/p50 promovido (usuario 2026-12-20)
 DEFAULT_EXIT_VARIANT = "p50"     # variante do modo hibrido/dist (D38)
 DEFAULT_MIN_RISK_USD = 0.0       # D50: piso de risco |entry-sl| (0 = desligado)
+MIN_RISK_USD_BY_SYMBOL = {"XAUUSD": 6.0, "XAUUSDM": 6.0, "XAUUSDC": 6.0}
+
+
+def min_risk_usd_for_symbol(symbol: str) -> float:
+    """D51: piso causal promovido por simbolo (XAUUSD = 6 USD; outros = off).
+
+    A escala e de preco do ativo (XAUUSDc cent 1:1000, point 0.001): um piso
+    fixo em USD nao generaliza para EURUSD nem para fixtures sinteticos.
+    """
+    return float(MIN_RISK_USD_BY_SYMBOL.get(str(symbol).strip().upper(),
+                                            DEFAULT_MIN_RISK_USD))
 MODE_A = "A_fixo"
 MODE_B_ORACLE = "B_teto_oracle"
 MODE_B_HEUR = "B_heuristica"
@@ -1151,16 +1162,19 @@ def main(argv=None) -> int:
                     help="stop-day apos N perdas consecutivas no dia (0=desligado)")
     ap.add_argument("--block-zone-dirs", default="",
                     help="bloqueia zona/dir (ex.: H13:-1,D7:-1)")
-    ap.add_argument("--min-risk-usd", type=float, default=DEFAULT_MIN_RISK_USD,
+    ap.add_argument("--min-risk-usd", type=float, default=None,
                     help="piso causal de risco |entry-sl| em preco da moeda "
-                         "(ex.: 7 no XAUUSD); 0 = desligado (baseline D50); "
-                         "corta SL no ruido antes da entrada")
+                         "(default D51: 6 no XAUUSD, off nos demais; "
+                         "0 = desligado/baseline D50); corta SL no ruido "
+                         "antes da entrada")
     ap.add_argument("--no-overlay", action="store_true",
                     help="nao grava o PNG do historico de entradas por modo "
                          "(default: grava em VisionMap/output/overlays/)")
     ap.add_argument("--report", default=None,
                     help="caminho do .md do relatorio (default: Docs/status/BACKTEST-COMPARE-<data>.md)")
     args = ap.parse_args(argv)
+    if args.min_risk_usd is None:
+        args.min_risk_usd = min_risk_usd_for_symbol(args.symbol)
 
     gates = tuple(g.strip() for g in args.heur_gate.split(",") if g.strip())
     bad = [g for g in gates if g not in GATES]

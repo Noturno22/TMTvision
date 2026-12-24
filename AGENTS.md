@@ -1,8 +1,11 @@
-# AGENTS.md — Regras de colaboração (equipe de 3 devs / sessões)
+# AGENTS.md — Regras de colaboração (equipe de 2 devs / sessões)
 
 > Objetivo: dividir o trabalho para **não chocarmos** no mesmo arquivo.
 > Toda sessão lê este arquivo ao iniciar. Quem quebrar uma regra, registra
 > em `dica.txt`. Divisão + regras decididas pelo usuário em 2026-12-18.
+> **Dilla (C) removida como dev por tempo indeterminado — decisão do
+> usuário em 2026-12-24; arquivos dela e working tree suja passam a ser
+> trabalho de todos (§1).**
 
 ## 1. Divisão de streams (dono exclusivo — ninguém toca na stream dos outros)
 
@@ -10,10 +13,17 @@
 |---|---|---|---|---|
 | **A** | **CEO** (sessão dos gates) | **VISIONMAP + API** | `VisionMap/**`, `dataset/**`, `PythonAI/**`, `Docs/status/HEUR-GATES*`, `Docs/status/SWEEP-GATES*`, `Docs/status/HANDOFF-HEUR-GATES*`, `Docs/status/ANALISE-*` | ativa |
 | **B** | **Fortuna** (sessão MQL5 → gates) | **MQL5 (pausada) + gates (§1.1)** | `MQL5/**`, `i.md`, `i.txt`, `build*.ps1`, `compile*.log`, `magic/**`, `Docs/notes/GANN-PRO-PLAN.md` (**pausados** — não editar sem designação do usuário) + **treino VisionMap XAUUSD/EURUSD e gates (§1.1)** | MQL5 **pausada**; foco gates |
-| **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` + **estratégia HFT (§1.1)** | a iniciar |
+| **C** | **Dilla** (sessão Dashboard) | **DASHBOARD** | `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`, `Docs/README.md` + **estratégia HFT (§1.1)** | **removida (tempo indeterminado, 2026-12-24)** — stream C sem dev |
 
 Regras de posse:
 - Só o **dono** edita e commita os arquivos da sua stream (**Fortuna (B)** tem mesmas permissões do CEO e pode editar qualquer stream — §1 abaixo).
+- **Stream C orfã (decisão do usuário 2026-12-24):** com a Dilla removida,
+  `Dashboard/**`, `Config/**`, `start_dashboard.*`, `README.md`,
+  `Docs/README.md`, escopo HFT (§1.1) e o **working tree sujo**
+  (`MQL5/**`, `Dashboard/**`, `Config/**`, `magic/**`) são **trabalho de
+  todos** — A e B podem editar/commitar esses arquivos diretamente, sem
+  `PEDIDO:`; mantêm as regras de git seguro do §3 (stage seletivo, suíte
+  verde, mensagem com prefixo) e revisão entre si.
 - Precisa mexer em arquivo de outro stream? Deixe `PEDIDO: <o que e porquê>`
   em `dica.txt` e espere o dono responder — nunca edite por conta própria.
 - **Fortuna (B) - decisão do usuário 2026-12-18/19:** tem as **mesmas
@@ -27,14 +37,14 @@ Regras de posse:
 
 ### 1.1 Responsabilidades extras (decididas pelo usuário em 2026-12-18)
 
-- **Dilla (C) → estratégia HFT:** responsável para que a estratégia HFT
-  seja **totalmente profissional e lucrativa** (engine, parâmetros,
-  gestão, risco, testes e resultado). Dono do escopo HFT:
-  `MQL5/Engines/HftScalpStrategyEngine.mqh` e `Docs/status/HANDOFF-HFT-*`.
+- **Estratégia HFT (era Dilla/C — sem dono desde 2026-12-24):**
+  escopo `MQL5/Engines/HftScalpStrategyEngine.mqh` e
+  `Docs/status/HANDOFF-HFT-*` agora é **trabalho de todos** (§1);
   Ponto de partida: ler `Docs/status/HANDOFF-HFT-FORTUNA-2026-12-15.md`
-  (criado pela B — só leia). Blocos HFT dentro de arquivos da stream B
-  (`Quan5.mq5`, `Config/RobotConfig.mqh`): `PEDIDO:` à B antes de editar
-  (§1); commit que misture streams só com pedido do usuário (§3.7).
+  (criado pela B — só leia). Blocos HFT dentro de `Quan5.mq5`,
+  `Config/RobotConfig.mqh`: editar é permitido (stream C orfã), mas
+  commit que misture streams só com pedido do usuário (§3.7) e aviso
+  em `dica.txt` antes de mexer para não chocar com a outra sessão.
 - **Fortuna (B) → treino do VisionMap:** treinar e ensinar o VisionMap
   com **muitas imagens de reações dentro do mapa** em **XAUUSD e
   EURUSD**, aperfeiçoando o bot (continuo, não pontual). Entrega —
@@ -133,7 +143,7 @@ Regras de posse:
 4. Ler o handoff da sua stream **e** o seu
    `Colaboradores/<Nome>/README.md` (estado «minha vez» — §7).
 5. Anunciar em `dica.txt` (1 linha, **anexar**):
-   `STREAM <A|B|C> assumida por <nome/sessão> em <data hora>`.
+   `STREAM <A|B> assumida por <nome/sessão> em <data hora>`.
    Quem chega dizendo **«minha vez»** anuncia igual e **retoma de onde
    parou** (§7) — sem reexplicar contexto.
 
@@ -146,8 +156,9 @@ Regras de posse:
 - **MQL5 (stream B):** plano `i.md` R1→R5 pausado como *foco* — foco
   atual da Fortuna são os gates (§1.1); ela tem as **mesmas permissões
   do CEO** para alterar `MQL5/**` (§1, decisão 2026-12-18/19), CEO revisa.
-- **Dashboard (stream C, Dilla):** a iniciar — React/Vite em
-  `Dashboard/src`; API em `PythonAI/api` é da stream A.
+- **Dashboard (stream C):** **orfã** — Dilla removida (2026-12-24);
+  `Dashboard/**`, `Config/**` e escopo HFT são trabalho de todos (§1);
+  React/Vite em `Dashboard/src`; API em `PythonAI/api` é da stream A.
 - **Git:** branch `feature/boom-strategy` → `origin` (TMTvision); último
   commit `72aeeac` (gate 7 `ltf` KEEP).
 

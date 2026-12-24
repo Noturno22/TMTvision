@@ -5,10 +5,12 @@
 - **Stream:** DASHBOARD (`Dashboard/`, `Config/`, `start_dashboard.*`,
   `README.md`)
 - **Desde:** 2026-12-18
-- **Status:** a iniciar (pasta criada 2026-12-18)
+- **Status:** **REMOVIDA como dev por tempo indeterminado (decisão do
+  usuário 2026-12-24)** — stream C orfã; arquivos (`Dashboard/**`,
+  `Config/**`, escopo HFT) passam a ser trabalho de todos (AGENTS §1).
 
 ## Última atividade
-- <nenhuma>
+- <nenhuma> (nunca iniciou)
 
 ## Fazendo agora
 - <nenhuma>

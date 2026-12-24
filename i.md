@@ -715,6 +715,8 @@ MEAN_REVERSION: { label:'MEAN REVERSION', desc:'Reversão à média (stretch ATR
 11. `IsPostBoomWindowUntilNextMark` tem 2 overloads; o de 4 args (wait, max, marks) é o usado no BOOM.
 12. `m_minConfluence` deixa de ser veto no R4; se mantiver o input, documentar que virou telemetria/
     compatibilidade (ou redirecionar para `m_minQuality`).
+13. `build-ea.ps1`: passar `/compile:"..."` e `/log:"..."` com aspas — sem aspas o
+    MetaEditor não gera log quando o workspace tem espaço (`Nova pasta`).
 
 ---
 

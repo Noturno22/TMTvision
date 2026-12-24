@@ -48,6 +48,17 @@ execução anterior duplicada do mapa principal; o canônico é
   importance ≤ 40%.
 - Aula XUUSD segue `PLANO-TREINO-DIAGONAIS-AULA.md` (Fases 1–5).
 
+## 5. Fase 4 — touch audit da aula XUUSD (18/12)
+
+| Arquivo | Conteúdo |
+|---|---|
+| `touch_audit_aula.py` | Ferramenta de leitura do zonemap/dataset; gera catálogo, resumo, amostra e SVG. |
+| `touch_catalog.csv` | 301 toques, 124 em diagonais, com rótulo, latência, reação em ATR e `wick_only`. |
+| `touch_summary.json` | 91,1% de reação; 68,5% `wick_only`; REJECT 83 / BREAK 30 / NONE 11 nas diagonais. |
+| `audit_sample_20.csv` | 20 toques diagonais com coordenadas x/y para conferência visual. |
+| `touch_overlay.svg` | Círculos verdes/vermelhos/amarelos sobre a imagem-aula (fit de tempo com resíduo até ±22h). |
+| `TOUCH-AUDIT-AULA.md` | Metodologia, números, limitações e próximo passo (auditoria visual pendente). |
+
 ## Origem das cópias
 
 ```powershell

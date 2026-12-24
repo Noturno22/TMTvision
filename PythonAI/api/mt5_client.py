@@ -13,9 +13,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-import MetaTrader5 as mt5
+try:
+    import MetaTrader5 as mt5  # type: ignore[import-not-found]
+except Exception:  # ModuleNotFoundError on machines without the MT5 terminal package
+    mt5 = None  # type: ignore[assignment]
 
 TERMINAL_PATH = r"C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe"
+
+
+def mt5_available() -> bool:
+    return mt5 is not None
 
 
 @dataclass(frozen=True)
@@ -48,6 +55,11 @@ class MT5Client:
     def connect(self) -> None:
         if self._connected:
             return
+        if mt5 is None:
+            raise ConnectionError(
+                "Pacote MetaTrader5 nao instalado neste Python (pip install MetaTrader5). "
+                "Historico/fechamento force exigem o terminal MT5 + pacote."
+            )
         if not mt5.initialize(path=self._path):
             raise ConnectionError(
                 f"Falha ao inicializar MT5 em {self._path}: {mt5.last_error()}"

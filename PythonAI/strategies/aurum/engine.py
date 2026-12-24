@@ -50,6 +50,20 @@ def _in_session(close_t: pd.Timestamp, sessions: list[tuple[int, int]] | None) -
     return False
 
 
+def _sr_allows_zone(zone, sr_levels, tolerance: float = 0.0) -> bool:
+    """Optional SR confluence filter (SR-P5). Default path: sr_levels None => True."""
+    if sr_levels is None:
+        return True
+    if not sr_levels:
+        return False
+    tol = float(tolerance)
+    for lvl in sr_levels:
+        # zone overlaps level band (expanded by tolerance) or is within tolerance
+        if zone.bottom <= lvl.upper + tol and zone.top >= lvl.lower - tol:
+            return True
+    return False
+
+
 def run_aurum(
     h1,
     m15,
@@ -61,6 +75,8 @@ def run_aurum(
     min_rr: float = 1.5,
     mom_ratio: float = 0.6,
     min_gap_atr: float = 0.0,
+    sr_levels=None,
+    sr_tolerance: float = 0.0,
 ):
     h1_bias = compute_bias_series(h1)
     m5_dir = _h1_state_at_m5(h1_bias, m5.index)
@@ -89,6 +105,9 @@ def run_aurum(
             zone_atr = float(m15_atr.loc[m15_atr.index <= close_t].iloc[-1]) if (m15_atr.index <= close_t).any() else 0.0
             if zone_atr <= 0 or (zone.top - zone.bottom) < min_gap_atr * zone_atr:
                 continue
+        # SR-P5: optional confluence; default sr_levels=None keeps legacy behavior.
+        if not _sr_allows_zone(zone, sr_levels, tolerance=sr_tolerance):
+            continue
         cand = confirm_signal(window, zone, mom_ratio=mom_ratio)
         if cand is None:
             continue

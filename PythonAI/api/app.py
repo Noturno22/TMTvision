@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
+import os
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -36,6 +37,18 @@ async def lifespan(app: FastAPI):
     ctx.init_from_config(cfg)
     ctx.events = EventRing()
     ai_routes.warmup()
+
+    # C3: optional DB bootstrap (no-op when QUAN5_DB_URL is unset)
+    db_url = (os.getenv("QUAN5_DB_URL") or "").strip()
+    if db_url:
+        try:
+            from db.models import Base
+            from db.session import get_engine
+            engine = get_engine(db_url)
+            if engine is not None:
+                Base.metadata.create_all(engine)
+        except Exception as exc:  # noqa: BLE001 - capture must not block API
+            print(f"[db] bootstrap skipped: {exc}")
 
     port = int(cfg.get("dbSocketPort", 9876))
     listener = asyncio.create_task(_safely_tcp(port))

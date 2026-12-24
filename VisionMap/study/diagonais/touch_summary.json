@@ -1,0 +1,37 @@
+{
+  "dataset_rows": 4353,
+  "touch_events_total": 301,
+  "touch_events_diagonal": 124,
+  "touch_events_horizontal": 177,
+  "diagonal_by_label": {
+    "REJECT": 83,
+    "BREAK": 30,
+    "NONE": 11
+  },
+  "diagonal_reaction_rate": 0.9113,
+  "diagonal_wick_only_rate": 0.6855,
+  "diagonal_median_latency": {
+    "BREAK": 3.0,
+    "REJECT": 2.0
+  },
+  "diagonal_median_reaction_atr": {
+    "BREAK": 5.2325,
+    "REJECT": 4.5559
+  },
+  "diagonal_by_zone": {
+    "D4": 37,
+    "D6": 23,
+    "D1": 13,
+    "D3": 10,
+    "D7": 9,
+    "D10": 8,
+    "D5": 7,
+    "D9": 7,
+    "D2": 6,
+    "D0": 4
+  },
+  "first_touch_vs_repeat_reject": {
+    "first": 0.7,
+    "repeat": 0.6667
+  }
+}

@@ -18,6 +18,32 @@
 > ver "Próxima ação" de `HEUR-GATES-20261217.md`; pendências
 > opcionais D25/D27 só se os gates importarem. O resto deste documento
 > é o plano original congelado (§1–§10).
+>
+> **2026-12-19 (Fortuna/B): wiring medido — 4 braços no MESMO run**
+> (33346 barras M15, spread 0.20, `--m5` carregado, subconjunto da R1
+> verificado). Baseline R1 pura `177 / PF 1.08 / +9.44R / maxDD 21.49`;
+> `ma_cross` `133 / 1.28 / +24.06 / 9.53`; `ltf`
+> `173 / 1.09 / +10.46 / 20.47`; `ma_cross ∧ ltf`
+> `129 / 1.35 / +28.47 / 7.47` (WR 38,0%) — **KEEP em todos os
+> critérios de D24** contra a baseline fresca, inclusive n≥50. Suíte
+> VisionMap 258 passed. Nada alterado em código, `DECISIONS.md` ou
+> defaults: virar default exige decisão de produto registrada com
+> número novo (§4.1 do `AGENTS.md`). Detalhe em `dica.txt` (2026-12-19
+> 15:39).
+>
+> **2026-12-19 (Fortuna/B): teste MT5 do EA no tester** (designação
+> pontual do usuário, exceção a `i.md`; sem ordens reais). Após 3
+> tentativas abortadas (símbolo `XAUUSDm` inexistente, timeout inválido
+> >1000 ms, `Expert=` com prefixo duplicado), o run 4 em `XAUUSDc`,
+> M15, 25nov–19dez, modo 7, score mín. 0 completou: **253 trades,
+> WR 50,59%, PF 1,58, lucro líquido +3 879,46 USD (+38,79% sobre
+> 10 000), maxDD equity 6,16%, Sharpe 14,02**, 457 linhas `[AI]` sem
+> `file_timeout`. Relatório: `quan5_fortuna_trades_r4.htm`. Para que o
+> score respondesse em <1 s (limite da EA) a API foi subida com patch
+> **apenas em memória** (`append_decision` no-op; drift desativado);
+> nenhum arquivo do repo foi alterado por isso, `Config/dashboard_config.json`
+> foi restaurado para os caminhos de Noturno. Isso é evidência de
+> execução do tester, não veredito de gate nem mudança de default.
 > Complementa: `HANDOFF-VISIONMAP-FASE2-2026-12-17.md`,
 > `HANDOFF-VISIONMAP-FASE1-2026-12-17.md`, `VisionMap/PLAN-EVOLUCAO.md`.
 

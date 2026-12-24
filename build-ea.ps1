@@ -23,7 +23,7 @@ $dests = @(
 
 Write-Host "[build] compilando $Source" -ForegroundColor Cyan
 if (Test-Path $log) { Remove-Item $log -Force }
-& $MetaEditor "/compile:$Source" "/log:$log" | Out-Null
+& $MetaEditor "/compile:""$Source""" "/log:""$log""" | Out-Null
 
 if (-not (Test-Path $log)) { Write-Host "[build] log de compilacao nao gerado" -ForegroundColor Red; exit 1 }
 $result = (Get-Content $log | Select-String -Pattern 'Result:\s*.*' | Select-Object -Last 1).Line

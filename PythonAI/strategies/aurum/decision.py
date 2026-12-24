@@ -1,4 +1,4 @@
-"""AURUM decision contract - pure, fail-safe.
+﻿"""AURUM decision contract - pure, fail-safe.
 
 Produces a BUY/SELL/HOLD intention from pre-computed AURUM context.
 The MQL5 Risk Engine remains the final authority to block execution.
@@ -28,6 +28,7 @@ class Decision:
     model_version: str
     reason: str
     idempotency_key: str
+    features_hash: str
     risk_veto_allowed: bool = True
 
     def as_dict(self) -> dict[str, Any]:
@@ -43,6 +44,7 @@ class Decision:
             "model_version": self.model_version,
             "reason": self.reason,
             "idempotency_key": self.idempotency_key,
+            "features_hash": self.features_hash,
             "risk_veto_allowed": self.risk_veto_allowed,
         }
 
@@ -51,10 +53,14 @@ def _iso(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _hash_payload(payload: dict[str, Any]) -> str:
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]
+
+
 def _hold(*, now: datetime, ttl_sec: int, model_version: str, reason: str, key_src: dict[str, Any]) -> Decision:
     valid_until = _iso(now + timedelta(seconds=max(0, ttl_sec)))
-    blob = json.dumps(key_src, sort_keys=True, separators=(",", ":"), default=str)
-    idem = hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]
+    idem = _hash_payload(key_src)
     return Decision(
         action="HOLD",
         confidence=0.0,
@@ -67,6 +73,7 @@ def _hold(*, now: datetime, ttl_sec: int, model_version: str, reason: str, key_s
         model_version=model_version,
         reason=reason,
         idempotency_key=idem,
+        features_hash=idem,
         risk_veto_allowed=True,
     )
 
@@ -131,8 +138,7 @@ def decide_from_context(
     rr_margin = max(0.0, exit_model.rr - min_rr)
     confidence = min(0.95, 0.55 + rr_margin / 5.0)
     valid_until = _iso(now + timedelta(seconds=max(0, ttl_sec)))
-    blob = json.dumps(key_src, sort_keys=True, separators=(",", ":"), default=str)
-    idem = hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]
+    idem = _hash_payload(key_src)
     return Decision(
         action=action,
         confidence=confidence,
@@ -145,5 +151,6 @@ def decide_from_context(
         model_version=model_version,
         reason="aurum_confluence_ok",
         idempotency_key=idem,
+        features_hash=idem,
         risk_veto_allowed=True,
     )

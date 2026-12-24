@@ -542,10 +542,22 @@ def score(request: ScoreRequest) -> ScoreResponse:
 
 @router.post("/decision", response_model=AurumDecisionResponse)
 def decision(request: AurumDecisionRequest) -> AurumDecisionResponse:
-    """AURUM brain — intenção BUY/SELL/HOLD do contexto pré-computado.
+    """AURUM brain - intencao BUY/SELL/HOLD do contexto pre-computado.
 
-    Fail-safe do contrato (`api/ai_contract.py`): contexto inválido ou
-    incompleto retorna HOLD; o Risk Engine do MQL5 é a autoridade final
-    de veto sobre a execução.
+    Fail-safe: contexto invalido/incompleto retorna HOLD; Risk Engine (MQL5)
+    e autoridade final de veto. C3 persiste decisao (best-effort) sem
+    alterar action/autorizacao.
     """
-    return make_decision(request)
+    resp = make_decision(request)
+    try:
+        from api.ai_contract import persist_decision_best_effort
+
+        err = persist_decision_best_effort(request, resp)
+        if err:
+            resp = resp.model_copy(update={
+                "missing_fields": list(dict.fromkeys([*resp.missing_fields, err])),
+                "context_complete": False,
+            })
+    except Exception:
+        pass
+    return resp

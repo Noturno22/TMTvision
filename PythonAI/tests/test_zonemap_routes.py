@@ -32,13 +32,19 @@ def _client():
     return TestClient(app)
 
 
-def _synthetic_chart_b64() -> str:
-    """Grafico sintetico: fundo branco + 4 horizontais + 3 verticais."""
-    img = np.full((600, 900, 3), 255, np.uint8)
+def _synthetic_chart_b64(width: int = 900, height: int = 600) -> str:
+    """Grafico sintetico: fundo branco + 4 horizontais + 3 verticais.
+
+    `width`/`height` permitem simular a imagem real do estudo (1319x703)
+    quando o teste precisa do ROI override sem clamp.
+    """
+    img = np.full((height, width, 3), 255, np.uint8)
     for y in (100, 250, 400, 520):
-        cv2.line(img, (30, y), (870, y), (0, 160, 0), 1)
+        yy = min(int(y * height / 600), height - 1)
+        cv2.line(img, (30, yy), (width - 30, yy), (0, 160, 0), 1)
     for x in (150, 400, 700):
-        cv2.line(img, (x, 20), (x, 580), (0, 140, 255), 1)
+        xx = min(int(x * width / 900), width - 1)
+        cv2.line(img, (xx, 20), (xx, height - 20), (0, 140, 255), 1)
     ok, buf = cv2.imencode(".png", img)
     assert ok
     return "data:image/png;base64," + base64.b64encode(buf.tobytes()).decode()
@@ -294,6 +300,33 @@ def test_extract_without_timeframe_stays_flat():
     run_dir = Path(body["files"]["dir"])
     assert run_dir.parent == UPLOAD_ROOT
     assert Path(body["files"]["meta"]).is_file()
+
+
+def test_extract_dispatch_calibration_by_original_name():
+    """Calibração/ROI despachados pelo nome ORIGINAL da upload.
+
+    Regressão Parte 2 (2026-12-25): `_run_extract` usava o path salvo
+    (`_safe_stem` ASCII + truncado em 40 chars) e perdia a needle
+    "resistencia e suporte" (cai depois do corte) -> default 26 refs e
+    sem ROI override (detect cortava o eixo em x1=1073). O nome original
+    tem a needle inteira; o ROI override (0,0,1264,675) viaja em
+    `extract_zones(map_name=...)`.
+    """
+    r = _client().post(
+        "/api/zonemap/extract",
+        json={
+            # dimensoes reais do estudo (1319x703): ROI override
+            # (0,0,1264,675) cabe sem clamp e a assertiva o distingue
+            # do detect_chart_roi do array inteiro
+            "image": _synthetic_chart_b64(width=1319, height=703),
+            "name": "estudo de rea\u00e7\u00e3o em diagonais (vermelho) "
+                    "e resistencia e suporte.png",
+        },
+    )
+    assert r.status_code == 200, r.text
+    z = r.json()["zonemap"]
+    assert z["validation"]["ref_levels_total"] == 11
+    assert (z["roi"]["x0"], z["roi"]["y0"], z["roi"]["x1"], z["roi"]["y1"]) == (0, 0, 1264, 675)
 
 
 def test_auto_category_defaults_to_csv_name():

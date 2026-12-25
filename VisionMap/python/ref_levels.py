@@ -39,6 +39,26 @@ Ground truth da Fase 0 (gate D2/D10):
   (lê "18:25" mas o fit coloca 19:25 — Δ60min) foi EXCLUído. Needle "m5" =
   stem do arquivo; único em `magic/**` (nenhum outro stem contém "m5";
   "m30" não casa).
+- Estudo reação 23–24/12 (2026-12-25,
+  `VisionMap/study/diagonais/estudo de reação em diagonais (vermelho) e
+  resistencia e suporte.png`, 1319x703): `REF_LEVELS_ESTUDO_REACAO`
+  (11 linhas h do eixo direito — lstsq y→preço a=-0.156795 b=3673.8658,
+  resíduo máx 0.56px rms 0.31px; a 12ª caixa preta y=669.37 = literal
+  3567.613 confirmado por recorte, mas NÃO tem linha horizontal e fica
+  8.28px fora do fit de 11 = rótulo flutuante (hipótese last-price),
+  excluída como o badge vermelho 3636.758 e os rótulos cinza de tick),
+  `TIME_ANCHORS_ESTUDO_REACAO` (6 caixas do rodapé, tick = centro da
+  caixa; literais confirmados — o plano dizia 05:15 mas a imagem mostra
+  **05:00**, único que fecha o fit) e `ROI_OVERRIDES`
+  ((0,0,1264,675): detect_chart_roi devolve x1=1073 e corta o eixo de
+  preço — caixas começam em x=1266, calha em 1265, rodapé em y≥677).
+  **Parada diária ~1h no eixo** (21:45→05:00 = 196px = 6.27h trading vs
+  7.25h wall = eixo é tempo de barras, 22:00–23:00 comprimido): fits
+  por dia 31.264/31.221 px/h (resid ≤0.20px), os 6 juntos no wall-clock
+  = 30.193 px/h resid máx 14.43px ≈27.6min (melhor reta única; dia
+  sozinho erraria ~59min no outro) — quando o dataset cobrir 23–24/12,
+  `fit_x_by_bar` ajusta os 6 por índice de barra (≈2.605 px/bar M5,
+  linear) com resíduo ~0.
 - `map_calibration(path)` devolve `(ref_levels, time_anchors)` por mapa;
   default = mapa principal.
 """
@@ -115,6 +135,19 @@ REF_LEVELS_NEW_ESTUDO = [
 REF_LEVELS_MINMAP_M5 = [
     3719.380, 3711.678, 3703.935, 3696.357, 3688.697, 3682.392,
     3673.357, 3664.166, 3650.371, 3642.653, 3627.413,
+]
+
+# Estudo reação 23–24/12 (`estudo de reação em diagonais (vermelho) e
+# resistencia e suporte.png`, 1319x703): 11 linhas h do eixo direito
+# (9 pretas + 2 cinzas y=96/288 — ambas com suporte full-width em
+# dark<180, que é o threshold do detector). Ordem = y crescente.
+# lstsq y→preço: a=-0.156795 b=3673.8658, resíduo máx 0.56px rms 0.31px.
+# FORA: 12ª caixa y=669.37 (literal 3567.613 confirmado; 8.28px fora do
+# fit, sem linha horizontal = rótulo flutuante), badge vermelho 3636.758
+# e rótulos cinza de tick do eixo (3616.000/3596.000/…).
+REF_LEVELS_ESTUDO_REACAO = [
+    3669.012, 3658.707, 3643.500, 3628.539, 3618.172, 3605.719,
+    3598.052, 3593.014, 3582.963, 3580.030, 3577.218,
 ]
 
 # Âncoras de tempo da aula (pixels medidos; caixas B1/B3/B4 centradas ±0.2 px).
@@ -258,6 +291,27 @@ TIME_ANCHORS_MINMAP_M5_WALLCLOCK_ONLY = [
     (1166.0, "2026-12-19T07:30:00+00:00"),
 ]
 
+# Estudo reação 23–24/12: 6 caixas pretas do rodapé (tick = centro da
+# caixa; a 1ª é cortada na borda esquerda, caixa full −52..59 → c=3.5,
+# consistente com o fit resid 0.16px). Literais confirmados por recorte:
+# o plano dizia 05:15 mas a imagem mostra **05:00** (único que fecha
+# 31.264 px/h no grupo do 23/12). O eixo comprime a parada diária
+# ~1h (21:45→05:00 = 6.27h trading vs 7.25h wall): fits por dia
+# 31.264/31.221 px/h (resid ≤0.20px); os 6 juntos no wall-clock =
+# 30.193 px/h resid máx 14.43px ≈27.6min = melhor reta única p/ o
+# fallback (dia sozinho erraria ~59min no outro dia). Dataset M15 fecha
+# 2026-12-20 23:00 → ainda NÃO cobre estas âncoras (fit_x_by_bar = None,
+# overlay cai no wall-clock); quando cobrir, o ajuste por índice de barra
+# é linear (≈2.605 px/bar M5) e os 6 entram com resíduo ~0.
+TIME_ANCHORS_ESTUDO_REACAO = [
+    (3.5, "2026-12-23T02:45:00+00:00"),
+    (269.0, "2026-12-23T11:15:00+00:00"),
+    (597.5, "2026-12-23T21:45:00+00:00"),
+    (793.5, "2026-12-24T05:00:00+00:00"),
+    (926.5, "2026-12-24T09:15:00+00:00"),
+    (1074.5, "2026-12-24T14:00:00+00:00"),
+]
+
 # Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
 # a linha vertical do professor (x=844, col_den=0.934) engana a borda direita;
 # gráfico real termina em x=1137 (gap 0.01 em 1138). Só (x0,y0,x1,y1) — y1=552
@@ -279,6 +333,11 @@ ROI_OVERRIDES = {
     # documentar y1=678 — a faixa de rótulos de tempo fica em y679-697,
     # FORA do ROI (senão as caixas pretas viram "linhas h").
     "m5": (1, 1, 1264, 678),
+    # Estudo reação 23–24/12: detect_chart_roi devolve (0,0,1073,675) e o
+    # x1=1073 CORTA o eixo de preço (caixas em x=1266) e o plot (linhas
+    # até x=1264; col 1265 = calha); y1=675 já certo (borda y=676,
+    # rodapé y≥677 fica fora).
+    "resistencia e suporte": (0, 0, 1264, 675),
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
@@ -339,6 +398,12 @@ _MAP_DISPATCH = {
     # magic/** (nenhum outro stem contém "m5"; "m30" não casa) — sem efeito
     # de ordem. Só não pode vir ANTES de um needle que casasse em "m5.png".
     "m5": (REF_LEVELS_MINMAP_M5, TIME_ANCHORS_MINMAP_M5),
+    # Estudo reação 23–24/12: needle = trecho final do stem; casaria só
+    # nas 2 cópias da MESMA imagem (`VisionMap/study/diagonais/` e
+    # `magic/diagonais+/` — mesma calibração, desejável) e em nenhum
+    # outro stem do repo (varredura 2026-12-25: 2/525); nenhum needle
+    # existente casa neste stem — sem efeito de ordem.
+    "resistencia e suporte": (REF_LEVELS_ESTUDO_REACAO, TIME_ANCHORS_ESTUDO_REACAO),
 }
 
 

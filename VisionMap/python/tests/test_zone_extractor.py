@@ -17,6 +17,7 @@ from VisionMap.python.ref_levels import (
     REF_LEVELS,
     REF_LEVELS_BIG_VIEW,
     REF_LEVELS_BIGMAP,
+    REF_LEVELS_ESTUDO_REACAO,
     REF_LEVELS_M15,
     REF_LEVELS_M30,
     REF_LEVELS_M5,
@@ -25,6 +26,7 @@ from VisionMap.python.ref_levels import (
     REF_LEVELS_XUUSD_AULA,
     TIME_ANCHORS_BIG_VIEW,
     TIME_ANCHORS_BIGMAP,
+    TIME_ANCHORS_ESTUDO_REACAO,
     TIME_ANCHORS_M15,
     TIME_ANCHORS_M30,
     TIME_ANCHORS_M5,
@@ -599,3 +601,78 @@ def test_extract_zones_reports_real_progress_stages(cfg):
     pcts = [pct for pct, _ in events]
     assert pcts == sorted(pcts)
     assert 0 < pcts[0] and pcts[-1] <= 100
+
+
+# Estudo reação 23–24/12 (Parte 2, 2026-12-25): needle "resistencia e suporte"
+# no fim do stem; a API salva com _safe_stem (ASCII + truncado em 40) e perde
+# a needle — dispatch no upload é pelo nome original
+# (PythonAI/api/routes/zonemap.py::_run_extract + extract_zones(map_name=...)).
+_REACAO_IMG = ("VisionMap/study/diagonais/estudo de reação em diagonais "
+               "(vermelho) e resistencia e suporte.png")
+
+
+def test_map_calibration_dispatch_estudo_reacao():
+    refs, anchors = map_calibration(_REACAO_IMG)
+    assert refs is REF_LEVELS_ESTUDO_REACAO
+    assert anchors is TIME_ANCHORS_ESTUDO_REACAO
+    assert len(refs) == 11
+    assert refs == sorted(refs, reverse=True)
+    # 6 âncoras (23/12 + 24/12) — eixo comprime a parada diária ~1h
+    assert len(anchors) == 6
+    # âncoras em ordem crescente de x e datas monotônicas
+    assert [a[0] for a in anchors] == sorted(a[0] for a in anchors)
+    assert [a[1] for a in anchors] == sorted(a[1] for a in anchors)
+    # case-insensitive + needle único: não colide com nenhum outro stem
+    assert map_calibration(_REACAO_IMG.upper())[0] is REF_LEVELS_ESTUDO_REACAO
+    assert map_calibration(_M30_IMG)[0] is REF_LEVELS_M30
+    assert map_calibration(_M15_IMG)[0] is REF_LEVELS_M15
+    assert map_calibration(_M5_IMG)[0] is REF_LEVELS_M5
+    assert map_calibration(_MINMAP_IMG)[0] is REF_LEVELS_MINMAP_M5
+    assert map_calibration(_NEW_IMG)[0] is REF_LEVELS_NEW_ESTUDO
+    assert map_calibration("magic/mapa até 21 dez.png")[0] is REF_LEVELS
+
+
+def test_map_roi_override_estudo_reacao():
+    # linhas terminam em x=1264; col 1265 = calha; borda y=676; rodapé y>=677
+    assert map_roi(_REACAO_IMG) == (0, 0, 1264, 675)
+    assert map_roi(_REACAO_IMG.upper()) == (0, 0, 1264, 675)
+    # demais mapas inalterados
+    assert map_roi(_MINMAP_IMG) == (1, 1, 1264, 678)
+    assert map_roi(_M15_IMG) == (0, 0, 1223, 550)
+    assert map_roi("magic/mapa até 21 dez.png") is None
+    assert map_roi("outra imagem qualquer.png") is None
+
+
+def test_estudo_reacao_ref_levels_fit_residual():
+    """Fit y→preço das 11 refs: a=-0.156795, resíduo máx 0.56px (0.55 medido)."""
+    ys = np.array([31.25, 96.66, 193.75, 288.62, 355.16, 434.77, 483.21,
+                   515.19, 580.31, 598.80, 616.27])
+    prices = np.array(REF_LEVELS_ESTUDO_REACAO)
+    a, b = np.polyfit(ys, prices, 1)
+    assert a == pytest.approx(-0.156795, rel=1e-4)
+    assert b == pytest.approx(3673.8658, abs=0.01)
+    residuals_px = np.abs((a * ys + b) - prices) / abs(a)
+    assert residuals_px.max() < 1.0
+
+
+def test_estudo_reacao_time_anchors_fit_residual():
+    """Fit wall-clock das 6 âncoras: resíduo máx <30min (14.43min medido)."""
+    fit = fit_time_scale(TIME_ANCHORS_ESTUDO_REACAO)
+    assert fit is not None
+    residuals = [
+        abs(fit.to_x(datetime.fromisoformat(ts).timestamp()) - x)
+        for x, ts in TIME_ANCHORS_ESTUDO_REACAO
+    ]
+    assert max(residuals) < 1800.0
+
+
+def test_extract_zones_roi_dispatch_by_map_name(cfg):
+    """`map_name` despacha o ROI override quando `source` é array (upload)."""
+    img = np.full((700, 1400, 3), 255, np.uint8)
+    zm = extract_zones(img, cfg=cfg, map_name=_REACAO_IMG)
+    roi = zm["roi"]
+    assert (roi["x0"], roi["y0"], roi["x1"], roi["y1"]) == (0, 0, 1264, 675)
+    # sem map_name: detect_chart_roi do array inteiro (sem override)
+    zm2 = extract_zones(img, cfg=cfg)
+    assert (zm2["roi"]["x0"], zm2["roi"]["y0"],
+            zm2["roi"]["x1"], zm2["roi"]["y1"]) == (0, 0, 1399, 699)

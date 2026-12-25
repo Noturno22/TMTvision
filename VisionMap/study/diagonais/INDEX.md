@@ -16,6 +16,7 @@ Contexto: `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md` (decisões de 18/12),
 | `1. XUUSD h1 - O melhor exemplo e aula para se treinar e mostar o quanto lucrativa is .png` (1191×576) | H1 · 09–25 nov 2026 | Aula principal (XAUUSD): leque de diagonais da origem à esquerda + horizontais rotulados (3546–4040); queda atravessando o leque. Material de treino congelado no PLANO-TREINO-DIAGONAIS-AULA (decisões 1–5). |
 | `mapa estudi de reacao a linhas.png` (1275×536) | M5 · 14 dez 13:30 → 16 dez 03:00 | Leque saindo do nó 3693.521 (horizontais 3696.320 / 3693.521 / 3667.808): queda até ~3655, recuperação até ~3713 e lateralização. **Ponto vermelho** marca o toque na diagonal superior antes da reação. |
 | `mapa estudi de reacao a linhas diagonais - continue.png` (1288×574) | M15 · 14 dez 13:30 → 18 dez 00:00 | Continuação da mesma sequência: queda para 3626.645, retestes e recuperação até 3693.521 (níveis 3722.603 / 3646.004 / 3626.645). |
+| `estudo de reaçao em diagonais (vermelho) e resistencia e suporte.png` (1319×703) | M15 · 23 dez 02:45 → 24 dez 14:00+ | Estudo de **reações**: círculos **vermelhos** = toque/reação em **diagonais**, círculos **azuis** = toque/reação em **resistências/suportes horizontais**. Calibração própria em `ref_levels.py` (`REF_LEVELS_ESTUDO_REACAO` 11 refs, `TIME_ANCHORS_ESTUDO_REACAO` 6 caixas do rodapé, parada diária ~1h, ROI `(0,0,1264,675)`, needle `resistencia e suporte`); extract **REF 11/11 rate=1.0 passed=True**, H=9 V=6 D=10 Z=0 → `zones/zonemap_estudo_reacao.json` (25/12). |
 
 ## 2. Becos (`becos/`)
 
@@ -34,6 +35,7 @@ Contexto: `VisionMap/PLANO-TREINO-DIAGONAIS-AULA.md` (decisões de 18/12),
 | `1._XUUSD_h1_-_...is_.overlay.png` (1191×576) | aula (item 1) | Banner `H=13 V=5 D=9 Z=0 REF 14/26 passed=False` — precisa de calibração própria (Fase 1 do PLANO-TREINO). |
 | `mapa_at__21_dez.overlay.png` (1322×699) | mapa principal | D=14 (linhas A e B dentro) — `HANDOFF-DIAGONAIS.md`. |
 | `mapa_big_view.overlay.png` (1174×588) | big view | D=14, leque X completo — confirmado perfeito pelo usuário (17/12). |
+| `estudo_de_rea_ao_em_diagonais__vermelho__e_resistencia_e_suporte.overlay.png` (1319×703) | estudo reações 23–24/12 (item acima) | Banner `H=9 V=6 D=10 Z=0 REF 11/11 passed=True` (25/12). Legenda: verde=H, laranja=V, vermelho=D (com rótulo `Dn r=`), magenta=nós/cruzamentos, ciano=centro PASSADO/FUTURO, retângulo cinza=ROI. |
 
 Não copiado: `VisionMap/output/overlays/mapa até 21 dez.overlay.png` —
 execução anterior duplicada do mapa principal; o canônico é

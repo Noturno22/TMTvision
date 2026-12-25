@@ -337,12 +337,16 @@ def get_job(job_id: str) -> dict[str, Any]:
 # ----------------------------------------------------------------------
 def _run_extract(image_path: Path, run_dir: Path, source_name: str | None,
                  category: dict[str, Any] | None, report: Callable) -> dict[str, Any]:
-    ref_levels, time_anchors = load_map_calibration(image_path)
+    # Dispatch da calibração/ROI pelo nome ORIGINAL (req.name): o path salvo
+    # passa por _safe_stem (ASCII + truncado em 40) e perde a needle do
+    # mapa ("resistencia e suporte" cai depois do corte -> default 26 refs).
+    ref_levels, time_anchors = load_map_calibration(source_name or image_path)
     zm = extract_zones(
         str(image_path),
         ref_levels=ref_levels,
         time_anchors=time_anchors,
         progress=report,
+        map_name=source_name,
     )
     report(99, "Renderizando overlay")
     overlay_path = write_overlay(zm, imread_u(str(image_path)),

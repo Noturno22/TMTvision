@@ -409,8 +409,15 @@ def extract_zones(
     bar_seconds: int = 900,
     cfg: ExtractConfig | None = None,
     progress=None,
+    map_name=None,
 ) -> dict:
-    """Extrai zonemap v1; `progress(pct, stage)` opcional reporta fases reais."""
+    """Extrai zonemap v1; `progress(pct, stage)` opcional reporta fases reais.
+
+    `map_name` = nome original do mapa p/ dispatch do ROI override
+    (`load_map_roi`). A API salva o arquivo com `_safe_stem` (ASCII +
+    truncado em 40 chars) e esse path perde a needle do mapa; sem
+    `map_name`, quando `source` é array o override não é consultado.
+    """
     def _report(pct: float, stage: str) -> None:
         if progress is not None:
             progress(float(pct), stage)
@@ -427,10 +434,23 @@ def extract_zones(
     h, w = img.shape[:2]
     _report(12, "Detectando ROI")
     roi = detect_chart_roi(gray, cfg)
-    if isinstance(source, (str, Path)):
-        override = load_map_roi(source)
+    roi_key = map_name if map_name is not None else (
+        source if isinstance(source, (str, Path)) else None)
+    if roi_key is not None:
+        override = load_map_roi(roi_key)
         if override is not None:
-            roi = ROI(*override)
+            # clamp nos limites da imagem: o override é medido na imagem
+            # original (ex.: 1319x703) mas a upload pode trazer outra com
+            # o mesmo nome (sintético/redimensionado) — sem clamp o roi
+            # estoura o índice do gray (index 600 of size 600 -> 500).
+            ox0, oy0, ox1, oy1 = (int(v) for v in override)
+            cx0, cx1 = max(0, min(ox0, w - 1)), max(0, min(ox1, w - 1))
+            cy0, cy1 = max(0, min(oy0, h - 1)), max(0, min(oy1, h - 1))
+            if cx0 > cx1:
+                cx0, cx1 = cx1, cx0
+            if cy0 > cy1:
+                cy0, cy1 = cy1, cy0
+            roi = ROI(cx0, cy0, cx1, cy1)
 
     _report(22, "Linhas horizontais")
     h_lines = detect_horizontal_lines(gray, roi, cfg)

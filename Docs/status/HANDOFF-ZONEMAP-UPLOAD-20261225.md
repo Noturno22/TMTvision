@@ -1,0 +1,80 @@
+# HANDOFF-ZONEMAP-UPLOAD-20261225
+
+**Data:** 2026-12-25 · **Stream:** A (+ Dashboard, stream C orfã — §1) · **Status:** implementado, testado, NÃO commitado (commit só com pedido)
+
+## 1. Origem e objetivo
+
+`dica.txt:287` — `PEDIDO/PENDENTE (CEO 2026-12-19)`: script automático no Dashboard que recebe **imagem de gráfico** e gera/zona-traça o zonemap automaticamente (auto_zonemap + overlay), para área de estudo: envio de imagens para aula, teste e novos gráficos a percorrer.
+
+Bloqueio anotado em 19/12: CSV M15 terminava em 15/12 enquanto a imagem era 17–19/12 → faltavam dados MT5 frescos para alinhar. **Resolvido:** `dataset/XAUUSD_M15.csv` hoje cobre até `2026-12-20 23:00`, dentro do range das imagens de 17–19/12.
+
+## 2. Decisões de design (antes do código, §4.1)
+
+| Ponto | Decisão | Alternativa rejeitada / motivo |
+|---|---|---|
+| Transporte do upload | **base64 em JSON** (`POST /api/zonemap/extract`, `/auto`) | `multipart/form-data` exige `python-multipart`, **ausente no venv** (verificado); adicionar dependência viola §4.2 sem aviso prévio. Base64 usa o `apiPost` fino já existente no Dashboard, cap 24 MB. |
+| Duas vias | `extract` = `zone_extractor` analisa a própria imagem; `auto` = `auto_zonemap` gera de pivots M15 e usa a imagem como **fundo** do overlay (`--bg-image`) | Uma via só perderia metade do fluxo pedido: o PEDIDO cita explicitamente `auto_zonemap + overlay`; `zone_extractor` é a via de leitura da imagem (linhas/diagonais/gate Gann ±20%). |
+| Callbacks pesados | `asyncio.to_thread` para `extract_zones` / `build_auto_zonemap` / `_render_overlay_png` | Chamar no event loop congelaria `/api/status` e `/ws` (1 Hz) durante a análise. |
+| Execução do VisionMap | **in-process** (import das funções), não subprocess CLI | Reusa `load_map_calibration` (dispatch D16), `extract_zones`, `write_overlay`, `build_auto_zonemap`, `_render_overlay_png` sem duplicar parsing/argparse nem depender de `python.exe` externo. |
+| Artefatos | `VisionMap/output/upload/<stem>_<YYYYmmdd-HHMMSS>/` com `imagem.png`, `zonemap.json`, `overlay.png` | Evita sobrescrever `VisionMap/output/overlays/` (usado por backtests/handoffs anteriores). Overlay também volta embutido como `data:image/png;base64,...` para o `<img>` do Dashboard. |
+| Janela do `auto` | `start`/`end` opcionais, default = CSV inteiro (causal: apenas barras `<= end`) | Permite recortar ao período da imagem e não injetar futuro. |
+
+## 3. Contrato da API (`PythonAI/api/routes/zonemap.py`, registrado em `PythonAI/api/app.py`)
+
+### `POST /api/zonemap/extract`
+Body: `{ "image": "<dataURL ou base64>", "name": "mapa.png" }`
+
+106 → `extract_zones` com `ref_levels, time_anchors = load_map_calibration(image_path)` → `write_overlay(zm, imread_u(path), run_dir/"overlay.png")` → grava `zonemap.json`.
+
+### `POST /api/zonemap/auto`
+Body: `{ "image"?: "<dataURL>", "name"?, "m15"?: "dataset/XAUUSD_M15.csv", "start"?: "YYYY-MM-DD", "end"?: "YYYY-MM-DD" }`
+
+`load_mt5_csv` → `build_auto_zonemap(df, start=, end=, source_name="<auto:...>")` → `_render_overlay_png(zm, run_dir/"overlay.png", bg_path=image_path)`. Sem `image`, o fundo é a grade branca sintética padrão do `auto_zonemap`.
+
+### Resposta comum (200)
+```json
+{
+  "ok": true,
+  "mode": "extract" | "auto",
+  "summary": {"horizontals":..,"verticals":..,"diagonals":..,"zones":..,"nodes":..,
+              "refMatched":..,"refTotal":..,"passed":..,"pivots":..,"timeRange":{..}},
+  "zonemap": { ... },
+  "overlay": "data:image/png;base64,...",
+  "files": {"dir": "...", "zonemap": "...", "overlay": "..."},
+  "m15": "..."   // só no modo auto
+}
+```
+Erros: `400` base64 inválido/vazio ou `m15` não-`.csv`; `404` CSV inexistente; `413` imagem > 24 MB; `500` falha do extrator com `detail` legível.
+
+## 4. Dashboard (`Dashboard/src/screens/ZonemapScreen.tsx`, aba `Zonemap` em `App.tsx`)
+
+- `<input type="file" accept="image/*">` → `FileReader.readAsDataURL` → preview da imagem enviada.
+- Alternância **Extrair da imagem** / **Auto-zonemap (CSV M15)**; no modo `auto`, campos opcionais CSV M15 / início / fim.
+- Botão **Gerar zonemap** → `apiPost` → badges `H/V/D/Z/N`, pivots, `REF matched/total`, janela causal → `<img src={result.overlay}>` → download de `overlay.png` e `zonemap.json`, mais caminho dos artefatos no disco.
+- Busy state (`Spinner`), erros em `<Notice tone="error">`, nenhuma dependência nova no `package.json`.
+
+## 5. Validação executada
+
+| Comando | Resultado |
+|---|---|
+| `pytest PythonAI/tests/test_zonemap_routes.py -q` | **7 passed** (positivos extract/auto+sem-imagem; negativos base64 inválido, vazio, CSV ausente, não-CSV) |
+| `pytest VisionMap/python/tests -q` | **380 passed** |
+| `pytest PythonAI/tests -q` | **354 passed, 1 skipped, 2 failed** — `test_gann_map.py` **pré-existentes** por dataset ampliado (`bot_price` 3426.481 esperado vs 3570.683 atual; registrado em `dica.txt:600`), sem relação com esta mudança |
+| `cd Dashboard; npm run build` | **VERDE** (`tsc -b && vite build`, 632 módulos, dist 726 KB js + 25 KB css, 2.31 s; warning chunk >500 kB pré-existente) |
+| Smoke manual via `TestClient` | extract 0.3 s (H=4/V=2), auto 1.8 s (H=37/D=12/N=271/pivots=177), erros 400/404 OK |
+
+## 6. Como usar / próximos passos
+
+1. **Reiniciar o uvicorn** em `127.0.0.1:8000` — o processo atual roda o código antigo e não tem as rotas novas. Não foram mortos processos de outras sessões ativas; critério de unicidade do uvicorn do `HANDOFF-ITEM5` §4.6/§4.7 deve ser respeitado ao reiniciar.
+2. Abrir o Dashboard (`http://127.0.0.1:8000` serve `Dashboard/dist` recém-buildado), aba **Zonemap**, enviar a imagem e escolher o modo.
+3. Conferência visual de uma imagem real de aula (17–19/12) nos dois modos; ajustar calibração D16/ROI por nome de arquivo se necessário (dispatch em `VisionMap/python/ref_levels.py`, não tocado aqui).
+4. **Commit só com pedido.** Stage exato:
+   - `PythonAI/api/app.py`
+   - `PythonAI/api/routes/zonemap.py`
+   - `PythonAI/tests/test_zonemap_routes.py`
+   - `Dashboard/src/App.tsx`
+   - `Dashboard/src/screens/ZonemapScreen.tsx`
+   - `Docs/status/HANDOFF-ZONEMAP-UPLOAD-20261225.md`
+   - `dica.txt`
+
+   Prefixo: `[VISIONMAP]` ou `[DASH]` (mistura streams → só com pedido do usuário, §3.7). `VisionMap/output/upload/` é artefato gerado (não stagear); `Dashboard/dist` é gitignored. Sujo alheio intacto: `MQL5/**`, `Config/**`, `magic/**`, `mapnew/`, `a.txt`, `ai.txt`, `_tmp_patch7.py`, `wyckoff*`.

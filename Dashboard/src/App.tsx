@@ -10,9 +10,11 @@ import ParamsScreen from './screens/ParamsScreen'
 import HistoryScreen from './screens/HistoryScreen'
 import LogsScreen from './screens/LogsScreen'
 import PerformanceScreen from './screens/PerformanceScreen'
+import ZonemapScreen from './screens/ZonemapScreen'
 
 const TABS = [
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'zonemap', label: 'Zonemap' },
   { id: 'strategies', label: 'EstratǸgias' },
   { id: 'controle', label: 'Controle' },
   { id: 'params', label: 'Parǽmetros' },
@@ -112,6 +114,7 @@ function Shell() {
       <Header tab={tab} onTab={setTab} />
       <main className="mx-auto max-w-7xl px-4 py-5">
         {tab === 'dashboard' && <DashboardScreen />}
+        {tab === 'zonemap' && <ZonemapScreen />}
         {tab === 'strategies' && <StrategyScreen />}
         {tab === 'controle' && <ControlScreen />}
         {tab === 'params' && <ParamsScreen />}

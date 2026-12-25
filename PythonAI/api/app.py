@@ -22,6 +22,7 @@ from api.routes import ai as ai_routes
 from api.routes import config as config_routes
 from api.routes import control, history, logs, status
 from api.routes import source as source_routes
+from api.routes import zonemap as zonemap_routes
 from api.score_bridge import ScoreBridge
 from VisionMap.python import resolve_outcomes, run_weekly_retrain
 
@@ -161,6 +162,7 @@ app.include_router(config_routes.router)
 app.include_router(history.router)
 app.include_router(logs.router)
 app.include_router(source_routes.router)
+app.include_router(zonemap_routes.router)
 
 
 # ----------------------------------------------------------------------

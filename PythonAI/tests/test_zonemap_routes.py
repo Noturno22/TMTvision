@@ -10,6 +10,7 @@ bridge/loop e necessario para estas rotas).
 from __future__ import annotations
 
 import base64
+import re
 
 import cv2
 import numpy as np
@@ -76,6 +77,32 @@ def test_extract_empty_image_is_400():
     assert r.status_code == 400
 
 
+def test_extract_long_accented_name_does_not_500():
+    """Nome longo com acento: stem truncado p/ o path caber no MAX_PATH do Windows.
+
+    Regressao do smoke real do estudo 23-24/12: sem o limite, o dir/file em
+    VisionMap/output/upload/<stem>_<ts>/ passava de 260 chars e o _save_image
+    morria com FileNotFoundError -> 500.
+    """
+    from pathlib import Path
+
+    r = _client().post(
+        "/api/zonemap/extract",
+        json={
+            "image": _synthetic_chart_b64(),
+            "name": "estudo de rea\u00e7\u00e3o em diagonais (vermelho) "
+                    "e resistencia e suporte.png",
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ok"] is True
+    run_dir = Path(body["files"]["dir"])
+    assert run_dir.is_dir()
+    assert re.fullmatch(r".{1,40}_\d{8}-\d{6}", run_dir.name), run_dir.name
+    assert Path(body["files"]["overlay"]).is_file()
+
+
 def test_auto_zonemap_from_default_csv():
     """CSV M15 default (dataset/XAUUSD_M15.csv) + janela curta + bg = overlay."""
     r = _client().post(
@@ -120,3 +147,77 @@ def test_auto_missing_csv_is_404():
 def test_auto_non_csv_is_400():
     r = _client().post("/api/zonemap/auto", json={"m15": "README.md"})
     assert r.status_code == 400
+
+
+def _wait_job(client, job_id: str, max_polls: int = 300) -> dict:
+    import time
+
+    for _ in range(max_polls):
+        r = client.get(f"/api/zonemap/jobs/{job_id}")
+        assert r.status_code == 200, r.text
+        job = r.json()
+        if job["status"] in ("done", "error"):
+            return job
+        time.sleep(0.05)
+    raise AssertionError(f"job {job_id} nao concluiu")
+
+
+def test_extract_async_reports_real_progress():
+    """wait=false -> 202 + jobId; fases reais do extrator no /jobs/{id}."""
+    client = _client()
+    r = client.post(
+        "/api/zonemap/extract?wait=false",
+        json={"image": _synthetic_chart_b64(), "name": "prog_extract.png"},
+    )
+    assert r.status_code == 202, r.text
+    job_id = r.json()["jobId"]
+    assert r.json()["mode"] == "extract"
+    job = _wait_job(client, job_id)
+    assert job["status"] == "done", job
+    assert job["pct"] == 100
+    assert job["elapsedSec"] >= 0
+    stages = [s["stage"] for s in job["steps"]]
+    assert "Carregando imagem" in stages
+    assert "Linhas horizontais" in stages
+    assert any("Detectando diagonais" in s for s in stages)
+    assert "Renderizando overlay" in stages
+    assert "Concluído" in stages
+    pcts = [s["pct"] for s in job["steps"]]
+    assert pcts == sorted(pcts)
+    assert job["result"]["overlay"].startswith("data:image/png;base64,")
+
+
+def test_auto_async_reports_real_progress():
+    client = _client()
+    r = client.post(
+        "/api/zonemap/auto?wait=false",
+        json={"start": "2026-12-01", "end": "2026-12-10", "name": "prog_auto.png"},
+    )
+    assert r.status_code == 202, r.text
+    job_id = r.json()["jobId"]
+    job = _wait_job(client, job_id)
+    assert job["status"] == "done", job
+    stages = [s["stage"] for s in job["steps"]]
+    assert "Carregando CSV M15" in stages
+    assert any("ATR14 e pivots" in s for s in stages)
+    assert any("Horizontais" in s for s in stages)
+    assert any("Diagonais" in s for s in stages)
+    assert "Renderizando overlay" in stages
+    assert job["result"]["summary"]["diagonals"] >= 1
+    assert job["result"]["overlay"].startswith("data:image/png;base64,")
+
+
+def test_job_unknown_is_404():
+    assert _client().get("/api/zonemap/jobs/inexistente").status_code == 404
+
+
+def test_list_jobs_includes_finished():
+    client = _client()
+    r = client.post(
+        "/api/zonemap/extract?wait=false",
+        json={"image": _synthetic_chart_b64(), "name": "lista.png"},
+    )
+    assert r.status_code == 202
+    job = _wait_job(client, r.json()["jobId"])
+    jobs = client.get("/api/zonemap/jobs").json()["jobs"]
+    assert any(j["jobId"] == job["jobId"] and j["status"] == "done" for j in jobs)

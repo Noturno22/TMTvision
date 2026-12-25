@@ -475,13 +475,19 @@ def build_auto_zonemap(
     min_sep_bars: int = 10,
     cluster_atr_mult: float = 0.25,
     touch_atr_mult: float = 0.35,
+    progress=None,
 ) -> dict:
     """Constroi um zonemap v1 a partir de extremos da janela (causal)."""
+    def _report(pct: float, stage: str) -> None:
+        if progress is not None:
+            progress(float(pct), stage)
+
     roi = dict(roi or DEF_ROI)
     image_size = dict(image_size or {"w": DEF_W, "h": DEF_H})
     w = _window(df, start, end)
     if len(w) < 30:
         raise ValueError(f"janela muito curta para auto_zonemap: {len(w)} barras")
+    _report(10, "Janela M15 recortada")
     w = w.copy()
     w.index = _naive_index(w)
 
@@ -494,21 +500,25 @@ def build_auto_zonemap(
     pivots = _collect_pivots(w)
     if not pivots:
         raise ValueError("nenhum pivot 2-2 encontrado na janela")
+    _report(25, f"ATR14 e pivots 2-2 ({len(pivots)})")
 
     pmin = float(w["low"].min())
     pmax = float(w["high"].max())
     ps = _price_scale(pmin, pmax, roi)
     ts = _time_scale(pd.DatetimeIndex(w.index), roi)
+    _report(40, "Escalas preço/tempo")
 
     horizontals = _build_horizontals(
         pivots, atr_med, roi, ps,
         min_touches=min_touch_h, cluster_atr_mult=cluster_atr_mult, max_lines=max_h,
     )
+    _report(60, f"Horizontais ({len(horizontals)})")
     diagonals = _build_diagonals(
         pivots, atr_med, roi, ps, ts,
         min_sep_bars=min_sep_bars, min_touches=min_touch_d,
         touch_atr_mult=touch_atr_mult, max_lines=max_d,
     )
+    _report(85, f"Diagonais ({len(diagonals)})")
 
     t_start = pd.Timestamp(w.index.min()).tz_localize("UTC").isoformat().replace("+00:00", "Z")
     t_end = pd.Timestamp(w.index.max()).tz_localize("UTC").isoformat().replace("+00:00", "Z")
@@ -554,6 +564,7 @@ def build_auto_zonemap(
         },
     }
     zm["nodes"] = _crossing_nodes(zm)
+    _report(95, f"Nós / interseções ({len(zm['nodes'])})")
     return zm
 
 

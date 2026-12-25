@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
-import { apiPost } from '../lib/api'
-import { Badge, Card, Notice, Spinner } from '../components/ui'
+import { useEffect, useRef, useState } from 'react'
+import { apiGet, apiPost } from '../lib/api'
+import { Badge, Card, Notice } from '../components/ui'
 
 type ZonemapResult = {
   ok: boolean
@@ -23,7 +23,24 @@ type ZonemapResult = {
   m15?: string
 }
 
+type JobStep = { pct: number; stage: string; elapsedSec: number }
+
+type ZonemapJob = {
+  jobId: string
+  mode: string
+  status: 'queued' | 'running' | 'done' | 'error'
+  pct: number
+  stage: string
+  steps: JobStep[]
+  elapsedSec: number
+  error: string | null
+  result: ZonemapResult | null
+}
+
 type Mode = 'extract' | 'auto'
+
+const POLL_MS = 200
+const MAX_WAIT_MS = 5 * 60 * 1000
 
 function readFileAsDataURL(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -50,13 +67,19 @@ export default function ZonemapScreen() {
   const [end, setEnd] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [job, setJob] = useState<ZonemapJob | null>(null)
   const [result, setResult] = useState<ZonemapResult | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [elapsedFinal, setElapsedFinal] = useState<number | null>(null)
+  const runId = useRef(0)
+
+  useEffect(() => () => { runId.current += 1 }, [])
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null
     setFile(f)
     setResult(null)
+    setJob(null)
+    setElapsedFinal(null)
     setError(null)
     if (f) {
       try {
@@ -74,9 +97,12 @@ export default function ZonemapScreen() {
       setError('Selecione uma imagem de grafico primeiro.')
       return
     }
+    const current = ++runId.current
     setBusy(true)
     setError(null)
     setResult(null)
+    setJob(null)
+    setElapsedFinal(null)
     try {
       const body =
         mode === 'extract'
@@ -88,15 +114,49 @@ export default function ZonemapScreen() {
               start: start || undefined,
               end: end || undefined,
             }
-      const res = await apiPost<ZonemapResult>(
-        mode === 'extract' ? '/api/zonemap/extract' : '/api/zonemap/auto',
-        body,
-      )
-      setResult(res)
+      const path = mode === 'extract' ? '/api/zonemap/extract' : '/api/zonemap/auto'
+      const started = await apiPost<{ jobId: string }>(`${path}?wait=false`, body)
+      if (runId.current !== current) return
+      setJob({
+        jobId: started.jobId,
+        mode,
+        status: 'queued',
+        pct: 0,
+        stage: 'Na fila',
+        steps: [],
+        elapsedSec: 0,
+        error: null,
+        result: null,
+      })
+
+      const t0 = Date.now()
+      while (Date.now() - t0 < MAX_WAIT_MS) {
+        await new Promise((r) => setTimeout(r, POLL_MS))
+        if (runId.current !== current) return
+        const snap = await apiGet<ZonemapJob>(`/api/zonemap/jobs/${started.jobId}`)
+        if (runId.current !== current) return
+        setJob(snap)
+        if (snap.status === 'done') {
+          setResult(snap.result)
+          setElapsedFinal(snap.elapsedSec)
+          setJob(null)
+          return
+        }
+        if (snap.status === 'error') {
+          setError(snap.error || 'falha no processamento')
+          setJob(null)
+          return
+        }
+      }
+      setError('Tempo limite atingido aguardando o processamento.')
+      setJob(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (runId.current === current) {
+        setError(err instanceof Error ? err.message : String(err))
+        setJob(null)
+      }
     } finally {
-      setBusy(false)
+      if (runId.current === current) setBusy(false)
     }
   }
 
@@ -106,6 +166,14 @@ export default function ZonemapScreen() {
         JSON.stringify(result.zonemap, null, 2),
       )}`
     : null
+  const pct = job ? Math.min(100, Math.max(0, job.pct)) : 0
+  const queued = job?.status === 'queued'
+  const steps = job?.steps ?? []
+  const currentStep = steps.length > 0 ? steps[steps.length - 1] : null
+  const etaSec =
+    job && !queued && job.pct > 1 && job.elapsedSec > 0
+      ? (job.elapsedSec * (100 - job.pct)) / job.pct
+      : null
 
   return (
     <div className="space-y-4">
@@ -116,6 +184,7 @@ export default function ZonemapScreen() {
             <button
               type="button"
               onClick={() => setMode('extract')}
+              disabled={busy}
               className={`pill ${mode === 'extract' ? 'bg-warn text-panel' : 'bg-panel2 text-muted hover:text-white'}`}
             >
               Extrair da imagem
@@ -123,6 +192,7 @@ export default function ZonemapScreen() {
             <button
               type="button"
               onClick={() => setMode('auto')}
+              disabled={busy}
               className={`pill ${mode === 'auto' ? 'bg-warn text-panel' : 'bg-panel2 text-muted hover:text-white'}`}
             >
               Auto-zonemap (CSV M15)
@@ -137,11 +207,11 @@ export default function ZonemapScreen() {
         </p>
 
         <input
-          ref={inputRef}
           type="file"
           accept="image/*"
+          disabled={busy}
           onChange={onFile}
-          className="block w-full text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-warn file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-panel"
+          className="block w-full text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-warn file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-panel disabled:opacity-50"
         />
 
         {mode === 'auto' && (
@@ -150,6 +220,7 @@ export default function ZonemapScreen() {
               CSV M15 (vazio = dataset/XAUUSD_M15.csv)
               <input
                 value={m15}
+                disabled={busy}
                 onChange={(e) => setM15(e.target.value)}
                 placeholder="dataset/XAUUSD_M15.csv"
                 className="mt-1 w-full rounded-md border border-line bg-panel2 px-2 py-1.5 font-mono text-[11px] text-white"
@@ -159,6 +230,7 @@ export default function ZonemapScreen() {
               Inicio (YYYY-MM-DD)
               <input
                 value={start}
+                disabled={busy}
                 onChange={(e) => setStart(e.target.value)}
                 placeholder="2026-12-01"
                 className="mt-1 w-full rounded-md border border-line bg-panel2 px-2 py-1.5 font-mono text-[11px] text-white"
@@ -168,6 +240,7 @@ export default function ZonemapScreen() {
               Fim (causal)
               <input
                 value={end}
+                disabled={busy}
                 onChange={(e) => setEnd(e.target.value)}
                 placeholder="2026-12-10"
                 className="mt-1 w-full rounded-md border border-line bg-panel2 px-2 py-1.5 font-mono text-[11px] text-white"
@@ -183,9 +256,8 @@ export default function ZonemapScreen() {
             disabled={busy || !file}
             className="rounded-md bg-warn px-4 py-2 text-xs font-bold text-panel disabled:opacity-50"
           >
-            {busy ? 'Gerando...' : 'Gerar zonemap'}
+            {busy ? 'Processando...' : 'Gerar zonemap'}
           </button>
-          {busy && <Spinner label="Analisando imagem..." />}
         </div>
 
         {error && (
@@ -194,6 +266,63 @@ export default function ZonemapScreen() {
           </div>
         )}
       </Card>
+
+      {job && (
+        <Card
+          title={`Progresso — ${job.mode === 'extract' ? 'extração da imagem' : 'auto-zonemap'}`}
+          right={
+            <Badge tone="accent" pulse>
+              {queued ? 'na fila' : `${Math.round(pct)}%`}
+            </Badge>
+          }
+        >
+          <div
+            className="h-2.5 w-full overflow-hidden rounded-full bg-panel2"
+            role="progressbar"
+            aria-valuenow={Math.round(pct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className={`h-full rounded-full bg-warn transition-[width] duration-200 ease-out${
+                queued ? ' w-full animate-pulse opacity-60' : ''
+              }`}
+              style={queued ? undefined : { width: `${pct}%` }}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="font-medium text-white">
+              {currentStep?.stage ?? job.stage}
+            </span>
+            <span className="font-mono text-muted">
+              {Math.round(pct)}% · {job.elapsedSec.toFixed(1)}s
+              {etaSec != null && <> · ETA {etaSec < 10 ? etaSec.toFixed(1) : Math.round(etaSec)}s</>}
+              {' · '}job {job.jobId}
+            </span>
+          </div>
+          {steps.length > 0 && (
+            <ol className="mt-3 space-y-1 border-t border-line pt-2 text-[10px] text-muted">
+              {steps.slice(-6).map((step, i, arr) => {
+                const isCurrent = i === arr.length - 1
+                return (
+                  <li
+                    key={`${step.stage}-${i}`}
+                    className={`flex items-center gap-2 ${isCurrent ? 'text-white' : 'opacity-70'}`}
+                  >
+                    <span
+                      className={`w-9 text-right font-mono ${isCurrent ? 'text-warn' : 'text-muted'}`}
+                    >
+                      {Math.round(step.pct)}%
+                    </span>
+                    <span className={`truncate ${isCurrent ? 'font-medium' : ''}`}>{step.stage}</span>
+                    <span className="ml-auto font-mono">{step.elapsedSec.toFixed(1)}s</span>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </Card>
+      )}
 
       {preview && (
         <Card title="Imagem enviada">
@@ -205,9 +334,12 @@ export default function ZonemapScreen() {
         <Card
           title={`Resultado — ${result.mode === 'extract' ? 'zone_extractor' : 'auto_zonemap'}`}
           right={
-            <Badge tone={s.passed === false ? 'warn' : 'up'}>
-              {s.passed === false ? 'REF parcial' : 'ok'}
-            </Badge>
+            <div className="flex items-center gap-2">
+              {elapsedFinal != null && <Badge tone="neutral">{elapsedFinal.toFixed(1)}s</Badge>}
+              <Badge tone={s.passed === false ? 'warn' : 'up'}>
+                {s.passed === false ? 'REF parcial' : 'ok'}
+              </Badge>
+            </div>
           }
         >
           <div className="mb-3 flex flex-wrap gap-2 text-[11px]">

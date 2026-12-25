@@ -580,3 +580,22 @@ def test_nodes_exclude_hxv_grid_crossings():
     }
     out = add_nodes(zm)
     assert out["nodes"] == []
+
+
+def test_extract_zones_reports_real_progress_stages(cfg):
+    """Callback recebe fases reais do extrator com percentual monotono."""
+    events: list[tuple[float, str]] = []
+    zm = extract_zones(_grid_with_diagonal(), cfg=cfg,
+                       progress=lambda pct, stage: events.append((pct, stage)))
+    assert zm["horizontals"]
+    stages = [stage for _, stage in events]
+    assert "Carregando imagem" in stages
+    assert "Detectando ROI" in stages
+    assert "Linhas horizontais" in stages
+    assert "Linhas verticais" in stages
+    assert any("Detectando diagonais" in s for s in stages)
+    assert "Nós / interseções" in stages
+    assert "Zonemap pronto" in stages
+    pcts = [pct for pct, _ in events]
+    assert pcts == sorted(pcts)
+    assert 0 < pcts[0] and pcts[-1] <= 100

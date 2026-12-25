@@ -170,15 +170,19 @@ def line_quality(gray: np.ndarray, p1, p2, samples: int = 60):
 
 
 def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig, *,
-                     h_step_px=None, v_step_px=None):
+                     h_step_px=None, v_step_px=None, progress=None):
     w, h = roi.width, roi.height
     patch = gray[roi.y0:roi.y1 + 1, roi.x0:roi.x1 + 1]
     binary = ((patch < cfg.line_dark_threshold).astype(np.uint8)) * 255
     raw = cv2.HoughLinesP(binary, 1, np.pi / 360, threshold=cfg.hough_threshold,
                           minLineLength=cfg.hough_min_len, maxLineGap=cfg.hough_max_gap)
     segs = [tuple(map(int, r)) for r in raw.reshape(-1, 4)] if raw is not None else []
+    groups = merge_segments(segs, cfg)
+    step = max(1, len(groups) // 20)
     out = []
-    for g in merge_segments(segs, cfg):
+    for idx, g in enumerate(groups):
+        if progress is not None and (idx % step == 0 or idx == len(groups) - 1):
+            progress(idx / max(1, len(groups)))
         origin = g["orig"]
         d = g["dir"]
         lo = min(a for a, _ in g["ivs"])
@@ -230,6 +234,8 @@ def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig, *,
     for d in out:
         d["gann_scale"] = scale
     out.sort(key=lambda d: (d["pixel_slope"], d["from"]["x"]))
+    if progress is not None:
+        progress(1.0)
     return out
 
 
@@ -402,8 +408,15 @@ def extract_zones(
     time_anchors=None,
     bar_seconds: int = 900,
     cfg: ExtractConfig | None = None,
+    progress=None,
 ) -> dict:
+    """Extrai zonemap v1; `progress(pct, stage)` opcional reporta fases reais."""
+    def _report(pct: float, stage: str) -> None:
+        if progress is not None:
+            progress(float(pct), stage)
+
     cfg = cfg or ExtractConfig()
+    _report(5, "Carregando imagem")
     if isinstance(source, (str, Path)):
         img = imread_u(source)
         source_name = str(source)
@@ -412,14 +425,18 @@ def extract_zones(
         source_name = "<array>"
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     h, w = img.shape[:2]
+    _report(12, "Detectando ROI")
     roi = detect_chart_roi(gray, cfg)
     if isinstance(source, (str, Path)):
         override = load_map_roi(source)
         if override is not None:
             roi = ROI(*override)
 
+    _report(22, "Linhas horizontais")
     h_lines = detect_horizontal_lines(gray, roi, cfg)
+    _report(32, "Linhas verticais")
     v_lines = detect_vertical_lines(gray, roi, cfg)
+    _report(42, "Calibrando escalas")
 
     price_fit = None
     if price_scale is not None:
@@ -470,7 +487,9 @@ def extract_zones(
 
     diagonals = []
     for idx, d in enumerate(detect_diagonals(
-            gray, roi, cfg, h_step_px=h_step_px, v_step_px=v_step_px)):
+            gray, roi, cfg, h_step_px=h_step_px, v_step_px=v_step_px,
+            progress=(lambda f: _report(48 + 37 * f, "Detectando diagonais (Gann ±20%)"))
+            if progress is not None else None)):
         ratio = None
         estimated = True
         scale = d.get("gann_scale")
@@ -486,6 +505,7 @@ def extract_zones(
                  support_px=d["support_px"], confidence=round(d["drawn_frac"], 3))
         )
 
+    _report(90, "Zonas de tempo")
     zones = []
     for idx, z in enumerate(detect_pink_zones(img, roi, cfg)):
         t0 = t1 = None
@@ -554,7 +574,10 @@ def extract_zones(
             "discarded_candidates": discarded,
         },
     }
-    return add_nodes(out)
+    _report(96, "Nós / interseções")
+    result = add_nodes(out)
+    _report(99, "Zonemap pronto")
+    return result
 
 
 def _seg_intersect(p1, p2, q1, q2, eps=1e-6):

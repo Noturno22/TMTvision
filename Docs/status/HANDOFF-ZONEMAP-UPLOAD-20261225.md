@@ -46,21 +46,26 @@ Body: `{ "image"?: "<dataURL>", "name"?, "m15"?: "dataset/XAUUSD_M15.csv", "star
 ```
 Erros: `400` base64 inválido/vazio ou `m15` não-`.csv`; `404` CSV inexistente; `413` imagem > 24 MB; `500` falha do extrator com `detail` legível.
 
+### Progresso real (`?wait=false`, adicionado 2026-12-25)
+
+`POST /api/zonemap/{extract,auto}?wait=false` → `202 {"jobId": ...}` com a execução em thread daemon; polling `GET /api/zonemap/jobs/{jobId}` devolve `{status: queued|running|done|error, pct, stage, steps[], elapsedSec, result, error}` (pct monotono ≤ 99; 100 só quando a API conclui; máx. 32 jobs, LRU). `GET /api/zonemap/jobs` lista os últimos. `extract_zones` e `build_auto_zonemap` ganharam callback `progress(pct, stage)` que reporta as fases reais do cálculo (carregar imagem → ROI → horizontais → verticais → calibrar escalas → diagonais Gann ±20% com sub-progresso interno → zonas de tempo → overlay).
+
 ## 4. Dashboard (`Dashboard/src/screens/ZonemapScreen.tsx`, aba `Zonemap` em `App.tsx`)
 
 - `<input type="file" accept="image/*">` → `FileReader.readAsDataURL` → preview da imagem enviada.
 - Alternância **Extrair da imagem** / **Auto-zonemap (CSV M15)**; no modo `auto`, campos opcionais CSV M15 / início / fim.
-- Botão **Gerar zonemap** → `apiPost` → badges `H/V/D/Z/N`, pivots, `REF matched/total`, janela causal → `<img src={result.overlay}>` → download de `overlay.png` e `zonemap.json`, mais caminho dos artefatos no disco.
+- Botão **Gerar zonemap** → `apiPost('?wait=false')` → polling do job a 200 ms → badges `H/V/D/Z/N`, pivots, `REF matched/total`, janela causal → `<img src={result.overlay}>` → download de `overlay.png` e `zonemap.json`, mais caminho dos artefatos no disco.
+- **Card de progresso profissional** (mesmo extração/auto): barra com `role="progressbar"`, etapa atual real em destaque, ETA derivado de `pct × elapsed`, histórico das últimas 6 etapas (pct/etapa/tempo, atual em branco, anteriores esmaecidos), estado "na fila" com barra pulsante, badge com % e título por modo; guarda de `runId` evita pintar resultado de run anterior; botões/inputs desabilitados enquanto `busy`.
 - Busy state (`Spinner`), erros em `<Notice tone="error">`, nenhuma dependência nova no `package.json`.
 
 ## 5. Validação executada
 
 | Comando | Resultado |
 |---|---|
-| `pytest PythonAI/tests/test_zonemap_routes.py -q` | **7 passed** (positivos extract/auto+sem-imagem; negativos base64 inválido, vazio, CSV ausente, não-CSV) |
+| `pytest PythonAI/tests/test_zonemap_routes.py -q` | **11 passed** (7 do fluxo upload: positivos extract/auto+sem-imagem e negativos base64 inválido/vazio/CSV ausente/não-CSV; 4 do progresso: `extract`/`auto` async reportando progresso real, `jobs/{id}` 404 e `jobs` listando concluídos) |
 | `pytest VisionMap/python/tests -q` | **380 passed** |
 | `pytest PythonAI/tests -q` | **354 passed, 1 skipped, 2 failed** — `test_gann_map.py` **pré-existentes** por dataset ampliado (`bot_price` 3426.481 esperado vs 3570.683 atual; registrado em `dica.txt:600`), sem relação com esta mudança |
-| `cd Dashboard; npm run build` | **VERDE** (`tsc -b && vite build`, 632 módulos, dist 726 KB js + 25 KB css, 2.31 s; warning chunk >500 kB pré-existente) |
+| `cd Dashboard; npm run build` | **VERDE** (`tsc -b && vite build`, 632 módulos, dist 728 KB js + 25 KB css, 1.77 s; warning chunk >500 kB pré-existente) |
 | Smoke manual via `TestClient` | extract 0.3 s (H=4/V=2), auto 1.8 s (H=37/D=12/N=271/pivots=177), erros 400/404 OK |
 
 ## 6. Como usar / próximos passos

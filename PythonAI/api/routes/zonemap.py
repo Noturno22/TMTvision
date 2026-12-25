@@ -1,8 +1,8 @@
 """POST /api/zonemap/* — upload de imagem de grafico -> zonemap + overlay.
 
 Fluxo do PEDIDO/PENDENTE de dica.txt:287 (CEO 2026-12-19, implementado
-2026-12-25): o Dashboard recebe uma imagem de grafico e gera o zonemap
-automaticamente, com duas vias:
+2026-12-25; progresso real adicionado 2026-12-25): o Dashboard recebe
+uma imagem de grafico e gera o zonemap automaticamente, com duas vias:
 
 - `extract`: analisa a PROPRIA imagem com `zone_extractor`
   (line_quality, detect_diagonals, gate Gann ±20%, calibracao D16) e
@@ -16,6 +16,11 @@ Upload e base64 em JSON (o venv nao tem python-multipart; decisao para
 nao adicionar dependencia nova — §4.2). Tudo roda em `asyncio.to_thread`
 para nunca bloquear o event loop (status/ws seguem a 1 Hz).
 
+Progresso REAL: `extract_zones` e `build_auto_zonemap` aceitam um callback
+`progress(pct, stage)` chamado nas etapas reais do calculo (inclusive o
+loop interno de `detect_diagonals`); a API publica esses avancos em
+`GET /api/zonemap/jobs/{jobId}` para a barra do Dashboard.
+
 Artefatos de cada run ficam em `VisionMap/output/upload/<stem>_<ts>/`
 (imagem, zonemap.json, overlay.png).
 """
@@ -26,11 +31,14 @@ import asyncio
 import base64
 import json
 import sys
+import threading
 import time
+import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -52,6 +60,9 @@ UPLOAD_ROOT = ROOT / "VisionMap" / "output" / "upload"
 DEFAULT_M15 = ROOT / "dataset" / "XAUUSD_M15.csv"
 # cap do upload (bytes decodificados); screenshots de grafico passam longe disso
 MAX_IMAGE_BYTES = 24 * 1024 * 1024
+_JOB_MAX = 32
+_JOBS: dict[str, dict[str, Any]] = {}
+_JOBS_LOCK = threading.Lock()
 
 
 class ExtractRequest(BaseModel):
@@ -65,13 +76,6 @@ class AutoRequest(BaseModel):
     m15: str | None = Field(default=None, description="CSV M15 (default: dataset/XAUUSD_M15.csv)")
     start: str | None = Field(default=None, description="inicio da janela YYYY-MM-DD")
     end: str | None = Field(default=None, description="fim da janela YYYY-MM-DD (causal)")
-
-
-def _safe_stem(name: str | None) -> str:
-    """Stem ASCII seguro p/ Windows (nomes de imagem podem ter acento/byte invalido)."""
-    stem = Path(name or "mapa").stem
-    safe = "".join(c if (c.isascii() and (c.isalnum() or c in "._-")) else "_" for c in stem)
-    return safe or "mapa"
 
 
 def _decode_image(b64: str, name: str | None) -> tuple[bytes, str]:
@@ -91,6 +95,21 @@ def _decode_image(b64: str, name: str | None) -> tuple[bytes, str]:
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="imagem excede 24 MB")
     return data, _safe_stem(name)
+
+
+# Limite do stem: o path completo e UPLOAD_ROOT(~121) + "<stem>_<16>" + 1 +
+# "<stem>.png" = 143 + 2*len(stem); com 40 ficamos em ~223, folgados abaixo
+# do MAX_PATH (260) do Windows. Sem isso o smoke real do estudo 23-24/12
+# (nome longo com acento) dava FileNotFoundError -> 500 no _save_image.
+_MAX_STEM = 40
+
+
+def _safe_stem(name: str | None) -> str:
+    """Stem ASCII seguro p/ Windows (acento/byte invalido) e com tamanho limitado."""
+    stem = Path(name or "mapa").stem
+    safe = "".join(c if (c.isascii() and (c.isalnum() or c in "._-")) else "_" for c in stem)
+    safe = safe[:_MAX_STEM].rstrip("._-")
+    return safe or "mapa"
 
 
 def _new_run_dir(stem: str) -> Path:
@@ -152,15 +171,115 @@ def _resolve_m15(m15: str | None) -> Path:
 
 
 # ----------------------------------------------------------------------
+# Jobs de progresso real (pct + stage + historico de etapas)
+# ----------------------------------------------------------------------
+def _job_snapshot(job: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in job.items() if not k.startswith("_")}
+
+
+def _new_job(mode: str) -> tuple[str, Callable[[float, str], None]]:
+    job_id = uuid.uuid4().hex[:12]
+    t0 = time.monotonic()
+    with _JOBS_LOCK:
+        _JOBS[job_id] = {
+            "jobId": job_id,
+            "mode": mode,
+            "status": "queued",
+            "pct": 0.0,
+            "stage": "Na fila",
+            "steps": [],
+            "elapsedSec": 0.0,
+            "createdAt": time.time(),
+            "result": None,
+            "error": None,
+            "_t0": t0,
+        }
+        while len(_JOBS) > _JOB_MAX:
+            del _JOBS[next(iter(_JOBS))]
+
+    def report(pct: float, stage: str) -> None:
+        with _JOBS_LOCK:
+            job = _JOBS.get(job_id)
+            if job is None:
+                return
+            # progresso monotono, nunca passa de 99 (100 = concluido pela API)
+            p = max(job["pct"], min(99.0, float(pct)))
+            job["pct"] = round(p, 1)
+            job["stage"] = str(stage)
+            job["elapsedSec"] = round(time.monotonic() - t0, 2)
+            if not job["steps"] or job["steps"][-1]["stage"] != stage:
+                job["steps"].append({
+                    "pct": round(p, 1), "stage": str(stage),
+                    "elapsedSec": job["elapsedSec"],
+                })
+
+    return job_id, report
+
+
+def _execute(job_id: str, fn: Callable, report: Callable,
+             *args: Any) -> dict[str, Any]:
+    """Roda o extrator e publica progresso/fim/erro no job (thread própria)."""
+    with _JOBS_LOCK:
+        _JOBS[job_id]["status"] = "running"
+    report(1, "Iniciando")
+    try:
+        result = fn(*args, report)
+    except Exception as exc:  # noqa: BLE001 - estado do job e a fonte da verdade
+        with _JOBS_LOCK:
+            job = _JOBS.get(job_id)
+            if job is not None:
+                job["status"] = "error"
+                job["error"] = str(exc)
+                job["elapsedSec"] = round(time.monotonic() - job["_t0"], 2)
+    else:
+        with _JOBS_LOCK:
+            job = _JOBS[job_id]
+            job["status"] = "done"
+            job["pct"] = 100.0
+            job["stage"] = "Concluído"
+            job["result"] = result
+            job["elapsedSec"] = round(time.monotonic() - job["_t0"], 2)
+            job["steps"].append({
+                "pct": 100.0, "stage": "Concluído",
+                "elapsedSec": job["elapsedSec"],
+            })
+    return _job_snapshot(_JOBS[job_id])
+
+
+def _spawn(job_id: str, fn: Callable, report: Callable, *args: Any) -> None:
+    # thread daemon: progresso independe do event loop (uvicorn ou TestClient)
+    threading.Thread(target=_execute, args=(job_id, fn, report, *args),
+                     daemon=True).start()
+
+
+@router.get("/jobs")
+def list_jobs() -> dict[str, Any]:
+    with _JOBS_LOCK:
+        jobs = [_job_snapshot(j) for j in reversed(list(_JOBS.values()))]
+    return {"jobs": jobs}
+
+
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str) -> dict[str, Any]:
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404, detail=f"job nao encontrado: {job_id}")
+        return _job_snapshot(job)
+
+
+# ----------------------------------------------------------------------
 # POST /api/zonemap/extract — zona-traca a propria imagem (zone_extractor)
 # ----------------------------------------------------------------------
-def _run_extract(image_path: Path, run_dir: Path) -> dict[str, Any]:
+def _run_extract(image_path: Path, run_dir: Path, report: Callable) -> dict[str, Any]:
     ref_levels, time_anchors = load_map_calibration(image_path)
     zm = extract_zones(
         str(image_path),
         ref_levels=ref_levels,
         time_anchors=time_anchors,
+        progress=report,
     )
+    report(99, "Renderizando overlay")
     overlay_path = write_overlay(zm, imread_u(str(image_path)),
                                 run_dir / "overlay.png")
     (run_dir / "zonemap.json").write_text(
@@ -169,31 +288,38 @@ def _run_extract(image_path: Path, run_dir: Path) -> dict[str, Any]:
 
 
 @router.post("/extract")
-async def post_extract(req: ExtractRequest) -> dict[str, Any]:
+async def post_extract(req: ExtractRequest,
+                       wait: bool = Query(True, description="false = 202 + jobId para progresso")):
     data, stem = _decode_image(req.image, req.name)
     run_dir = _new_run_dir(stem)
     image_path = _save_image(data, run_dir, stem)
-    try:
-        # pesado (cv2): thread para nao congelar status/ws
-        return await asyncio.to_thread(_run_extract, image_path, run_dir)
-    except HTTPException:
-        raise
-    except Exception as exc:  # noqa: BLE001 - erro do extractor vira 500 legivel
-        raise HTTPException(status_code=500, detail=f"extract falhou: {exc}") from exc
+    job_id, report = _new_job("extract")
+    if not wait:
+        _spawn(job_id, _run_extract, report, image_path, run_dir)
+        return JSONResponse(status_code=202,
+                            content={"jobId": job_id, "mode": "extract", "status": "queued"})
+    job = await asyncio.to_thread(_execute, job_id, _run_extract, report,
+                                  image_path, run_dir)
+    if job["status"] == "error":
+        raise HTTPException(status_code=500, detail=f"extract falhou: {job['error']}")
+    return job["result"]
 
 
 # ----------------------------------------------------------------------
 # POST /api/zonemap/auto — zonemap de pivots do CSV M15 + overlay na imagem
 # ----------------------------------------------------------------------
 def _run_auto(csv_path: Path, run_dir: Path, image_path: Path | None,
-              start: str | None, end: str | None) -> dict[str, Any]:
+              start: str | None, end: str | None, report: Callable) -> dict[str, Any]:
+    report(3, "Carregando CSV M15")
     df = load_mt5_csv(csv_path)
     zm = build_auto_zonemap(
         df,
         start=start,
         end=end,
         source_name=f"<auto:{csv_path.stem}>",
+        progress=report,
     )
+    report(97, "Renderizando overlay")
     (run_dir / "zonemap.json").write_text(
         json.dumps(zm, ensure_ascii=False, indent=2), encoding="utf-8")
     overlay_path = _render_overlay_png(
@@ -203,17 +329,22 @@ def _run_auto(csv_path: Path, run_dir: Path, image_path: Path | None,
 
 
 @router.post("/auto")
-async def post_auto(req: AutoRequest) -> dict[str, Any]:
+async def post_auto(req: AutoRequest,
+                    wait: bool = Query(True, description="false = 202 + jobId para progresso")):
     csv_path = _resolve_m15(req.m15)
     image_path = None
     run_dir = _new_run_dir(_safe_stem(req.name))
     if req.image:
         data, stem = _decode_image(req.image, req.name)
         image_path = _save_image(data, run_dir, stem)
-    try:
-        return await asyncio.to_thread(
-            _run_auto, csv_path, run_dir, image_path, req.start, req.end)
-    except HTTPException:
-        raise
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=f"auto_zonemap falhou: {exc}") from exc
+    job_id, report = _new_job("auto")
+    if not wait:
+        _spawn(job_id, _run_auto, report, csv_path, run_dir, image_path,
+               req.start, req.end)
+        return JSONResponse(status_code=202,
+                            content={"jobId": job_id, "mode": "auto", "status": "queued"})
+    job = await asyncio.to_thread(_execute, job_id, _run_auto, report, csv_path,
+                                  run_dir, image_path, req.start, req.end)
+    if job["status"] == "error":
+        raise HTTPException(status_code=500, detail=f"auto_zonemap falhou: {job['error']}")
+    return job["result"]

@@ -5,6 +5,11 @@ import { Badge, Card, Notice } from '../components/ui'
 type ZonemapResult = {
   ok: boolean
   mode: string
+  category?: {
+    symbol?: string | null
+    timeframe?: string | null
+    inferred?: boolean
+  } | null
   summary: {
     horizontals?: number
     verticals?: number
@@ -343,6 +348,11 @@ export default function ZonemapScreen() {
           }
         >
           <div className="mb-3 flex flex-wrap gap-2 text-[11px]">
+            {result.category?.timeframe && (
+              <Badge tone="accent">
+                {result.category.symbol ?? 'Geral'} · {result.category.timeframe}
+              </Badge>
+            )}
             <Badge tone="neutral">H {s.horizontals ?? 0}</Badge>
             <Badge tone="neutral">V {s.verticals ?? 0}</Badge>
             <Badge tone="neutral">D {s.diagonals ?? 0}</Badge>

@@ -50,22 +50,31 @@ Erros: `400` base64 inválido/vazio ou `m15` não-`.csv`; `404` CSV inexistente;
 
 `POST /api/zonemap/{extract,auto}?wait=false` → `202 {"jobId": ...}` com a execução em thread daemon; polling `GET /api/zonemap/jobs/{jobId}` devolve `{status: queued|running|done|error, pct, stage, steps[], elapsedSec, result, error}` (pct monotono ≤ 99; 100 só quando a API conclui; máx. 32 jobs, LRU). `GET /api/zonemap/jobs` lista os últimos. `extract_zones` e `build_auto_zonemap` ganharam callback `progress(pct, stage)` que reporta as fases reais do cálculo (carregar imagem → ROI → horizontais → verticais → calibrar escalas → diagonais Gann ±20% com sub-progresso interno → zonas de tempo → overlay).
 
+### Categorização por nome do arquivo (pedido do usuário 2026-12-25, opção "inferir do nome")
+
+`_infer_category(name)` tokeniza o stem do arquivo enviado e procura um timeframe da lista branca (`M1..M45`, `H1..H8`, `D1/D2`, `W1/W2`, `MN1`, case-insensitive); **symbol** = token anterior com ≥3 chars e ≥2 letras. A run vai para `VisionMap/output/upload/<SYMBOL>/<TIMEFRAME>/<stem>_<ts>/`:
+
+- timeframe sem symbol anterior → pasta `Geral/<TF>/`; **sem** timeframe no nome → layout plano de antes (`upload/<stem>_<ts>/`);
+- modo `auto`: sem match no nome da imagem a categoria sai do próprio CSV (`XAUUSD_M15.csv`) e o timeframe default é `M15` (contrato do modo = pivots M15);
+- resposta ganha `category: {symbol, timeframe, inferred}` e **toda** run grava `meta.json` (mode, source, symbol, timeframe, created, summary, timeRange, files) — o índice "com todas as informações" da extração.
+
 ## 4. Dashboard (`Dashboard/src/screens/ZonemapScreen.tsx`, aba `Zonemap` em `App.tsx`)
 
 - `<input type="file" accept="image/*">` → `FileReader.readAsDataURL` → preview da imagem enviada.
 - Alternância **Extrair da imagem** / **Auto-zonemap (CSV M15)**; no modo `auto`, campos opcionais CSV M15 / início / fim.
 - Botão **Gerar zonemap** → `apiPost('?wait=false')` → polling do job a 200 ms → badges `H/V/D/Z/N`, pivots, `REF matched/total`, janela causal → `<img src={result.overlay}>` → download de `overlay.png` e `zonemap.json`, mais caminho dos artefatos no disco.
 - **Card de progresso profissional** (mesmo extração/auto): barra com `role="progressbar"`, etapa atual real em destaque, ETA derivado de `pct × elapsed`, histórico das últimas 6 etapas (pct/etapa/tempo, atual em branco, anteriores esmaecidos), estado "na fila" com barra pulsante, badge com % e título por modo; guarda de `runId` evita pintar resultado de run anterior; botões/inputs desabilitados enquanto `busy`.
+- **Badge da categoria** no card de resultado: `SYMBOL · TIMEFRAME` (tone accent) quando a resposta traz `category.timeframe` — ex.: `XAUUSD · M15`; sem categoria, só os badges H/V/D/Z/N de sempre.
 - Busy state (`Spinner`), erros em `<Notice tone="error">`, nenhuma dependência nova no `package.json`.
 
 ## 5. Validação executada
 
 | Comando | Resultado |
 |---|---|
-| `pytest PythonAI/tests/test_zonemap_routes.py -q` | **11 passed** (7 do fluxo upload: positivos extract/auto+sem-imagem e negativos base64 inválido/vazio/CSV ausente/não-CSV; 4 do progresso: `extract`/`auto` async reportando progresso real, `jobs/{id}` 404 e `jobs` listando concluídos) |
+| `pytest PythonAI/tests/test_zonemap_routes.py -q` | **16 passed** (8 do fluxo upload: positivos extract/auto+sem-imagem+nome longo e negativos base64 inválido/vazio/CSV ausente/não-CSV; 4 do progresso: `extract`/`auto` async reportando progresso real, `jobs/{id}` 404 e `jobs` listando concluídos; 4 da categorização: `_infer_category` unit, extract categorizado `XAUUSD/M15/` + `meta.json`, sem-TF no nome = layout plano, auto default `XAUUSD/M15` vindo do CSV) |
 | `pytest VisionMap/python/tests -q` | **380 passed** |
-| `pytest PythonAI/tests -q` | **354 passed, 1 skipped, 2 failed** — `test_gann_map.py` **pré-existentes** por dataset ampliado (`bot_price` 3426.481 esperado vs 3570.683 atual; registrado em `dica.txt:600`), sem relação com esta mudança |
-| `cd Dashboard; npm run build` | **VERDE** (`tsc -b && vite build`, 632 módulos, dist 728 KB js + 25 KB css, 1.77 s; warning chunk >500 kB pré-existente) |
+| `pytest PythonAI/tests -q` | **363 passed, 1 skipped, 2 failed** — `test_gann_map.py` **pré-existentes** por dataset ampliado (`bot_price` 3426.481 esperado vs 3570.683 atual; registrado em `dica.txt:600`), sem relação com esta mudança |
+| `cd Dashboard; npm run build` | **VERDE** (`tsc -b && vite build`, 632 módulos, dist 729 KB js + 25 KB css, 2.26 s; warning chunk >500 kB pré-existente) |
 | Smoke manual via `TestClient` | extract 0.3 s (H=4/V=2), auto 1.8 s (H=37/D=12/N=271/pivots=177), erros 400/404 OK |
 
 ## 6. Como usar / próximos passos

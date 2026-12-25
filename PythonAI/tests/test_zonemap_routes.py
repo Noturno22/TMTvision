@@ -221,3 +221,94 @@ def test_list_jobs_includes_finished():
     job = _wait_job(client, r.json()["jobId"])
     jobs = client.get("/api/zonemap/jobs").json()["jobs"]
     assert any(j["jobId"] == job["jobId"] and j["status"] == "done" for j in jobs)
+
+
+# ----------------------------------------------------------------------
+# Categorizacao por nome do arquivo (pedido do usuario 2026-12-25)
+# ----------------------------------------------------------------------
+def _infer(name):
+    from api.routes.zonemap import _infer_category
+
+    return _infer_category(name)
+
+
+def test_infer_category_from_filename():
+    assert _infer("XAUUSD_M15_aula.png") == ("XAUUSD", "M15")
+    assert _infer("1. XUUSD h1 - O melhor exemplo.png") == ("XUUSD", "H1")
+    assert _infer("eurusd_m5_mapa.png") == ("eurusd", "M5")
+    # timeframe sem symbol anterior (TF no inicio) -> pasta Geral
+    assert _infer("h4_aula.png") == (None, "H4")
+    # qualquer palavra antes do TF vira o "symbol" da pasta (regra simples)
+    assert _infer("aula_h4.png") == ("aula", "H4")
+    # sem timeframe -> sem categorizacao (layout plano de antes)
+    assert _infer("fundo.png") == (None, None)
+    assert _infer("estudo de reação em diagonais (vermelho).png") == (None, None)
+    assert _infer(None) == (None, None)
+
+
+def test_extract_categorized_by_filename():
+    """`XAUUSD_M15_aula.png` -> upload/XAUUSD/M15/<run>/ + meta.json."""
+    from pathlib import Path
+
+    r = _client().post(
+        "/api/zonemap/extract",
+        json={"image": _synthetic_chart_b64(), "name": "XAUUSD_M15_aula.png"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["category"] == {
+        "symbol": "XAUUSD", "timeframe": "M15", "inferred": True,
+    }
+    run_dir = Path(body["files"]["dir"])
+    assert run_dir.is_dir()
+    assert run_dir.parent.name == "M15"
+    assert run_dir.parent.parent.name == "XAUUSD"
+    # meta.json = todas as informacoes da run
+    import json
+
+    meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
+    assert meta["mode"] == "extract"
+    assert meta["source"] == "XAUUSD_M15_aula.png"
+    assert meta["symbol"] == "XAUUSD" and meta["timeframe"] == "M15"
+    assert meta["summary"]["horizontals"] >= 3
+    assert meta["timeRange"] == meta["summary"]["timeRange"]
+    assert meta["files"]["overlay"] == body["files"]["overlay"]
+    assert Path(body["files"]["meta"]).is_file()
+
+
+def test_extract_without_timeframe_stays_flat():
+    """Sem timeframe no nome: layout plano antigo + meta.json igualmente."""
+    from pathlib import Path
+
+    from api.routes.zonemap import UPLOAD_ROOT
+
+    r = _client().post(
+        "/api/zonemap/extract",
+        json={"image": _synthetic_chart_b64(), "name": "fundo.png"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["category"] == {
+        "symbol": None, "timeframe": None, "inferred": False,
+    }
+    run_dir = Path(body["files"]["dir"])
+    assert run_dir.parent == UPLOAD_ROOT
+    assert Path(body["files"]["meta"]).is_file()
+
+
+def test_auto_category_defaults_to_csv_name():
+    """auto sem TF no nome da imagem: symbol+M15 do proprio CSV (XAUUSD_M15.csv)."""
+    from pathlib import Path
+
+    r = _client().post(
+        "/api/zonemap/auto",
+        json={"start": "2026-12-01", "end": "2026-12-03", "name": "fundo.png"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["category"] == {
+        "symbol": "XAUUSD", "timeframe": "M15", "inferred": False,
+    }
+    run_dir = Path(body["files"]["dir"])
+    assert run_dir.parent.name == "M15"
+    assert run_dir.parent.parent.name == "XAUUSD"

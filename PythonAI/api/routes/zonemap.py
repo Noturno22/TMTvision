@@ -22,7 +22,18 @@ loop interno de `detect_diagonals`); a API publica esses avancos em
 `GET /api/zonemap/jobs/{jobId}` para a barra do Dashboard.
 
 Artefatos de cada run ficam em `VisionMap/output/upload/<stem>_<ts>/`
-(imagem, zonemap.json, overlay.png).
+(imagem, zonemap.json, overlay.png, meta.json).
+
+CATEGORIZACAO (pedido do usuario 2026-12-25, opcao "inferir do nome do
+arquivo"): o nome enviado e tokenizado e um timeframe da lista branca
+(M1..MN1, case-insensitive) define a subpasta
+`upload/<SYMBOL>/<TIMEFRAME>/<stem>_<ts>/` — symbol = token anterior com
+>=3 chars e >=2 letras (ex.: `XAUUSD_M15_aula.png` -> `XAUUSD/M15/`),
+timeframe sem symbol usa `Geral/`, sem match mantem o layout plano de
+antes. No modo `auto`, sem match no nome da imagem a categoria vem do
+proprio CSV (`XAUUSD_M15.csv`) e o timeframe default e `M15` (contrato do
+modo). Toda run grava `meta.json` (mode, source, symbol, timeframe,
+created, summary, timeRange, files) e a resposta inclui `category`.
 """
 
 from __future__ import annotations
@@ -30,6 +41,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import re
 import sys
 import threading
 import time
@@ -97,10 +109,11 @@ def _decode_image(b64: str, name: str | None) -> tuple[bytes, str]:
     return data, _safe_stem(name)
 
 
-# Limite do stem: o path completo e UPLOAD_ROOT(~121) + "<stem>_<16>" + 1 +
-# "<stem>.png" = 143 + 2*len(stem); com 40 ficamos em ~223, folgados abaixo
-# do MAX_PATH (260) do Windows. Sem isso o smoke real do estudo 23-24/12
-# (nome longo com acento) dava FileNotFoundError -> 500 no _save_image.
+# Limite do stem: o path completo e UPLOAD_ROOT(~121) + categorizacao
+# "<symbol>/<tf>/" (~13) + "<stem>_<16>" + 1 + "<stem>.png" = 156 + 2*len(stem);
+# com 40 ficamos em ~236, folgados abaixo do MAX_PATH (260) do Windows.
+# Sem o limite o smoke real do estudo 23-24/12 (nome longo com acento)
+# dava FileNotFoundError -> 500 no _save_image.
 _MAX_STEM = 40
 
 
@@ -112,8 +125,41 @@ def _safe_stem(name: str | None) -> str:
     return safe or "mapa"
 
 
-def _new_run_dir(stem: str) -> Path:
-    run_dir = UPLOAD_ROOT / f"{stem}_{time.strftime('%Y%m%d-%H%M%S')}"
+# Categorizacao por nome do arquivo (pedido do usuario 2026-12-25, opcao 2).
+_TF_TOKENS = frozenset({
+    "M1", "M2", "M3", "M4", "M5", "M10", "M15", "M20", "M30", "M45",
+    "H1", "H2", "H3", "H4", "H6", "H8", "D1", "D2", "W1", "W2", "MN1",
+})
+
+
+def _infer_category(name: str | None) -> tuple[str | None, str | None]:
+    """`(symbol, timeframe)` inferidos do nome do arquivo (stem tokenizado).
+
+    Timeframe = 1o token da lista branca (case-insensitive); symbol = token
+    anterior com >=3 chars e >=2 letras. Sem timeframe = (None, None) e a
+    run fica no layout plano (sem categorizacao).
+    """
+    if not name:
+        return None, None
+    tokens = [t for t in re.split(r"[^A-Za-z0-9]+", Path(name).stem) if t]
+    for i, tok in enumerate(tokens):
+        tf = tok.upper()
+        if tf not in _TF_TOKENS:
+            continue
+        for prev in reversed(tokens[:i]):
+            if len(prev) >= 3 and sum(c.isalpha() for c in prev) >= 2:
+                return prev, tf
+        return None, tf
+    return None, None
+
+
+def _new_run_dir(stem: str, symbol: str | None = None,
+                 timeframe: str | None = None) -> Path:
+    base = UPLOAD_ROOT
+    if timeframe:
+        # symbol/timeframe vêm de re.split = tokens alnum (path-safe)
+        base = base / (symbol or "Geral") / timeframe
+    run_dir = base / f"{stem}_{time.strftime('%Y%m%d-%H%M%S')}"
     run_dir.mkdir(parents=True, exist_ok=True)
     return run_dir
 
@@ -141,17 +187,35 @@ def _summary(zm: dict[str, Any]) -> dict[str, Any]:
 
 
 def _payload(mode: str, zm: dict[str, Any], overlay_path: Path,
-             run_dir: Path, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+             run_dir: Path, extra: dict[str, Any] | None = None,
+             *, source_name: str | None = None,
+             category: dict[str, Any] | None = None) -> dict[str, Any]:
     b64 = base64.b64encode(overlay_path.read_bytes()).decode("ascii")
     files = {
         "dir": str(run_dir),
         "zonemap": str(run_dir / "zonemap.json"),
         "overlay": str(overlay_path),
+        "meta": str(run_dir / "meta.json"),
     }
+    summary = _summary(zm)
+    category = category or {"symbol": None, "timeframe": None, "inferred": False}
+    # "todas as informacoes" da run num unico arquivo de indice
+    (run_dir / "meta.json").write_text(json.dumps({
+        "mode": mode,
+        "source": source_name,
+        "symbol": category["symbol"],
+        "timeframe": category["timeframe"],
+        "inferred": category["inferred"],
+        "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "summary": summary,
+        "timeRange": summary.get("timeRange"),
+        "files": files,
+    }, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "ok": True,
         "mode": mode,
-        "summary": _summary(zm),
+        "category": category,
+        "summary": summary,
         "zonemap": zm,
         "overlay": f"data:image/png;base64,{b64}",
         "files": files,
@@ -271,7 +335,8 @@ def get_job(job_id: str) -> dict[str, Any]:
 # ----------------------------------------------------------------------
 # POST /api/zonemap/extract — zona-traca a propria imagem (zone_extractor)
 # ----------------------------------------------------------------------
-def _run_extract(image_path: Path, run_dir: Path, report: Callable) -> dict[str, Any]:
+def _run_extract(image_path: Path, run_dir: Path, source_name: str | None,
+                 category: dict[str, Any] | None, report: Callable) -> dict[str, Any]:
     ref_levels, time_anchors = load_map_calibration(image_path)
     zm = extract_zones(
         str(image_path),
@@ -284,22 +349,25 @@ def _run_extract(image_path: Path, run_dir: Path, report: Callable) -> dict[str,
                                 run_dir / "overlay.png")
     (run_dir / "zonemap.json").write_text(
         json.dumps(zm, ensure_ascii=False, indent=2), encoding="utf-8")
-    return _payload("extract", zm, overlay_path, run_dir)
+    return _payload("extract", zm, overlay_path, run_dir,
+                    source_name=source_name, category=category)
 
 
 @router.post("/extract")
 async def post_extract(req: ExtractRequest,
                        wait: bool = Query(True, description="false = 202 + jobId para progresso")):
     data, stem = _decode_image(req.image, req.name)
-    run_dir = _new_run_dir(stem)
+    symbol, tf = _infer_category(req.name)
+    category = {"symbol": symbol, "timeframe": tf, "inferred": tf is not None}
+    run_dir = _new_run_dir(stem, symbol, tf)
     image_path = _save_image(data, run_dir, stem)
     job_id, report = _new_job("extract")
     if not wait:
-        _spawn(job_id, _run_extract, report, image_path, run_dir)
+        _spawn(job_id, _run_extract, report, image_path, run_dir, req.name, category)
         return JSONResponse(status_code=202,
                             content={"jobId": job_id, "mode": "extract", "status": "queued"})
     job = await asyncio.to_thread(_execute, job_id, _run_extract, report,
-                                  image_path, run_dir)
+                                  image_path, run_dir, req.name, category)
     if job["status"] == "error":
         raise HTTPException(status_code=500, detail=f"extract falhou: {job['error']}")
     return job["result"]
@@ -309,7 +377,8 @@ async def post_extract(req: ExtractRequest,
 # POST /api/zonemap/auto — zonemap de pivots do CSV M15 + overlay na imagem
 # ----------------------------------------------------------------------
 def _run_auto(csv_path: Path, run_dir: Path, image_path: Path | None,
-              start: str | None, end: str | None, report: Callable) -> dict[str, Any]:
+              start: str | None, end: str | None, source_name: str | None,
+              category: dict[str, Any] | None, report: Callable) -> dict[str, Any]:
     report(3, "Carregando CSV M15")
     df = load_mt5_csv(csv_path)
     zm = build_auto_zonemap(
@@ -325,26 +394,36 @@ def _run_auto(csv_path: Path, run_dir: Path, image_path: Path | None,
     overlay_path = _render_overlay_png(
         zm, run_dir / "overlay.png", bg_path=image_path)
     return _payload("auto", zm, overlay_path, run_dir,
-                    extra={"m15": str(csv_path)})
+                    extra={"m15": str(csv_path)},
+                    source_name=source_name, category=category)
 
 
 @router.post("/auto")
 async def post_auto(req: AutoRequest,
                     wait: bool = Query(True, description="false = 202 + jobId para progresso")):
     csv_path = _resolve_m15(req.m15)
+    # categoria: nome da imagem; sem match, o proprio CSV (XAUUSD_M15.csv)
+    symbol, tf = _infer_category(req.name)
+    inferred = tf is not None
+    if symbol is None:
+        symbol, _ = _infer_category(csv_path.name)
+    tf = tf or "M15"  # contrato do modo auto = pivots M15
+    category = {"symbol": symbol, "timeframe": tf, "inferred": inferred}
     image_path = None
-    run_dir = _new_run_dir(_safe_stem(req.name))
+    run_dir = _new_run_dir(_safe_stem(req.name), symbol, tf)
     if req.image:
         data, stem = _decode_image(req.image, req.name)
         image_path = _save_image(data, run_dir, stem)
+    source_name = req.name or csv_path.name
     job_id, report = _new_job("auto")
     if not wait:
         _spawn(job_id, _run_auto, report, csv_path, run_dir, image_path,
-               req.start, req.end)
+               req.start, req.end, source_name, category)
         return JSONResponse(status_code=202,
                             content={"jobId": job_id, "mode": "auto", "status": "queued"})
     job = await asyncio.to_thread(_execute, job_id, _run_auto, report, csv_path,
-                                  run_dir, image_path, req.start, req.end)
+                                  run_dir, image_path, req.start, req.end,
+                                  source_name, category)
     if job["status"] == "error":
         raise HTTPException(status_code=500, detail=f"auto_zonemap falhou: {job['error']}")
     return job["result"]

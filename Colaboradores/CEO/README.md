@@ -8,6 +8,53 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-25 (**Item 5 do usuário — plano pendências menores; STOP do
+  usuário «salvar tudo e pare»; nada commitado**): sync OK (pull+push
+  up-to-date). **Itens 2–4 do plano FEITOS:** (2) handoff HFT lido;
+  designação = **stream B (Fortuna) assume**, fallback A pós-OOS;
+  5 passos Fase 2 mapeados no handoff. (3) Dashboard: `npm run build`
+  **VERDE** (tsc+vite, 631 módulos, 3.10 s). (4) CSV 300 MB: full
+  331.740.297 B movido p/ `VisionMap/python/artifacts/archive/
+  zone_decisions_tester_20261225.csv`, tracked restaurado ao HEAD
+  1.223.147 B, `.gitignore` + `/VisionMap/python/artifacts/archive/`
+  (aviso STREAM no dica). **Item 1 INCOMPLETO:** Fase 1 OOS StopsGuard —
+  INIs adaptados (XAUUSDc→XAUUSDm Real10; janela 19–21/12 fim-de-semana
+  → **21–24/12**; histórico/ticks puxados via API MT5), run 1a executou
+  (276 barras/16.536 ticks) mas **0 trades** — causa raiz: **score-bridge
+  WinError 5 ×1063 poll failed, 0 bridge_ok, POST /ai/score só 2**
+  (AI_FAIL_BLOCK → sinal bloqueado); **2 uvicorns** na porta 8000
+  (PID 14972 system python LISTENA; 17412 venv não). oos1b **não rodou**;
+  D53 **não escrito**. Handoff completo: `Docs/status/
+  HANDOFF-ITEM5-PLANO-20261225.md` (retomada em §4.6: fechar
+  terminal64 → matar os 2 pythons → subir só o venv → re-rodar 1a
+  exigindo APPROVE+poll 0 → 1b → D53+). Suíte não rodada (nada VisionMap
+  tocado por nós).
+- 2026-12-25 (**F2 CORRECAO-FRAME CONCLUÍDA + GATE r4/r5 PASS + NOVO MARCO
+  XAUUSDm +48.87; STOP do usuário "salvar tudo e parar"; nada commitado**):
+  sync de 24/12 falhou sem rede (`github.com` não resolve; branch up-to-date
+  `9c930ec`). §2/§3 do `HANDOFF-F2-CORRECAO-FRAME` **verificados no working
+  tree** (D1–D6 + T1–T4 + `_CountingProvider` conferidos por leitura
+  integral — implementação já escrita por sessão anterior, nada a corrigir) →
+  **suíte 380 passed** (376+4) → **API reiniciada** (guard/score 200,
+  `[frame] anchor=data−24d provider=live hit=1`; 2 linhas `23:45` no startup =
+  `quan5_score_req` stale do r3, inofensivo) → **`TREINO:` r4/r5** disparado
+  antes dos runs (`runF2_r{4,5}.ini` espelho r3): r4 = **+54.83**/101 trades/
+  PF 1.21 (11,7 min), r5 = **+42.90**/99/1.16 (11,4 min) → **GATE
+  `features_hash` = PASS 100%** (11205/11205 pares `(bar_time, zone_id)`
+  idênticos, 0 inconsistências intra; 19 chaves só-em-r4 = 2 barras de
+  11/12 08:15–08:30 não registradas por r5 — camada bridge, não features).
+  **Proveniência:** 6083 `live` + 482 `csv` — csv **só no dia 12-01 (1º dia)
+  nos DOIS runs** (transição do terminal no start do run_tester; 12-02+ live;
+  padrão idêntico = gate fechou). **Δnet 24%** (informativa) = bridge
+  `WinError 5` ×916 (F1.5 pré-existente) + 11 requests r4 >1000ms (timeout
+  EA). **NOVO MARCO REAL XAUUSDm = +48.87** (média), conta 482078464 @
+  Exness-MT5Real10, ex5 `719C59A3` — substitui +156.53 (XAUUSDc/Real21);
+  registrado `dica.txt` `TREINO FIM`, sem `DECISIONS.md`. Docs marcados:
+  CORRECAO §8 (1–7 ✓), F2-DIAG §6 (IMPLEMENTADO) + §6.7 (resultado) + §7.3/4
+  ✓. **Próximo:** commit só com pedido (stage: `live_features.py`,
+  `tests/test_live_features.py`, 2 handoffs F2, README, `dica.txt`) →
+  pendências: WinError5 bridge (F1.5), mistura csv dia 12-01, conferência
+  humana dos charts Wyckoff (`blocked_grid.png`), sync quando voltar a rede.
 - 2026-12-24 (**pull travado RESOLVIDO + docs salvos; usuário mandou parar;
   nada commitado**): sync do início falhou (remoto `b44b857..9c930ec` × 5
   arquivos locais). Resolução: `git stash push` parcial dos 5 → pull

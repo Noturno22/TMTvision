@@ -37,3 +37,5 @@ Backtests/Data/*.csv
 /VisionMap/python/datasets/
 # LightGBM booster (regenerável); versionar só .meta.json/.metrics.json/latest.json
 /VisionMap/python/artifacts/*.txt
+# Rotação local de auditoria tester (cresce sem limite; nunca commitar)
+/VisionMap/python/artifacts/archive/

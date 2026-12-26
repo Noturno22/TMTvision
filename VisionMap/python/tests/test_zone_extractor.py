@@ -34,6 +34,7 @@ from VisionMap.python.ref_levels import (
     TIME_ANCHORS_NEW_ESTUDO,
     TIME_ANCHORS_XUUSD_AULA,
     map_calibration,
+    map_bar_shift,
     map_roi,
 )
 from VisionMap.python.zone_extractor import (
@@ -577,8 +578,23 @@ def test_extract_persists_time_anchors_for_bar_index_mode(cfg):
         [1.0, "2026-11-25T00:00:00+00:00"],
         [400.0, "2026-12-25T00:00:00+00:00"],
     ]
+    # S3.4: offset índice junto das âncoras — array sem nome de mapa = 0
+    assert zm["time_anchors_bar_shift"] == 0
     zm_sem = extract_zones(_grid_with_diagonal(), cfg=cfg)
     assert zm_sem["time_anchors"] is None
+    assert "time_anchors_bar_shift" not in zm_sem
+    # nome de mapa com offset (dispatch do ref_levels) → chave 4
+    zm_named = extract_zones(
+        _grid_with_diagonal(), cfg=cfg, map_name=_REACAO_IMG,
+        time_anchors=[(1.0, "2026-11-25T00:00:00+00:00"),
+                      (400.0, "2026-12-25T00:00:00+00:00")])
+    assert zm_named["time_anchors_bar_shift"] == 4
+    # caller pode forçar o valor (ex.: calibração medida à mão)
+    zm_forced = extract_zones(
+        _grid_with_diagonal(), cfg=cfg,
+        time_anchors=[(1.0, "2026-11-25T00:00:00+00:00")],
+        time_anchors_bar_shift=7)
+    assert zm_forced["time_anchors_bar_shift"] == 7
 
 
 def test_nodes_exclude_hxv_grid_crossings():
@@ -653,6 +669,23 @@ def test_map_roi_override_estudo_reacao():
     assert map_roi(_M15_IMG) == (0, 0, 1223, 550)
     assert map_roi("magic/mapa até 21 dez.png") is None
     assert map_roi("outra imagem qualquer.png") is None
+
+
+def test_map_bar_shift_dispatch_s3_4():
+    """S3.4: estudo + minmap M15 grande = +4 (relógio da imagem 1h atrás
+    do broker); qualquer outro mapa = 0 (sem regressão do fit anterior)."""
+    assert map_bar_shift(_REACAO_IMG) == 4
+    assert map_bar_shift(_REACAO_IMG.upper()) == 4
+    # cópias do upload (underscores) e o arquivo em magic/ (espaços)
+    assert map_bar_shift(
+        "magic/Minmap_m15/XAUUSD_M15 17.12 TO 25.12.2026 .png") == 4
+    assert map_bar_shift(
+        "VisionMap/python/zones/upload/XAUUSD_M15_17.12_TO_25.12.2026_.png") == 4
+    # fora da lista: 0
+    assert map_bar_shift(_M15_IMG) == 0
+    assert map_bar_shift(_MINMAP_IMG) == 0
+    assert map_bar_shift("magic/mapa até 21 dez.png") == 0
+    assert map_bar_shift("outra imagem qualquer.png") == 0
 
 
 def test_estudo_reacao_ref_levels_fit_residual():

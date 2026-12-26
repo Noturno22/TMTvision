@@ -64,6 +64,7 @@ type TouchesResult = {
 // espelho de AUDIT_COLUMNS (VisionMap/python/touch_audit.py)
 const TOUCH_COLUMNS = [
   'timestamp', 'bar_index', 'zone_id', 'zone_kind', 'zone_price', 'close',
+  'wick_bar', 'wick_price',
   'lado', 'n_toque_na_zona', 'bars_in_touch', 'touch_end_bar',
   'label', 'direcao', 'label_event_bar', 'latencia_bars', 'reaction_atr',
   'atr14', 'angle_deg', 'price_rising', 'ratio', 'source',

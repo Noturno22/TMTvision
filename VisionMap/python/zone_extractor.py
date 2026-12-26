@@ -406,6 +406,7 @@ def extract_zones(
     ref_levels=None,
     price_scale=None,
     time_anchors=None,
+    time_anchors_bar_shift: int | None = None,
     bar_seconds: int = 900,
     cfg: ExtractConfig | None = None,
     progress=None,
@@ -417,6 +418,9 @@ def extract_zones(
     (`load_map_roi`). A API salva o arquivo com `_safe_stem` (ASCII +
     truncado em 40 chars) e esse path perde a needle do mapa; sem
     `map_name`, quando `source` é array o override não é consultado.
+
+    `time_anchors_bar_shift` = offset índice imagem↔CSV (S3.4); None =
+    deriva do dispatch do ref_levels pelo mesmo nome da calibração.
     """
     def _report(pct: float, stage: str) -> None:
         if progress is not None:
@@ -470,6 +474,18 @@ def extract_zones(
         price_fit = fit_price_scale([y for y, _ in h_lines], ref_levels)
 
     time_fit = fit_time_scale(time_anchors)
+
+    # offset índice (S3.4): caller pode forçar; senão deriva do dispatch do
+    # ref_levels pelo MESMO nome usado na calibração (roi_key) — API usa
+    # `source_name or image_path` nos dois, CLI usa o path nos dois.
+    if time_anchors_bar_shift is not None:
+        _time_shift = int(time_anchors_bar_shift)
+    elif time_anchors and roi_key is not None:
+        from VisionMap.python.ref_levels import map_bar_shift
+
+        _time_shift = map_bar_shift(roi_key)
+    else:
+        _time_shift = 0
 
     h_step_px = median_step([y for y, _ in h_lines])
     v_step_px = median_step([x for x, _ in v_lines])
@@ -589,6 +605,11 @@ def extract_zones(
             None if not time_anchors
             else [[float(px), str(ts)] for px, ts in time_anchors]
         ),
+        # offset índice rótulo-imagem ↔ vela CSV (S3.4 do handoff
+        # TOUCH-AUDIT-GRANDE-M15): consumidor soma à posição das âncoras
+        # no fit x↔barra. Só persiste junto de `time_anchors` (sem
+        # calibração não há o que deslocar); ausente = 0 (JSON antigo).
+        **({"time_anchors_bar_shift": int(_time_shift)} if time_anchors else {}),
         "horizontals": horizontals,
         "verticals": verticals,
         "diagonals": diagonals,

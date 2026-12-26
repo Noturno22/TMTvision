@@ -262,3 +262,27 @@ def test_without_time_anchors_keeps_wall_clock_fallback():
     assert d
     # wall-clock: 3826.7 (≠ 3800 do índice de barra)
     assert d[0].price_at(176) == pytest.approx(3826.72, abs=0.5)
+
+
+def test_time_anchors_bar_shift_desloca_o_fit():
+    """S3.4: `time_anchors_bar_shift` soma na posição das âncoras.
+
+    x_imagem(j) = fit_sem_shift(j − 4): a diagonal é avaliada 4 barras à
+    esquerda — barra 176 passa do preço de x=900 (3800.0) para o de
+    x=866.67 (3808.33). JSON sem a chave → dispatch (aqui: 0) inalterado.
+    """
+    m15 = _bars_weekend()
+    base = ZoneMapSource(_zonemap_weekend(), m15.index)
+    zm = _zonemap_weekend()
+    zm["time_anchors_bar_shift"] = 4
+    src = ZoneMapSource(zm, m15.index)
+
+    d0 = [z for z in base.zones_at(176) if z.kind == "diagonal"]
+    assert d0 and d0[0].price_at(176) == pytest.approx(3800.0, abs=0.01)
+    d1 = [z for z in src.zones_at(176) if z.kind == "diagonal"]
+    assert d1
+    assert d1[0].price_at(176) == pytest.approx(3808.33, abs=0.01)
+    # barra âncora do x=100: com shift o preço avaliado no x de j−4 é
+    # 4000.0 (x=100 → y=0); sem shift seria 3991.67 (4 barras à direita)
+    assert d1[0].price_at(84) == pytest.approx(4000.0, abs=0.01)
+    assert d0[0].price_at(84) == pytest.approx(3991.67, abs=0.01)

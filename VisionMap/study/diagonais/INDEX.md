@@ -67,9 +67,9 @@ Medição do desenho em distribuição de entrada (mesmo fluxo da Fase 4):
 
 | Arquivo | Conteúdo |
 |---|---|
-| `touch_catalog_estudo_reacao.csv` | 20 toques em 8 diagonais (D0=2 D1=7 D3=2 D4=3 D5=2 D6=2 D8=1 D9=1): REJECT 14 (70%) / BREAK 6 (30%), BUY 11 / SELL 9, latência média 4.8 barras (mediana 2), `reaction_atr` (REJECT mediana 3.49 ATR). |
-| `overlays/touch_overlay_estudo_reacao.png` | Mesma imagem com marcadores: cheio=REJECT, X=BREAK, vazado=NONE; cor=direção; fit x por bar_index **resid 0.31px (6 âncoras)**; 20/20 dentro do ROI. |
-| `legs_estudo_reacao.csv` | Pernas de 40 barras após o toque (MFE/MAE/ret em ATR + first-touch `outcome_96`): target 9 × stop 11; REJECT 7/14 target, BREAK 2/6 target; `ret_atr` médio +3.81 nos target, −1.93 nos stop. |
+| `touch_catalog_estudo_reacao.csv` | 26 toques em 8 diagonais (D0=3 D1=8 D3=4 D4=3 D5=2 D6=2 D8=2 D9=2): REJECT 15 (57.7%) / BREAK 10 (38.5%) / NONE 1, BUY 16 / SELL 9, latência média 8.4 barras (mediana 5), `reaction_atr` (REJECT mediana 3.94 ATR). |
+| `overlays/touch_overlay_estudo_reacao.png` | Mesma imagem com marcadores **na ponta do wick** (§3.4 do handoff: `bar_shift=4`, relógio da imagem 1h atrás do broker): cheio=REJECT, X=BREAK, vazado=NONE; cor=direção; fit x por bar_index **resid 0.31px (6 âncoras)**; 26/26 dentro do ROI. |
+| `legs_estudo_reacao.csv` | Pernas de 40 barras após o toque (MFE/MAE/ret em ATR + first-touch `outcome_96`): target 17 × stop 8; REJECT 13 target/2 stop, BREAK 4 target/6 stop; `ret_atr` médio +2.77 nos target, −0.45 nos stop. |
 
 Fonte: `python -m VisionMap.python.touch_audit` / `diag_leg_study` sobre
 `zones/zonemap_estudo_reacao.json` + CSV M15 da janela (dataset canônico
@@ -85,13 +85,16 @@ de semana e errava +21.5h no início):
 
 | Arquivo | Conteúdo |
 |---|---|
-| `touch_catalog_minmap_m15big.csv` | **145 toques em 22 diagonais**: REJECT 73 (50.3%) / BREAK 62 (42.8%) / NONE 10 (6.9%), BUY 50 / SELL 85, latência média 5.7 barras (mediana 4); fit x por bar_index resid **0.27px (6 âncoras)**. |
-| `overlays/touch_overlay_minmap_m15big.png` | Mesma imagem com marcadores (cheio=REJECT, X=BREAK, vazado=NONE; cor=direção); **145/145 dentro do ROI**, conferido sobre as velas. |
-| `legs_minmap_m15big.csv` | Pernas pós-toque (`outcome_96` first-touch 96 barras): **target 64 × stop 69** (+1 timeout); REJECT 45 stop/26 target, BREAK 24 stop/38 target; `ret_atr` médio +1.00 (mfe 3.95, mae 2.45). |
+| `touch_catalog_minmap_m15big.csv` | **143 toques em 23 diagonais**: REJECT 77 (53.8%) / BREAK 54 (37.8%) / NONE 12 (8.4%), BUY 48 / SELL 83, latência média 5.4 barras (mediana 3); fit x por bar_index resid **0.27px (6 âncoras)** com `bar_shift=4` (§3.4). |
+| `overlays/touch_overlay_minmap_m15big.png` | Mesma imagem com marcadores **na ponta do wick** (cheio=REJECT, X=BREAK, vazado=NONE; cor=direção); **143/143 dentro do ROI**, conferido sobre as velas. |
+| `legs_minmap_m15big.csv` | Pernas pós-toque (`outcome_96` first-touch 96 barras): **target 78 × stop 52** (+13 sem outcome); REJECT 43 target/33 stop, BREAK 35 target/19 stop; `ret_atr` médio +1.54 (mfe 4.23, mae 2.06). |
 
-Sanidade vs estudo 23–24/12 (sec 6): **19/20 toques casam no mesmo
-timestamp com |Δpreço| p50 0.54$**, labels iguais em 84.2% — mesmas
-reações físicas; 26 vs 20 toques = mapa grande tem 24 diagonais (estudo 10).
+Sanidade vs estudo 23–24/12 (sec 6): **21/26 toques casam no mesmo
+timestamp com |Δpreço| p50 0.17$ / p90 0.40$**, labels iguais em 90.5% —
+mesmas reações físicas; 30 vs 26 toques na janela = mapa grande tem 24
+diagonais (estudo 10). Números de 26/12 pós-`bar_shift` (§3.4): os
+anteriores (145/20, sanidade 19/20) eram do fit com o relógio da imagem
+1h atrasado — ver handoff TOUCH-AUDIT-GRANDE-M15 §3.4.
 
 Fonte: `python -m VisionMap.python.touch_audit` / `diag_leg_study` sobre
 `zones/zonemap_minmap_m15big.json` + `XAUUSD_M15_window.csv` (2268 barras

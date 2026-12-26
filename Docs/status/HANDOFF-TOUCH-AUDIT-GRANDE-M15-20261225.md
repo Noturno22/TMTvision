@@ -98,7 +98,85 @@ linha).
 
 ### 3.3 Validação (2026-12-26)
 
- _(preenchida após rodar testes + overlays — ver abaixo)_
+- **Testes:** `test_touch_audit.py` **17 passed** (2 novos:
+  `test_wick_bar_episodio_maior_penetracao`,
+  `test_touch_point_no_pivo_e_fallback_sem_wick` + update do render p/
+  ponta do wick); suíte VisionMap completa **391 passed**; rotas API
+  `test_zonemap_routes` **23 passed**; `npm run build` verde.
+- **Aceitação visual (§3.1):** overlays regenerados — estudo **26/26
+  marcadores na ponta do wick** (conferido crop a crop: marcador sobre
+  a vela; único caso com divergência chart×CSV = barra 2173, low do CSV
+  3601.18 mais fundo que a vela desenhada ≈3604.7 — x correto, y segue
+  o CSV); m15big **143/143**. Checagem automática ±6px de pixel escuro:
+  **26/26 e 143/143**.
+- **Re-extração** dos 2 zonemaps (REF inalterados: estudo 11/11
+  H9 V6 D10 nodes54; m15big 16/16 H14 V13 D24 nodes216) com
+  `time_anchors=6` + `time_anchors_bar_shift=4` persistidos.
+- **Números novos (substituem os de §2/§8.11 — medidos com o bug):**
+  - estudo: **26 toques** em 8 diagonais (D0=3 D1=8 D3=4 D4=3 D5=2
+    D6=2 D8=2 D9=2), REJECT 15 / BREAK 10 / NONE 1, BUY 16 / SELL 9,
+    latência média 8.4 (mediana 5), fit `bar_shift=4` resid 0.31px;
+    legs: target 17 × stop 8, `ret_atr` +2.77 target / −0.45 stop;
+  - m15big: **143 toques** em 23 diagonais, REJECT 77 / BREAK 54 /
+    NONE 12, BUY 48 / SELL 83, latência média 5.4 (mediana 3), resid
+    0.27px; legs: target 78 × stop 52, `ret_atr` +1.54;
+  - sanidade novo: **21/26** casam timestamp vs m15big, |Δpreço| p50
+    0.17$ / p90 0.40$, labels 90.5%.
+- **Artefatos copiados** p/ `study/diagonais/` (catálogo, legs e overlay
+  dos 2 mapas) + `INDEX.md` secs 6/7 atualizados.
+- **Pendências remanescentes:** restart do uvicorn (rota `/touches` —
+  decisão do usuário, API :8000 viva); commit só com `PEDIDO:` (§8.11
+  PROXIMO EXATO, + arquivos §3.4: `tests/test_touch_audit.py`,
+  `PythonAI/api/routes/zonemap.py`, `backtest_compare.py`,
+  `zones/zonemap_estudo_reacao.json`).
+
+### 3.4 BUG PRÉ-EXISTENTE encontrado na validação: relógio da imagem 1h atrás do CSV (2026-12-26)
+
+**Sintoma:** os marcadores do §3.2 estavam corretos *pelo CSV* (`wick_price`
+== high/low da `wick_bar`, 20/20) mas caíam em **área em branco** da imagem
+— só 6/20 perto de pixel escuro de vela. Os marcadores antigos "pareciam"
+certos só porque ficavam sobre as linhas desenhadas (validação circular).
+
+**Evidência do deslocamento (pico nítido em −4 barras = −1h):**
+
+| checagem | shift 0 | **−4** | −3 | −5 |
+|---|---|---|---|---|
+| estudo: marcador no wick com vela escura (20) | 4 | **15** | 12 | 12 |
+| m15big: idem (145) | 90 | **126** | 123 | 111 |
+| body-match open/close (estudo, Δ barras) | 9% | **40% (Δ+4)** | — | — |
+
++ 3 pares visuais (cruz azul D0 em branco × cruz amarela D+4 na vela).
+O estudo é recorte do m15big (mesma imagem/fonte) → mesmo Δ.
+
+**Interpretação:** o rótulo "09:15" da imagem identifica a vela que o CSV
+registra como **10:15** (relógio do gráfico 1h atrás do broker). Logo
+`x_imagem(barra j) = fit(j − 4)` — hoje `fit(j)` cai 31px à direita da vela
+de `j`. Impacto real: (1) marcador fora da vela (§3.3 não passa sem o fix);
+(2) `price_at(j)` das diagonais avalia a linha onde a barra **não está**
+(erro até ~$5 em diagonal 45°) → toques/labels levemente errados;
+(3) zonas horizontais não afetadas (preço constante).
+
+**Decisão: `bar_shift` = +4 por mapa** (deslocamento por ÍNDICE, não ts+1h —
+`ts+1h` no searchsorted quebraria na pausa do fim do dia). Pontos:
+
+1. `fit_x_by_bar(anchors, index, *, bar_shift=0)`: `p = _bar_position(ts) + bar_shift`
+   (com guarda de faixa);
+2. `ref_levels.TIME_ANCHOR_BAR_SHIFT` (needle → 4 p/ estudo + m15big;
+   default 0) + `map_bar_shift(path)`;
+3. extractor persiste **`time_anchors_bar_shift`** no JSON (junto a
+   `time_anchors`); ts das âncoras permanecem o rótulo da imagem (documentado);
+4. `zone_sources._load_bar_fit` lê a chave do JSON (default 0);
+5. `touch_audit.main`, rota `/touches` e `backtest_compare` usam
+   JSON-first (`time_anchors` + shift) com fallback dispatch;
+6. mapas sem chave/dispatch = 0 → **sem regressão** (big_view etc. intactos).
+
+**Riscos:** contagens de toques/labels **mudam** (os números de §2/§8.11
+foram medidos com o erro) → re-rodar os 2 audits + `diag_leg_study` e
+registrar os números novos. `fit_time_scale`/`time_range` (§8.8 wall-clock)
+fora do escopo. Teste novo: `bar_shift` unitário (intercept −4×slope).
+
+**Critério do fix:** wick-check ≥ ~18/20 (estudo) e ≥ ~140/145 (m15big) +
+suítes verdes.
 
 ## 4. Mapa maior Minmap M15 — EM MEDICAO (parado aqui)
 

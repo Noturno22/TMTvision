@@ -8,6 +8,35 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-26 20:40 (**§3 FEITO — marcadores em pivo/ponta da vela + BUG
+  PRÉ-EXISTENTE de relógio corrigido (bar_shift); nada commitado**): sync OK;
+  anúncio `STREAM A` no dica. **(1) §3.2:** `iter_touches._flush` escolhe a
+  barra do episódio com maior penetração no lado de origem → colunas
+  `wick_bar`/`wick_price`; `touch_point` = `fit(wick_bar)` × `wick_price`
+  (fallback relógio mantém x na âncora); `TOUCH_COLUMNS` do Dashboard
+  espelhado. **(2) §3.4 (achado na validação):** marcadores corretos pelo
+  CSV mas caíam em branco — pico nítido em **−4 barras** (estudo 4→15/20;
+  m15big 90→126/145; body-match 9%→40%) = relógio da imagem **1h atrás do
+  broker** (rótulo 09:15 = vela CSV 10:15) → fix `bar_shift=+4` por índice:
+  `fit_x_by_bar(bar_shift=)`, `ref_levels.TIME_ANCHOR_BAR_SHIFT` +
+  `map_bar_shift`, extractor persiste `time_anchors_bar_shift`, consumidores
+  (zone_sources/touch_audit/rota `/touches`/backtest_compare) JSON-first com
+  fallback dispatch; mapas fora da lista = 0 (sem regressão). **(3)
+  Re-extração** dos 2 zonemaps (REF inalterados 11/11 e 16/16) + audits
+  novos: estudo **26 toques** (REJECT 15/BREAK 10/NONE 1), m15big **143**
+  (77/54/12); sanidade nova **21/26** timestamp, |Δpreço| p50 0.17$,
+  labels 90.5%; aceitação visual **26/26 e 143/143 na ponta do wick**
+  (±6px: 100%; único caso chart×CSV = barra 2173, y segue o CSV).
+  **(4) Artefatos:** 6 copiados p/ `study/diagonais/` + `INDEX.md` secs
+  6/7 atualizados; handoff §3.1–§3.4 completos. **Suites:** VisionMap
+  **394 passed** (3 novos testes), rotas **23 passed**, `npm run build`
+  verde. **PROXIMO EXATO:** commit `[VISIONMAP]` **SÓ COM PEDIDO** — stage
+  §8.11 + §3 (`touch_audit.py`, `test_touch_audit.py`,
+  `PythonAI/api/routes/zonemap.py`, `backtest_compare.py`,
+  `zones/zonemap_estudo_reacao.json`, 6 artefatos study, INDEX, handoff,
+  README, dica; re-ler `git status`) → pendências: restart uvicorn (rota
+  `/touches`), parser runVM_only, Order FAILED, guard ai_drift, D53+.
+  Sujo alheio intacto; API :8000 viva (não matar).
 - 2026-12-26 19:51 (**pedido §8/§8.9/§8.10 já salvos + REPARO de encoding do
   §8.11 + header atualizado; suite re-verificada; nada commitado**): sync OK;
   anúncio `STREAM A` no dica. **Verificado que os itens 1–3 do pedido já

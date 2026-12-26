@@ -883,12 +883,18 @@ def write_entry_overlays(zm: dict, results: list[ModeResult], m15_index,
     `<out_dir>/<stem>__<modo>.png`; retorna só os caminhos gravados
     (imagem ausente/fora do ROI = modo pulado, aviso em stderr).
     """
-    from VisionMap.python.ref_levels import map_calibration
+    from VisionMap.python.ref_levels import map_bar_shift, map_calibration
     from VisionMap.python.touch_audit import fit_x_by_bar
     from VisionMap.python.trade_overlay import write_trades_overlay
 
-    anchors = map_calibration(zm.get("source", ""))[1]
-    fit = fit_x_by_bar(anchors, m15_index)
+    # JSON novo traz `time_anchors_bar_shift` (S3.4); antigo cai no dispatch
+    # — mesmo fit do touch_audit/zone_sources (marcador na vela certa).
+    anchors = zm.get("time_anchors") or map_calibration(zm.get("source", ""))[1]
+    if zm.get("time_anchors_bar_shift") is None:
+        bar_shift = map_bar_shift(zm.get("source", ""))
+    else:
+        bar_shift = int(zm["time_anchors_bar_shift"] or 0)
+    fit = fit_x_by_bar(anchors, m15_index, bar_shift=bar_shift)
     if fit is None:
         print("overlay entradas: fit x por bar_index INDISPONIVEL -> "
               "fallback de relogio (marcador pode cair fora da vela)",

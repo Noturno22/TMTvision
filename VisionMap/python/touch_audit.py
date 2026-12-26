@@ -143,21 +143,30 @@ def _bar_position(ts, index) -> float | None:
     return i + float((t - t0) / (t1 - t0))
 
 
-def fit_x_by_bar(anchors, m15_index) -> XFit | None:
+def fit_x_by_bar(anchors, m15_index, *, bar_shift: int = 0) -> XFit | None:
     """Fit linear `x = slope*bar_index + intercept` a partir das âncoras de tempo.
 
     Cada âncora `(px, timestamp)` vira uma posição fracionária no índice M15 e
     o lstsq ajusta px ~ bar_index (resíduo reportado em `XFit.max_resid`).
     None se o índice não cobre ≥2 âncoras (aí o overlay cai no fallback de
     relógio, com aviso em `main`).
+
+    `bar_shift` (S3.4): deslocamento por ÍNDICE entre o rótulo da imagem e a
+    vela do CSV — a posição vira `p + bar_shift` antes do lstsq, equivalente
+    a `x_imagem(j) = fit_sem_shift(j - bar_shift)`. Âncora cuja posição
+    deslocada sai do índice é descartada.
     """
     if m15_index is None or len(m15_index) < 2 or not anchors:
         return None
+    n = len(m15_index)
     pos: list[float] = []
     pxs: list[float] = []
     for px, ts in anchors:
         p = _bar_position(ts, m15_index)
         if p is None:
+            continue
+        p = p + int(bar_shift)
+        if p < 0.0 or p > n - 1:
             continue
         pos.append(p)
         pxs.append(float(px))
@@ -348,15 +357,20 @@ def touch_point(
 ) -> tuple[float, float] | None:
     """(x, y) do marcador do toque `r`, ou None se cair fora do ROI do gráfico.
 
-    `fit` None => fallback de relógio (`touch_xy_time`). O ROI (margens de
-    preço/tempo da imagem) fica fora da faixa de velas: marcador lá dentro
-    não é desenhado.
+    Marcador na PONTA do wick (pivo) da barra `wick_bar`/`wick_price`
+    (§3 do HANDOFF-TOUCH-AUDIT-GRANDE-M15); linhas antigas sem essas
+    colunas caem no comportamento antigo (interseção âncora × `zone_price`).
+    `fit` None => fallback de relógio (`touch_xy_time`, x pela âncora — só
+    mapas sem âncoras). O ROI (margens de preço/tempo da imagem) fica fora
+    da faixa de velas: marcador lá dentro não é desenhado.
     """
+    price = float(r.get("wick_price", r["zone_price"]))
     if fit is not None:
-        x, y = touch_xy(r["bar_index"], r["zone_price"], zm, fit)
+        bar = r.get("wick_bar", r["bar_index"])
+        x, y = touch_xy(bar, price, zm, fit)
     else:
         x, y = touch_xy_time(
-            pd.Timestamp(r["timestamp"]).value, r["zone_price"], zm
+            pd.Timestamp(r["timestamp"]).value, price, zm
         )
     roi = zm.get("roi") or {}
     x_lo = float(roi.get("x0", 0))
@@ -374,7 +388,11 @@ def render_touch_overlay(
     rows: list[dict],
     fit: XFit | None = None,
 ) -> np.ndarray:
-    """Copia da imagem marcando cada toque na LINHA exata.
+    """Copia da imagem marcando cada toque na PONTA do wick (pivo).
+
+    O marcador cai em `wick_bar`/`wick_price` — extremo da barra do episódio
+    com maior penetração no lado de origem (§3 do HANDOFF-TOUCH-AUDIT-GRANDE-
+    M15) —, não mais na interseção barra × linha.
 
     `fit` = mapeamento x por índice de barra (`fit_x_by_bar`); sem fit, cai no
     fallback de relógio (`touch_xy_time`) — só para mapas sem âncoras.
@@ -502,18 +520,24 @@ def main(argv=None) -> int:
     # Preferir `time_anchors` persistido no JSON (D2 do §8.10 — mapa
     # autossuficiente); dispatch do ref_levels fica como fallback p/ mapas
     # antigos sem a chave.
-    from VisionMap.python.ref_levels import map_calibration
+    from VisionMap.python.ref_levels import map_bar_shift, map_calibration
 
     anchors = zm.get("time_anchors") or map_calibration(zm.get("source", ""))[1]
-    fit = fit_x_by_bar(anchors, m15.index)
+    # offset índice (S3.4): JSON novo traz `time_anchors_bar_shift`; JSON
+    # antigo cai no dispatch do ref_levels (mesmo resultado p/ o mesmo mapa).
+    if zm.get("time_anchors_bar_shift") is None:
+        bar_shift = map_bar_shift(zm.get("source", ""))
+    else:
+        bar_shift = int(zm["time_anchors_bar_shift"] or 0)
+    fit = fit_x_by_bar(anchors, m15.index, bar_shift=bar_shift)
     if fit is None:
         print("fit x por bar_index INDISPONIVEL (ancoras fora do M15) -> "
               "fallback de relogio (marcador pode cair fora da vela)",
               file=sys.stderr)
     else:
         print(f"fit x = {fit.slope:.9f} * bar_index {fit.intercept:+.5f} "
-              f"(resid max {fit.max_resid:.2f} px, {fit.n_anchors} anc.)",
-              file=sys.stderr)
+              f"(resid max {fit.max_resid:.2f} px, {fit.n_anchors} anc., "
+              f"bar_shift={bar_shift})", file=sys.stderr)
 
     rows = iter_touches(
         m15, source, n_label=args.n_label, warmup=args.warmup,

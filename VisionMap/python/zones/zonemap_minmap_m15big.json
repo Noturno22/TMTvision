@@ -1,8 +1,8 @@
 {
   "$schema": "visionmap.zonemap.v1",
   "version": 1,
-  "source": "magic\\Minmap_m15\\XAUUSD_M15 17.12 TO 25.12.2026 .png",
-  "created_at": "2026-12-26T13:47:27.384131Z",
+  "source": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\Minmap_m15\\XAUUSD_M15 17.12 TO 25.12.2026 .png",
+  "created_at": "2026-12-26T20:02:53.205339Z",
   "image_size": {
     "w": 1319,
     "h": 703
@@ -66,6 +66,7 @@
       "2026-12-24T15:00:00+00:00"
     ]
   ],
+  "time_anchors_bar_shift": 4,
   "horizontals": [
     {
       "id": "H0",

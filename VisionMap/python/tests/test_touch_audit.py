@@ -40,6 +40,30 @@ def _bars(n=300, start="2026-11-20") -> pd.DataFrame:
     )
 
 
+def _bars_pierce(n=300, start="2026-11-20") -> pd.DataFrame:
+    """Episódio em que a âncora só encosta e a barra seguinte fura fundo.
+
+    Zona 3600 (diagonal horizontal do `_zonemap`): barra 100 tem low 3599.5
+    (só encosta via tol), barra 101 tem low 3590 = pivo de maior penetração
+    no lado de origem (preço veio de cima -> wick baixo), barra 102 3599.0.
+    """
+    idx = pd.date_range(start, periods=n, freq="15min")
+    open_ = np.full(n, 3610.0)
+    high = np.full(n, 3611.5)
+    low = np.full(n, 3608.5)
+    close = np.full(n, 3610.0)
+    for i, lo in ((100, 3599.5), (101, 3590.0), (102, 3599.0)):
+        open_[i] = 3605.0
+        high[i] = 3606.0
+        low[i] = lo
+        close[i] = 3602.0            # fecha acima da zona -> lado "acima"
+    return pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close,
+         "volume": np.full(n, 1000.0)},
+        index=idx,
+    )
+
+
 def _zonemap(t0="2026-11-20T00:00:00Z", t1="2026-11-24T00:00:00Z") -> dict:
     return {
         "$schema": "visionmap.zonemap.v1",
@@ -167,6 +191,31 @@ def test_fit_x_by_bar_ancora_fora_do_indice_e_descartada():
     assert ok is not None and ok.n_anchors == 2
 
 
+def test_fit_x_by_bar_bar_shift():
+    """S3.4: bar_shift=+4 mantém slope, corta intercept 4×slope.
+
+    Equivale a x_imagem(j) = fit_sem_shift(j − 4) — o relógio da imagem
+    está 1h atrás do broker; âncora cuja posição+4 sai do índice é
+    descartada (pausa do fim de semana não é ts+1h — é índice).
+    """
+    idx = pd.date_range("2026-11-20", periods=300, freq="15min")
+    slope, intercept = 4.0, 100.0
+    anchors = [(slope * i + intercept, idx[i]) for i in (10, 100, 280)]
+    base = fit_x_by_bar(anchors, idx)
+    shift = fit_x_by_bar(anchors, idx, bar_shift=4)
+    assert base is not None and shift is not None
+    assert shift.slope == pytest.approx(base.slope, rel=1e-9)
+    assert shift.intercept == pytest.approx(
+        base.intercept - 4 * base.slope, abs=1e-6)
+    j = 150.0
+    assert (shift.slope * j + shift.intercept
+            == pytest.approx(base.slope * (j - 4) + base.intercept))
+    # 297+4=301 > 299 -> fora do índice: só sem shift entra (4 âncoras)
+    com_fim = anchors + [(999.0, idx[297])]
+    assert fit_x_by_bar(com_fim, idx).n_anchors == 4
+    assert fit_x_by_bar(com_fim, idx, bar_shift=4).n_anchors == 3
+
+
 def test_touch_xy_usa_bar_index_e_price_scale():
     """x vem do fit por bar_index; y continua (price-b)/a do zonemap."""
     zm = _zonemap()
@@ -182,18 +231,49 @@ def test_touch_point_fora_do_roi_devolve_none():
     m15 = _bars()
     src = ZoneMapSource(zm, m15.index)
     rows = iter_touches(m15, src)
-    r = rows[0]                                # bar_index 100, preço 3600
-    # x = 5*100 = 500, y = 400 -> dentro
-    assert touch_point(r, zm, XFit(5.0, 0.0, 0.0, 2), 1191, 576) == (500.0, 400.0)
+    r = rows[0]                                # barra 100, wick low 3598.5
+    # x = 5*100 = 500, y = (3598.5-4000)/(-1) = 401.5 -> dentro
+    assert touch_point(r, zm, XFit(5.0, 0.0, 0.0, 2), 1191, 576) == (500.0, 401.5)
     # intercept joga x para 1200 > x1=1137 -> fora
     assert touch_point(r, zm, XFit(5.0, 700.0, 0.0, 2), 1191, 576) is None
     # preço cujo y = 600 > y1=552 -> fora (margem de tempo da imagem)
-    r_low = dict(r, zone_price=3400.0)
+    r_low = dict(r, zone_price=3400.0, wick_price=3400.0)
     assert touch_point(r_low, zm, XFit(5.0, 0.0, 0.0, 2), 1191, 576) is None
 
 
-def test_render_com_fit_marca_na_posicao_do_bar_index():
-    """POSITIVO: com fit, o marcador sai exatamente em x=slope*i+intercept."""
+def test_wick_bar_episodio_maior_penetracao():
+    """POSITIVO (§3): pivo = barra do episódio que mais fura a linha.
+
+    Âncora 100 só encosta (low 3599.5); barra 101 fura até 3590 -> wick
+    nela; `bar_index`/label continuam na âncora (semântica inalterada).
+    """
+    m15 = _bars_pierce()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src)
+    r = rows[0]
+    assert r["bar_index"] == 100
+    assert r["bars_in_touch"] == 3
+    assert r["wick_bar"] == 101
+    assert r["wick_price"] == 3590.0
+
+
+def test_touch_point_no_pivo_e_fallback_sem_wick():
+    """POSITIVO: x/y do marcador = ponta do wick; NEGATIVE: linha antiga do
+    catálogo sem `wick_*` mantém o comportamento pré-§3 (interseção)."""
+    zm = _zonemap()
+    m15 = _bars_pierce()
+    src = ZoneMapSource(zm, m15.index)
+    rows = iter_touches(m15, src)
+    r = rows[0]
+    fit = XFit(5.0, 0.0, 0.0, 2)
+    # x = 5*101 = 505; y = (3590-4000)/(-1) = 410.0
+    assert touch_point(r, zm, fit, 1191, 576) == (505.0, 410.0)
+    old = {"bar_index": 100, "zone_price": 3600.0}
+    assert touch_point(old, zm, fit, 1191, 576) == (500.0, 400.0)
+
+
+def test_render_com_fit_marca_na_ponta_do_wick():
+    """POSITIVO: com fit, o marcador sai em x=5*wick_bar, y=wick_price."""
     zm = _zonemap()
     m15 = _bars()
     src = ZoneMapSource(zm, m15.index)
@@ -202,9 +282,9 @@ def test_render_com_fit_marca_na_posicao_do_bar_index():
     img = np.full((600, 1100, 3), 30, dtype=np.uint8)
     out = render_touch_overlay(zm, img, rows, fit=fit)
     assert out.shape == img.shape
-    # y(3600) = 400 nos dois toques; centro do marcador desenhado
-    assert out[400, 500].tolist() != img[400, 500].tolist()
-    assert out[400, 750].tolist() != img[400, 750].tolist()
+    # wick low 3598.5 -> y = 401.5 -> cy = round(401.5) = 402 (par)
+    assert out[402, 500].tolist() != img[402, 500].tolist()
+    assert out[402, 750].tolist() != img[402, 750].tolist()
 
 
 def test_render_com_fit_fora_da_imagem_nao_desenha():

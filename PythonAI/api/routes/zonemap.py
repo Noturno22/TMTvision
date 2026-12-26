@@ -566,8 +566,17 @@ def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
 
     run_dir = zonemap_path.parent  # artefatos na run (path curto, MAX_PATH §4)
     source = build_source(str(zonemap_path), m15)
-    # x do overlay por indice de barra (mesmo ancoragem do CLI main:479)
-    fit = fit_x_by_bar(map_calibration(zm.get("source", ""))[1], m15.index)
+    # x do overlay por indice de barra (mesmo ancoragem do CLI main).
+    # Offset indice (S3.4): JSON novo traz `time_anchors_bar_shift`; antigo
+    # cai no dispatch do ref_levels (mesmo fit do CLI e do zone_sources).
+    from VisionMap.python.ref_levels import map_bar_shift
+
+    anchors = zm.get("time_anchors") or map_calibration(zm.get("source", ""))[1]
+    if zm.get("time_anchors_bar_shift") is None:
+        bar_shift = map_bar_shift(zm.get("source", ""))
+    else:
+        bar_shift = int(zm["time_anchors_bar_shift"] or 0)
+    fit = fit_x_by_bar(anchors, m15.index, bar_shift=bar_shift)
     if fit is None:
         warnings.append(
             "fit indisponível → fallback de relógio (marcador pode cair fora da vela)")

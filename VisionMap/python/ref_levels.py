@@ -478,6 +478,29 @@ def map_calibration(path):
     return REF_LEVELS, TIME_ANCHORS
 
 
+# Deslocamento por ÍNDICE entre o rótulo da imagem e a vela do CSV (S3.4 do
+# HANDOFF-TOUCH-AUDIT-GRANDE-M15): o relógio destas imagens está 1h atrás
+# do broker — rótulo "09:15" identifica a vela CSV 10:15, logo
+# x_imagem(barra j) = fit_sem_shift(j - 4). Aplicado na POSIÇÃO do índice
+# (não ts+1h: no fim do dia o ts+1h cairia na pausa e erraria a posição).
+# Default 0 = sem offset (mapas fora da lista mantêm o fit anterior).
+TIME_ANCHOR_BAR_SHIFT = {
+    # mesma ordem/needles de _MAP_DISPATCH (D16) — ver docstring lá.
+    "resistencia e suporte": 4,
+    "xauusd_m15 17.12 to 25.12": 4,
+    "xauusd_m15_17.12_to_25.12": 4,
+}
+
+
+def map_bar_shift(path) -> int:
+    """`+N` barras M15 entre rótulo da imagem e índice CSV do mapa (0 = sem offset)."""
+    key = Path(str(path)).stem.lower()
+    for needle, shift in TIME_ANCHOR_BAR_SHIFT.items():
+        if needle in key:
+            return int(shift)
+    return 0
+
+
 def map_roi(path):
     """`(x0, y0, x1, y1)` de override do mapa, ou None (usar detect_chart_roi)."""
     key = Path(str(path)).stem.lower()

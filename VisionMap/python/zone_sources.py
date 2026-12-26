@@ -121,8 +121,16 @@ class ZoneMapSource:
         # comprimidos no eixo real) e errava +21.5h no início / +14.3h no fim
         # (§8.8): recorte t0/t1 e preço das diagonais passam a ser por
         # índice. Sem âncoras válidas → fallback = comportamento wall-clock
-        # anterior (testes existentes verdes).
-        self._xfit = self._load_bar_fit(zonemap.get("time_anchors"))
+        # anterior (testes existentes verdes). Offset índice (S3.4):
+        # `time_anchors_bar_shift` do JSON, com fallback no dispatch do
+        # ref_levels p/ JSON antigo — mesmo valor do fit do overlay.
+        from VisionMap.python.ref_levels import map_bar_shift
+
+        _anchors = zonemap.get("time_anchors")
+        _shift = zonemap.get("time_anchors_bar_shift")
+        if _shift is None:
+            _shift = map_bar_shift(zonemap.get("source", ""))
+        self._xfit = self._load_bar_fit(_anchors, _shift)
         if self._xfit is not None:
             roi = zonemap.get("roi") or {}
             if roi.get("x0") is not None and roi.get("x1") is not None:
@@ -164,19 +172,21 @@ class ZoneMapSource:
             if self.t0 is not None else 0
         )
 
-    def _load_bar_fit(self, anchors):
+    def _load_bar_fit(self, anchors, bar_shift: int = 0):
         """Fit `x = slope*bar_pos + intercept` nas âncoras — None = fallback.
 
         Import tardeio do `fit_x_by_bar` (mesmo fit do overlay do touch_audit)
         para não criar ciclo de import no carregamento do módulo. Âncoras
         fora do índice ou slope inválido → None (comportamento wall-clock).
+        `bar_shift` = offset índice imagem↔CSV (S3.4) — mesmo valor do
+        overlay; sem ele o preço da diagonal erra 4 barras de x.
         """
         if not anchors or len(anchors) < 2 or not len(self.bar_times):
             return None
         from VisionMap.python.touch_audit import fit_x_by_bar
         try:
             parsed = [(float(px), ts) for px, ts in anchors]
-            return fit_x_by_bar(parsed, self.bar_times)
+            return fit_x_by_bar(parsed, self.bar_times, bar_shift=int(bar_shift))
         except (TypeError, ValueError, OverflowError):
             return None
 

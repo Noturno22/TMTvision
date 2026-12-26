@@ -8,6 +8,19 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-26 (**PEDIDO do usuário = commit do stage §3 PUSHADO `6d7486f`**):
+  suites antes do commit: VisionMap **394 passed**, PythonAI **370 passed +
+  2 pre-existentes** `test_gann_map`, `npm run build` verde. Stage seletivo
+  **22 arquivos** = §3 (`touch_audit.py`, `ref_levels.py`, `zone_extractor.py`,
+  `zone_sources.py`, rota `/touches`, `backtest_compare.py`, `ZonemapScreen.tsx`
+  `TOUCH_COLUMNS` +1 linha, 3 testes, 2 zonemaps re-extraídos, 6 artefatos
+  study, `INDEX.md`, handoff §3.1–§3.4, este README, dica); pull+push sync OK
+  (`c9450eb..6d7486f`). FORA: `artifacts/*`, `live_features*` (alheio), sujo
+  MQL5/Config/StrategyScreen/magic intacto. Probe pré-commit: **API :8000
+  MORTA** (connection refused). **PROXIMO EXATO:** pendências — (1) restart
+  uvicorn :8000 (probe `POST /touches {}` → 400 esperado; smoke com
+  `zonemapPath`), (2) parser runVM_only, (3) Order FAILED 17/12, (4) guard
+  ai_drift, (5) D53+.
 - 2026-12-26 20:40 (**§3 FEITO — marcadores em pivo/ponta da vela + BUG
   PRÉ-EXISTENTE de relógio corrigido (bar_shift); nada commitado**): sync OK;
   anúncio `STREAM A` no dica. **(1) §3.2:** `iter_touches._flush` escolhe a

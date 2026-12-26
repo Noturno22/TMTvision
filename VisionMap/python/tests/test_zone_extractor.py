@@ -569,6 +569,18 @@ def test_add_nodes_backfill_recomputes_from_json(cfg):
     assert out["nodes"] == expected
 
 
+def test_extract_persists_time_anchors_for_bar_index_mode(cfg):
+    """D2 (§8.10): âncoras brutas entram no JSON p/ o ZoneMapSource refazer
+    o eixo no índice de barra; sem calibração a chave é None (fallback)."""
+    zm = _extract_grid(cfg)
+    assert zm["time_anchors"] == [
+        [1.0, "2026-11-25T00:00:00+00:00"],
+        [400.0, "2026-12-25T00:00:00+00:00"],
+    ]
+    zm_sem = extract_zones(_grid_with_diagonal(), cfg=cfg)
+    assert zm_sem["time_anchors"] is None
+
+
 def test_nodes_exclude_hxv_grid_crossings():
     """Só cruzamentos com diagonal viram nó (HxV fica de fora)."""
     zm = {

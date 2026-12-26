@@ -113,6 +113,23 @@ class ZoneMapSource:
             self.bar_times.astype("datetime64[ns]").astype("int64").to_numpy()
         )
 
+        # Modo espaço-X (opção D do §8.10, handoff TOUCH-AUDIT-GRANDE-M15):
+        # com `time_anchors` persistido no JSON, o eixo da imagem é refito no
+        # ÍNDICE de barra (x = slope*bar_pos + intercept, mesmo fit do
+        # `fit_x_by_bar` do touch_audit). O fit wall-clock do `time_scale`
+        # atravessa o fim de semana (parada diária + fim de semana
+        # comprimidos no eixo real) e errava +21.5h no início / +14.3h no fim
+        # (§8.8): recorte t0/t1 e preço das diagonais passam a ser por
+        # índice. Sem âncoras válidas → fallback = comportamento wall-clock
+        # anterior (testes existentes verdes).
+        self._xfit = self._load_bar_fit(zonemap.get("time_anchors"))
+        if self._xfit is not None:
+            roi = zonemap.get("roi") or {}
+            if roi.get("x0") is not None and roi.get("x1") is not None:
+                self.t0 = self._x_to_ts(float(roi["x0"]))
+                self.t1 = self._x_to_ts(float(roi["x1"]))
+
+
         self._horizontals = [
             (h["id"], float(h["price"]))
             for h in zonemap.get("horizontals", [])
@@ -126,8 +143,10 @@ class ZoneMapSource:
             for zid, p in self._horizontals
         ]
         self._d_lines = [
-            self._diagonal_zone(zid, p0, t0, p1, t1, ratio, angle_deg)
-            for zid, p0, t0, p1, t1, ratio, angle_deg in self._diagonals
+            self._diagonal_zone(zid, p0, t0, p1, t1, ratio, angle_deg,
+                                x1, x2)
+            for zid, p0, t0, p1, t1, ratio, angle_deg, x1, x2
+            in self._diagonals
         ]
 
         # nós = interseções com diagonal (Fase 2a); price/time podem ser null
@@ -145,15 +164,75 @@ class ZoneMapSource:
             if self.t0 is not None else 0
         )
 
+    def _load_bar_fit(self, anchors):
+        """Fit `x = slope*bar_pos + intercept` nas âncoras — None = fallback.
+
+        Import tardeio do `fit_x_by_bar` (mesmo fit do overlay do touch_audit)
+        para não criar ciclo de import no carregamento do módulo. Âncoras
+        fora do índice ou slope inválido → None (comportamento wall-clock).
+        """
+        if not anchors or len(anchors) < 2 or not len(self.bar_times):
+            return None
+        from VisionMap.python.touch_audit import fit_x_by_bar
+        try:
+            parsed = [(float(px), ts) for px, ts in anchors]
+            return fit_x_by_bar(parsed, self.bar_times)
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    def _pos_to_ns(self, pos: float) -> float:
+        """ns na posição fracionária do índice de barras (linear no índice).
+
+        Barras ausentes (fim de semana) fazem o tempo NÃO ser linear no
+        relógio de parede; aqui o avanço é por barra — entre a última sexta
+        e a primeira segunda o tempo anda 1 posição de barra (interpolação
+        de 15 min), não 52h. Posição fora do índice é aparada nos limites.
+        """
+        n = len(self._ts_ns)
+        p = min(max(float(pos), 0.0), n - 1)
+        i = int(p)
+        if i >= n - 1:
+            return float(self._ts_ns[-1])
+        f = p - i
+        return float(self._ts_ns[i] + f * (self._ts_ns[i + 1] - self._ts_ns[i]))
+
+    def _x_to_ts(self, x: float) -> pd.Timestamp:
+        """Timestamp do px `x` no índice de barras, NA UNIDADE do índice.
+
+        `searchsorted` do `range_lo` recusa conversão lossy (índice em µs,
+        ns com dígitos sub-µs daria "Cannot losslessly convert units") —
+        por isso o Timestamp nasce já arredondado p/ a unidade do índice.
+        """
+        pos = (float(x) - self._xfit.intercept) / self._xfit.slope
+        n = len(self._ts_ns)
+        p = min(max(pos, 0.0), n - 1)
+        i = int(p)
+        if i >= n - 1:
+            return self.bar_times[-1]
+        f = p - i
+        ns = float(self._ts_ns[i]) + f * (float(self._ts_ns[i + 1])
+                                           - float(self._ts_ns[i]))
+        ts = pd.Timestamp(int(round(ns)))
+        unit = getattr(self.bar_times, "unit", None) or getattr(
+            self.bar_times.dtype, "unit", None)
+        return ts.as_unit(unit) if unit else ts
+
     def _x_to_ns(self, x: float) -> float:
+        if self._xfit is not None:
+            pos = (float(x) - self._xfit.intercept) / self._xfit.slope
+            return self._pos_to_ns(pos)
         frac = (float(x) - self._x_left) / (self._x_right - self._x_left)
         return self._t_left + frac * (self._t_right - self._t_left)
 
     def _y_to_price(self, y: float) -> float:
         return self._a * float(y) + self._b
 
-    def _build_diagonals(self) -> list[tuple[str, float, float, float, float, float | None, float | None]]:
-        """(id, p_at_t0, t0_ns, p_at_t1, t1_ns, ratio, angle_deg) por diagonal."""
+    def _build_diagonals(self) -> list[tuple]:
+        """(id, p0, t0_ns, p1, t1_ns, ratio, angle_deg, x1, x2) por diagonal.
+
+        `x1/x2` (px da imagem) entram p/ o preço no espaço-X do modo com
+        âncoras; no modo wall-clock são ignorados.
+        """
         out = []
         if self._a is None or not self._has_time:
             return out
@@ -167,12 +246,13 @@ class ZoneMapSource:
                 self._y_to_price(y2), self._x_to_ns(x2),
                 None if d.get("ratio") is None else float(d["ratio"]),
                 None if ang is None else float(ang),
+                x1, x2,
             ))
         return out
 
     #-- queries ---------------------------------------------------------------
     def _diagonal_zone(self, zid, p0, t0, p1, t1, ratio,
-                       angle_deg=None) -> Zone:
+                       angle_deg=None, x1=None, x2=None) -> Zone:
         if abs(t1 - t0) < 1e-9:
             p = float(p0)
             return Zone(id=zid, kind="diagonal", source=self.source_name,
@@ -180,18 +260,33 @@ class ZoneMapSource:
                         step=self.price_step,
                         _price_fn=lambda idx, _p=p: np.full(idx.shape, _p,
                                                              dtype=float))
-        slope = (p1 - p0) / (t1 - t0)
-        intercept = p0 - slope * t0
         # dominio do DESENHO: a linha so existe entre os endpoints da
         # diagonal. Sem isto a reta extrapolava infinitamente e gerava
         # toques/linhas onde o mapa nao tem nada (29% dos toques eram
         # fantasma em zonemap_xuusd_aula).
         lo, hi = (t0, t1) if t0 <= t1 else (t1, t0)
 
-        def _fn(idx, m=slope, b=intercept, ts=self._ts_ns, lo=lo, hi=hi):
-            sel = ts[idx]
-            out = m * sel + b
-            return np.where((sel < lo) | (sel > hi), np.nan, out)
+        if self._xfit is not None and x1 is not None and x2 is not None:
+            # espaço-X: o preço é linear no ÍNDICE de barra (geometria do
+            # gráfico), não em ns — no modo wall-clock o preço no meio da
+            # diagonal errava onde o relógio de parede diverge do índice
+            # (fim de semana). Domínio continua em ns via índice (monótono).
+            s, c = self._xfit.slope, self._xfit.intercept
+            m = (p1 - p0) * s / (x2 - x1)
+            b = p0 + (p1 - p0) * (c - x1) / (x2 - x1)
+
+            def _fn(idx, m=m, b=b, ts=self._ts_ns, lo=lo, hi=hi):
+                sel = ts[idx]
+                out = m * np.asarray(idx, dtype=float) + b
+                return np.where((sel < lo) | (sel > hi), np.nan, out)
+        else:
+            slope = (p1 - p0) / (t1 - t0)
+            intercept = p0 - slope * t0
+
+            def _fn(idx, m=slope, b=intercept, ts=self._ts_ns, lo=lo, hi=hi):
+                sel = ts[idx]
+                out = m * sel + b
+                return np.where((sel < lo) | (sel > hi), np.nan, out)
 
         return Zone(
             id=zid, kind="diagonal", source=self.source_name, ratio=ratio,

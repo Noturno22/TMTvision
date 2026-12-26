@@ -8,6 +8,27 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-26 19:51 (**pedido §8/§8.9/§8.10 já salvos + REPARO de encoding do
+  §8.11 + header atualizado; suite re-verificada; nada commitado**): sync OK;
+  anúncio `STREAM A` no dica. **Verificado que os itens 1–3 do pedido já
+  existiam** — handoff §8 inteiro (fit tempo §8.3, lstsq §8.4, needles §8.5,
+  edits §8.6, extract 16/16 §8.7, achado §8.8) + §8.9 + §8.10 (recomendação
+  D), entrada no topo deste README + 2 entradas no dica (STOP detalhado +
+  registro §8.10) — tudo já no commit `ed3bfa7` da linha paralela; o fix D2,
+  fetch, touch_audit (145 toques) e sanidade PASSOU do §8.11 também já
+  estavam feitos. **Defeito corrigido:** §8.11 estava com **96 bytes
+  inválidos** (acentos/`→` gravados em ANSI → `?`) — seção reescrita em
+  UTF-8 com conteúdo factual idêntico (nota no topo da seção) e **header
+  Status do handoff atualizado** (calibração+extract+fix D2+touch_audit
+  FEITOS; pendência = commit só com pedido). **Suites:** VisionMap **389
+  passed** re-rodada (103s). **PROXIMO EXATO:** commit `[VISIONMAP]` **SÓ
+  COM PEDIDO** — stage §8.11 (`zone_sources.py`, `zone_extractor.py`,
+  `touch_audit.py`, `tests/test_zone_sources.py`, `tests/test_zone_extractor.py`,
+  `ref_levels.py`, `zones/zonemap_minmap_m15big.json`, 3 artefatos study
+  `*m15big*`, `INDEX.md`, handoff, `dica.txt`, este README; re-ler
+  `git status` antes) → pendências: restart uvicorn (rota /touches), §3
+  marcadores pivo/ponta, parser runVM_only, Order FAILED, guard ai_drift,
+  D53+. Sujo alheio intacto; API :8000 viva (não matar).
 - 2026-12-26 (**retomada «minha vez» handoff TOUCH-AUDIT-GRANDE-M15 §8.9+§8.10 —
   FIX D (D2) IMPLEMENTADO + touch_audit do mapa grande FEITO, sanidade
   PASSOU, nada commitado**): sync OK; anúncio `STREAM A` no dica. **(1)

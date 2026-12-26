@@ -59,6 +59,17 @@ Ground truth da Fase 0 (gate D2/D10):
   sozinho erraria ~59min no outro) — quando o dataset cobrir 23–24/12,
   `fit_x_by_bar` ajusta os 6 por índice de barra (≈2.605 px/bar M5,
   linear) com resíduo ~0.
+- Minmap M15 grande (2026-12-26,
+  `HANDOFF-TOUCH-AUDIT-GRANDE-M15-20261225.md` §7): mapa
+  `magic/Minmap_m15/XAUUSD_M15 17.12 TO 25.12.2026 .png` (1319x703,
+  janela 17–25/12/2026, nonce 280feb26) — `REF_LEVELS_MINMAP_M15_BIG`
+  (16 linhas h do eixo — 14 pretas full-width + as 2 bordas do retângulo
+  R/S; lstsq y→preço a=-0.236430 b=3723.987, resíduo máx 0.479px rms
+  0.222) e `TIME_ANCHORS_MINMAP_M15_BIG` (6 rótulos sólidos do rodapé,
+  centro do texto = centro de barra inteiro, resid 0.266px,
+  2.405056 px/bar M15) + `ROI_OVERRIDES` (0,0,1264,675). Convenção do
+  rodapé = centro do TEXTO (centro-caixa dá resid 1.7px); blue2
+  25/12 06:30 (pill da hora atual) fora do índice do CSV = excluída.
 - `map_calibration(path)` devolve `(ref_levels, time_anchors)` por mapa;
   default = mapa principal.
 """
@@ -312,6 +323,45 @@ TIME_ANCHORS_ESTUDO_REACAO = [
     (1074.5, "2026-12-24T14:00:00+00:00"),
 ]
 
+# Minmap M15 grande (`Minmap_m15/XAUUSD_M15 17.12 TO 25.12.2026 .png`,
+# 1319x703): 16 linhas h do eixo — 14 pretas full-width (dark<60 com
+# suporte >=300 em x300..1000) + as 2 bordas do retângulo R/S (topo 1px
+# em y596, base 2px em y607-608; fill cinza + tracejado magenta y602
+# não são linha). Literais de price_boxes/labels/bands (nonce 280feb26);
+# FORA: badges3.590.309 (flutuante, sem linha), 3.643.436 (preço atual),
+# 3.636.758 (vermelho, suporte 306<400), 3.570.782 (azul, sem linha) e
+# ticks cinza do eixo (3.710,000/3.690,000/3.650,000/…).
+# lstsq y→preço (centro-de-pixel): a=-0.236430 b=3723.987, resíduo máx
+# 0.479px rms 0.222. A borda base entrou com y=608.93: o literal
+# 3580.030 é confirmado pelo rótulo do eixo (centro 609.0) e pelo fit
+# das outras 15 (608.93); o centro geométrico da borda de 2px (608.0)
+# daria 0.80px — borda do retângulo não é a linha de preço. 3593.014
+# entrou com y=554.07 (centro subpixel da preta554 + antialias553).
+REF_LEVELS_MINMAP_M15_BIG = [
+    3719.380, 3706.926, 3694.030, 3681.671, 3669.012, 3658.707,
+    3643.500, 3628.539, 3618.172, 3605.719, 3598.052, 3593.014,
+    3582.963, 3580.030, 3577.218, 3567.613,
+]
+
+# Minmap M15 grande: 6 rótulos SÓLIDOS do rodapé, tick = centro do TEXTO
+# (convenção centro-caixa dá resid máx 1.718px; centro-texto = 0.266px).
+# Todos caem em índice de barra INTEIRO (1886/1929/1972/2057/2149/2249)
+# = literais conferidos pelo fit conjunto; slope 2.405056 px/bar M15,
+# x=0 → 17/12 ~16:37 (o rótulo 18:00 do usuário fica em x=13.3 =
+# margem esquerda do plot). FORA da lista: rótulos cortados (F01L1/L2,
+# F03L1/L3/L4 — x derivado do fit, sem informação nova) e blue2
+# 25/12 06:30 (pill da hora atual, fora do índice do CSV = fit ignora).
+# A parada diária ~1h não polui: o fit é por ÍNDICE DE BARRA (sólidos
+# de 18/12 a 24/12, 6 dias, resid máx 0.266px = linear).
+TIME_ANCHORS_MINMAP_M15_BIG = [
+    (218.0, "2026-12-18T16:15:00+00:00"),
+    (321.0, "2026-12-21T04:00:00+00:00"),
+    (424.5, "2026-12-21T14:45:00+00:00"),
+    (629.0, "2026-12-22T13:00:00+00:00"),
+    (850.0, "2026-12-23T13:00:00+00:00"),
+    (1091.0, "2026-12-24T15:00:00+00:00"),
+]
+
 # Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
 # a linha vertical do professor (x=844, col_den=0.934) engana a borda direita;
 # gráfico real termina em x=1137 (gap 0.01 em 1138). Só (x0,y0,x1,y1) — y1=552
@@ -338,6 +388,11 @@ ROI_OVERRIDES = {
     # até x=1264; col 1265 = calha); y1=675 já certo (borda y=676,
     # rodapé y≥677 fica fora).
     "resistencia e suporte": (0, 0, 1264, 675),
+    # Minmap M15 grande (mesmas dimensões do estudo 1319x703): calha em
+    # x=1265 (eixo de preço começa em 1266), rodapé y>=677 — detect_chart_roi
+    # cortaria no eixo. 2 needles: magic/ (espaços) + cópias do upload.
+    "xauusd_m15 17.12 to 25.12": (0, 0, 1264, 675),
+    "xauusd_m15_17.12_to_25.12": (0, 0, 1264, 675),
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
@@ -404,6 +459,13 @@ _MAP_DISPATCH = {
     # outro stem do repo (varredura 2026-12-25: 2/525); nenhum needle
     # existente casa neste stem — sem efeito de ordem.
     "resistencia e suporte": (REF_LEVELS_ESTUDO_REACAO, TIME_ANCHORS_ESTUDO_REACAO),
+    # Minmap M15 grande: needles = janela completa — magic/ usa espaços
+    # (1/694 imagens), cópias do upload usam underscores (3/694, todas a
+    # MESMA imagem; varredura 2026-12-26). Nenhum needle existente casa
+    # nestes stems nem vice-versa ("m5" não casa: "m15" não contém "m5")
+    # — sem efeito de ordem.
+    "xauusd_m15 17.12 to 25.12": (REF_LEVELS_MINMAP_M15_BIG, TIME_ANCHORS_MINMAP_M15_BIG),
+    "xauusd_m15_17.12_to_25.12": (REF_LEVELS_MINMAP_M15_BIG, TIME_ANCHORS_MINMAP_M15_BIG),
 }
 
 

@@ -72,6 +72,7 @@ from VisionMap.python.zone_walker import _load_ohlcv
 
 AUDIT_COLUMNS = [
     "timestamp", "bar_index", "zone_id", "zone_kind", "zone_price", "close",
+    "wick_bar", "wick_price",
     "lado", "n_toque_na_zona", "bars_in_touch", "touch_end_bar",
     "label", "direcao", "label_event_bar", "latencia_bars", "reaction_atr",
     "atr14", "angle_deg", "price_rising", "ratio", "source",
@@ -223,6 +224,28 @@ def iter_touches(
         side = _origin_side(
             close[anchor], close[anchor - 1] if anchor > 0 else close[anchor], pz
         )
+        # pivo/ponta da vela (§3 do HANDOFF-TOUCH-AUDIT-GRANDE-M15): barra do
+        # episodio com MAIOR PENETRACAO no lado de origem (veio de cima ->
+        # mais abaixo de pz: pz-low; de baixo -> mais acima: high-pz; empate =
+        # barra mais antiga). O marcador do overlay cai na ponta desse wick,
+        # nao na intersecao barra x linha. Nunca cruzou (só via tol) ->
+        # pen negativo = extremo mais proximo da linha na mesma regra.
+        end = int(ep["end"])
+        j_wick, best = anchor, None
+        for j in range(anchor, end + 1):
+            pz_j = pz if j == anchor else float(z.price_at(j))
+            if not np.isfinite(pz_j):
+                continue
+            ext = float(low[j]) if side > 0 else float(high[j])
+            if not np.isfinite(ext):
+                continue
+            pen = (pz_j - ext) if side > 0 else (ext - pz_j)
+            if best is None or pen > best:
+                j_wick, best = j, pen
+        wick_price = (
+            pz if best is None
+            else float(low[j_wick]) if side > 0 else float(high[j_wick])
+        )
         latencia = int(ev - anchor) if ev >= 0 else None
 
         j_hi = min(anchor + n_label, n - 1)
@@ -258,6 +281,8 @@ def iter_touches(
             "zone_kind": z.kind,
             "zone_price": pz,
             "close": float(close[anchor]),
+            "wick_bar": int(j_wick),
+            "wick_price": wick_price,
             "lado": "acima" if side > 0 else "abaixo",
             "n_toque_na_zona": n_toque[zid],
             "bars_in_touch": int(ep["end"]) - anchor + 1,
@@ -474,9 +499,12 @@ def main(argv=None) -> int:
 
     # x do overlay por ÍNDICE de barra: âncoras de tempo do mapa -> posição
     # no mesmo índice M15 usado aqui (bar_index do catálogo é deste índice).
+    # Preferir `time_anchors` persistido no JSON (D2 do §8.10 — mapa
+    # autossuficiente); dispatch do ref_levels fica como fallback p/ mapas
+    # antigos sem a chave.
     from VisionMap.python.ref_levels import map_calibration
 
-    anchors = map_calibration(zm.get("source", ""))[1]
+    anchors = zm.get("time_anchors") or map_calibration(zm.get("source", ""))[1]
     fit = fit_x_by_bar(anchors, m15.index)
     if fit is None:
         print("fit x por bar_index INDISPONIVEL (ancoras fora do M15) -> "

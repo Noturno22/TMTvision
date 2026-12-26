@@ -582,6 +582,13 @@ def extract_zones(
         "price_scale": price_scale_out,
         "time_range": time_range,
         "time_scale": time_scale,
+        # âncoras brutas do fit de tempo (D2 do §8.10): o consumidor pode
+        # refazer o eixo no ÍNDICE de barra (fit wall-clock atravessa o fim
+        # de semana e erra horas — §8.8). None quando não há calibração.
+        "time_anchors": (
+            None if not time_anchors
+            else [[float(px), str(ts)] for px, ts in time_anchors]
+        ),
         "horizontals": horizontals,
         "verticals": verticals,
         "diagonals": diagonals,

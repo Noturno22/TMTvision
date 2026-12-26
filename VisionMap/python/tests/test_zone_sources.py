@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from VisionMap.python.zone_sources import ZoneMapSource
 
@@ -162,7 +163,102 @@ def test_touch_mask_ignores_phantom_diagonal():
     assert mask_fora.size == 50
     assert not mask_fora.any(), "toque fora do segmento nao pode contar"
 
-    # janela coberta pelo segmento: comportamento preservado (sem NaN)
+    # janela coberta pelo segmento (comportamento preservado, sem NaN)
     mask_dentro = _touch_mask(builder, 96, 168, [d])
     assert mask_dentro.size == 73
     assert not np.isnan(mask_dentro).any()
+
+
+#-- modo espaco-X (time_anchors -> indice de barra, §8.10 opção D) -----------
+
+def _bars_weekend() -> pd.DataFrame:
+    """Barras qui.17/12 16:00 → ter.22/12 12:00 SEM sabado/domingo.
+
+    Índice: 0..127 = qui16:00→sex23:45, 128 = seg00:00, 176 = seg12:00,
+    188 = seg15:00, 272 = ter12:00 (273 barras).
+    """
+    idx = pd.date_range("2026-12-17 16:00", "2026-12-22 12:00", freq="15min")
+    idx = idx[idx.day_of_week < 5]
+    rng = np.random.default_rng(7)
+    close = 3900.0 + np.cumsum(rng.normal(0, 1.0, len(idx)))
+    return pd.DataFrame(
+        {
+            "open": np.roll(close, 1),
+            "high": close + rng.uniform(0.5, 2.0, len(idx)),
+            "low": close - rng.uniform(0.5, 2.0, len(idx)),
+            "close": close,
+            "volume": rng.integers(500, 3000, len(idx)).astype(float),
+        },
+        index=idx,
+    )
+
+
+def _zonemap_weekend(with_anchors: bool = True) -> dict:
+    """Mapa cujo `time_scale` wall-clock atravessa o fim de semana (ERRADO p/
+    o eixo real, que é linear no índice de barra) + âncoras corretas.
+
+    âncoras: x=100 ↔ sex 18/12 12:00 (bar 80), x=900 ↔ seg 21/12 12:00
+    (bar 176) → fit bar-space: slope 800/96, x=0 → bar 68 (seg 18/12 09:00).
+    Diagonal x 100→900, y 0→400 (preço 4000→3800 com a=-0.5, b=4000).
+    """
+    zm = _zonemap_aware("2026-12-17T16:00:00Z", "2026-12-22T12:00:00Z")
+    zm["roi"] = {"x0": 0, "y0": 0, "x1": 1000, "y1": 400}
+    zm["diagonals"] = [{
+        "id": "D0",
+        "from": {"x": 100.0, "y": 0.0},
+        "to": {"x": 900.0, "y": 400.0},
+        "ratio": 1.0,
+    }]
+    if with_anchors:
+        zm["time_anchors"] = [
+            [100.0, "2026-12-18T12:00:00+00:00"],
+            [900.0, "2026-12-21T12:00:00+00:00"],
+        ]
+    return zm
+
+
+def test_time_anchors_bar_index_mode_overrides_wall_clock():
+    """D2+D: com âncoras no JSON, preço/recorte/domínio vão por ÍNDICE de barra.
+
+    No modo wall-clock a diagonal daria 3826.7 na barra de seg 12:00 (o
+    relógio de parede ignora o gap de fim de semana); no índice de barra o
+    valor correto é 3800.0 (§8.8: +21.5h/+14.3h de erro no time_range).
+    """
+    m15 = _bars_weekend()
+    src = ZoneMapSource(_zonemap_weekend(), m15.index)
+
+    # (1) preço da diagonal no espaço-X: exato no índice de barra
+    d = [z for z in src.zones_at(176) if z.kind == "diagonal"]
+    assert d, "diagonal deve estar ativa na barra seg 12:00"
+    assert d[0].price_at(176) == pytest.approx(3800.0, abs=0.01)
+    assert abs(d[0].price_at(176) - 3826.72) > 10.0  # ≠ wall-clock
+    assert d[0].price_at(80) == pytest.approx(4000.0, abs=0.01)
+
+    # (2) recorte t0/t1 por índice (x=0 → bar 68 = 18/12 09:00; wall-clock
+    #     daria 17/12 16:00 = bar 0)
+    assert abs(src.t0.value - pd.Timestamp("2026-12-18 09:00").value) <= 60 * 10**9
+    assert src.range_lo >= 68
+    assert not src.in_range(0) and src.in_range(68)
+
+    # (3) domínio do desenho: em range mas antes do segmento (bar 70,
+    #     x(70)=16.7 < 100) não há diagonal; a horizontal continua lá.
+    #     Fora do recorte (bar 0 < t0) nenhuma zona.
+    assert src.in_range(70)
+    assert not any(z.kind == "diagonal" for z in src.zones_at(70))
+    assert any(z.kind == "horizontal" for z in src.zones_at(70))
+    assert src.zones_at(0) == []
+
+
+def test_without_time_anchors_keeps_wall_clock_fallback():
+    """Mapa sem `time_anchors` → comportamento wall-clock anterior intacto."""
+    m15 = _bars_weekend()
+    zm = _zonemap_weekend(with_anchors=False)
+    src = ZoneMapSource(zm, m15.index)
+
+    assert src.t0 == pd.Timestamp("2026-12-17 16:00")
+    assert src.range_lo == 0
+    assert src.in_range(0)
+    d = [z for z in src.zones_at(176) if z.kind == "diagonal"]
+    assert d
+    # wall-clock: 3826.7 (≠ 3800 do índice de barra)
+    assert d[0].price_at(176) == pytest.approx(3826.72, abs=0.5)

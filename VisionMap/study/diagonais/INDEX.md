@@ -61,6 +61,42 @@ execução anterior duplicada do mapa principal; o canônico é
 | `touch_overlay.svg` | Círculos verdes/vermelhos/amarelos sobre a imagem-aula (fit de tempo com resíduo até ±22h). |
 | `TOUCH-AUDIT-AULA.md` | Metodologia, números, limitações e próximo passo (auditoria visual pendente). |
 
+## 6. Touch audit + pernas do estudo reações 23–24/12 (25/12)
+
+Medição do desenho em distribuição de entrada (mesmo fluxo da Fase 4):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `touch_catalog_estudo_reacao.csv` | 20 toques em 8 diagonais (D0=2 D1=7 D3=2 D4=3 D5=2 D6=2 D8=1 D9=1): REJECT 14 (70%) / BREAK 6 (30%), BUY 11 / SELL 9, latência média 4.8 barras (mediana 2), `reaction_atr` (REJECT mediana 3.49 ATR). |
+| `overlays/touch_overlay_estudo_reacao.png` | Mesma imagem com marcadores: cheio=REJECT, X=BREAK, vazado=NONE; cor=direção; fit x por bar_index **resid 0.31px (6 âncoras)**; 20/20 dentro do ROI. |
+| `legs_estudo_reacao.csv` | Pernas de 40 barras após o toque (MFE/MAE/ret em ATR + first-touch `outcome_96`): target 9 × stop 11; REJECT 7/14 target, BREAK 2/6 target; `ret_atr` médio +3.81 nos target, −1.93 nos stop. |
+
+Fonte: `python -m VisionMap.python.touch_audit` / `diag_leg_study` sobre
+`zones/zonemap_estudo_reacao.json` + CSV M15 da janela (dataset canônico
+termina em 20/12 — barras 23–24/12 exportadas do MT5 para a rodada).
+
+## 7. Touch audit do mapa maior M15 (17–25/12) — 26/12
+
+Mapa grande `XAUUSD_M15 17.12 TO 25.12.2026 .png` (extract REF 16/16,
+H=14 V=13 D=24) com o **fix do tempo em índice de barra** (D2/D do
+handoff TOUCH-AUDIT-GRANDE-M15 §8.10/§8.11: `time_anchors` persistido no
+JSON + `ZoneMapSource` em espaço-X — o fit wall-clock atravessava o fim
+de semana e errava +21.5h no início):
+
+| Arquivo | Conteúdo |
+|---|---|
+| `touch_catalog_minmap_m15big.csv` | **145 toques em 22 diagonais**: REJECT 73 (50.3%) / BREAK 62 (42.8%) / NONE 10 (6.9%), BUY 50 / SELL 85, latência média 5.7 barras (mediana 4); fit x por bar_index resid **0.27px (6 âncoras)**. |
+| `overlays/touch_overlay_minmap_m15big.png` | Mesma imagem com marcadores (cheio=REJECT, X=BREAK, vazado=NONE; cor=direção); **145/145 dentro do ROI**, conferido sobre as velas. |
+| `legs_minmap_m15big.csv` | Pernas pós-toque (`outcome_96` first-touch 96 barras): **target 64 × stop 69** (+1 timeout); REJECT 45 stop/26 target, BREAK 24 stop/38 target; `ret_atr` médio +1.00 (mfe 3.95, mae 2.45). |
+
+Sanidade vs estudo 23–24/12 (sec 6): **19/20 toques casam no mesmo
+timestamp com |Δpreço| p50 0.54$**, labels iguais em 84.2% — mesmas
+reações físicas; 26 vs 20 toques = mapa grande tem 24 diagonais (estudo 10).
+
+Fonte: `python -m VisionMap.python.touch_audit` / `diag_leg_study` sobre
+`zones/zonemap_minmap_m15big.json` + `XAUUSD_M15_window.csv` (2268 barras
+20/11 → 24/12 19:30 exportadas do MT5 — dataset canônico termina 20/12).
+
 ## Origem das cópias
 
 ```powershell

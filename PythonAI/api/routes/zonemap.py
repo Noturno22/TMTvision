@@ -16,6 +16,15 @@ Upload e base64 em JSON (o venv nao tem python-multipart; decisao para
 nao adicionar dependencia nova — §4.2). Tudo roda em `asyncio.to_thread`
 para nunca bloquear o event loop (status/ws seguem a 1 Hz).
 
+`POST /touches` (HANDOFF-TOUCHES-REACOES §3.1/§8.3): recebe o zonemap de
+uma run anterior (`zonemapPath` ou reuso via `jobId`), roda o motor
+`touch_audit` (`iter_touches` + `fit_x_by_bar` + `render_touch_overlay`)
+e devolve o catalogo de toques/reacoes (REJECT/BREAK/NONE + direcao) com
+contagens, fit, overlay dataURL e artefatos no DIR DA RUN (reuso de path
+curto p/ MAX_PATH). Janela sem barras no CSV = 200 com 0 toques + warning
+(nunca erro); zonemap reprovado = warning + 0 toques; sem fit = warning
+de fallback de relogio.
+
 Progresso REAL: `extract_zones` e `build_auto_zonemap` aceitam um callback
 `progress(pct, stage)` chamado nas etapas reais do calculo (inclusive o
 loop interno de `detect_diagonals`); a API publica esses avancos em
@@ -41,6 +50,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import math
 import re
 import sys
 import threading
@@ -59,12 +69,20 @@ if str(ROOT) not in sys.path:
 
 from VisionMap.python.auto_zonemap import _render_overlay_png, build_auto_zonemap
 from VisionMap.python.market_data import load_mt5_csv
+from VisionMap.python.ref_levels import map_calibration
+from VisionMap.python.touch_audit import (
+    fit_x_by_bar,
+    iter_touches,
+    render_touch_overlay,
+    write_catalog,
+)
 from VisionMap.python.zone_extractor import (
     extract_zones,
     imread_u,
     load_map_calibration,
     write_overlay,
 )
+from VisionMap.python.zone_sources import build_source
 
 router = APIRouter(prefix="/api/zonemap", tags=["zonemap"])
 
@@ -88,6 +106,19 @@ class AutoRequest(BaseModel):
     m15: str | None = Field(default=None, description="CSV M15 (default: dataset/XAUUSD_M15.csv)")
     start: str | None = Field(default=None, description="inicio da janela YYYY-MM-DD")
     end: str | None = Field(default=None, description="fim da janela YYYY-MM-DD (causal)")
+
+
+class TouchesRequest(BaseModel):
+    zonemapPath: str | None = Field(
+        default=None, description="caminho do zonemap.json de run anterior")
+    jobId: str | None = Field(
+        default=None, description="reusa files.zonemap do job (extract/auto)")
+    m15: str | None = Field(default=None, description="CSV M15 (default: dataset/XAUUSD_M15.csv)")
+    since: str | None = Field(
+        default=None,
+        description="recorte YYYY-MM-DD (default: time_range.start do zonemap)")
+    warmup: int = Field(default=0, description="descarta toques com ancora antes desta barra")
+    nLabel: int = Field(default=40, description="janela do label REJECT/BREAK/NONE (N_LABEL_BARS)")
 
 
 def _decode_image(b64: str, name: str | None) -> tuple[bytes, str]:
@@ -431,3 +462,165 @@ async def post_auto(req: AutoRequest,
     if job["status"] == "error":
         raise HTTPException(status_code=500, detail=f"auto_zonemap falhou: {job['error']}")
     return job["result"]
+
+
+# ----------------------------------------------------------------------
+# POST /api/zonemap/touches — catalogo de toques/reacoes nas diagonais
+# (HANDOFF-TOUCHES-REACOES §3.1/§8.3 — motor touch_audit, sem job:
+# toques e barato ~1200 barras, resposta unica em asyncio.to_thread)
+# ----------------------------------------------------------------------
+def _resolve_touch_zonemap(req: TouchesRequest) -> Path:
+    """zomemapPath direto ou reuso do `files.zonemap` de um job (400/404)."""
+    if req.zonemapPath:
+        p = Path(req.zonemapPath)
+        if not p.is_absolute():
+            p = ROOT / p
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail=f"zonemap nao encontrado: {p}")
+        return p
+    if req.jobId:
+        with _JOBS_LOCK:
+            job = _JOBS.get(req.jobId)
+        if job is None:
+            raise HTTPException(status_code=404, detail=f"job nao encontrado: {req.jobId}")
+        zpath = ((job.get("result") or {}).get("files") or {}).get("zonemap")
+        if not zpath:
+            raise HTTPException(
+                status_code=400,
+                detail=f"job {req.jobId} sem zonemap no result "
+                       f"(status={job.get('status')})")
+        p = Path(zpath)
+        if not p.is_file():
+            raise HTTPException(status_code=404, detail=f"zonemap do job nao encontrado: {p}")
+        return p
+    raise HTTPException(status_code=400, detail="informe zonemapPath ou jobId")
+
+
+def _jsonable_rows(rows: list[dict]) -> list[dict]:
+    """NaN (ex.: reaction_atr sem janela) -> null; JSON cru `NaN` quebra o browser."""
+    out = []
+    for r in rows:
+        nr = {}
+        for k, v in r.items():
+            if isinstance(v, float) and not math.isfinite(v):
+                nr[k] = None
+            else:
+                nr[k] = v
+        out.append(nr)
+    return out
+
+
+def _touch_background(zm: dict, run_dir: Path):
+    """Fundo do overlay de toques (ordem do handoff §8.3): source do zonemap
+    se for file -> `<run_dir>/overlay.png` da run -> canvas branco image_size."""
+    import numpy as np
+
+    src = zm.get("source")
+    if src:
+        p = Path(src)
+        if not p.is_absolute():
+            p = ROOT / p
+        if p.is_file():
+            return imread_u(str(p))
+    ov = run_dir / "overlay.png"
+    if ov.is_file():
+        return imread_u(str(ov))
+    isz = zm.get("image_size") or {}
+    w, h = int(isz.get("w", 900)), int(isz.get("h", 600))
+    return np.full((h, w, 3), 255, np.uint8)
+
+
+def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
+                 warmup: int, n_label: int) -> dict[str, Any]:
+    """Varre toques nas diagonais do zonemap -> catalogo + overlay (sync)."""
+    import cv2
+    import pandas as pd
+
+    zm = json.loads(zonemap_path.read_text(encoding="utf-8"))
+    warnings: list[str] = []
+
+    # touch_xy (fit) usa price_scale; fallback touch_xy_time usa as duas
+    if not (zm.get("price_scale") and zm.get("time_scale")):
+        raise HTTPException(
+            status_code=422,
+            detail="zonemap sem price_scale/time_scale (mapeamento x/y dos toques)")
+
+    # ZoneMapSource.active() exige validation.passed=true -> reprovado = 0 zonas
+    if (zm.get("validation") or {}).get("passed") is False:
+        warnings.append(
+            "zonemap reprovado (validation.passed=false) — 0 zonas ativas, 0 toques")
+
+    m15 = load_mt5_csv(csv_path)
+    cut_str = since or (zm.get("time_range") or {}).get("start")
+    if cut_str:
+        try:
+            cut = pd.Timestamp(cut_str)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(status_code=422,
+                                detail=f"since invalido: {cut_str}") from exc
+        if cut.tzinfo is not None:
+            cut = cut.tz_localize(None)  # convencao do repo: index naive
+        m15 = m15[m15.index >= cut]
+    if len(m15) == 0:
+        warnings.append("janela sem barras no CSV — 0 toques")
+
+    run_dir = zonemap_path.parent  # artefatos na run (path curto, MAX_PATH §4)
+    source = build_source(str(zonemap_path), m15)
+    # x do overlay por indice de barra (mesmo ancoragem do CLI main:479)
+    fit = fit_x_by_bar(map_calibration(zm.get("source", ""))[1], m15.index)
+    if fit is None:
+        warnings.append(
+            "fit indisponível → fallback de relógio (marcador pode cair fora da vela)")
+
+    rows = iter_touches(m15, source, n_label=n_label, warmup=warmup)
+    catalog_path = write_catalog(rows, run_dir)
+
+    out = render_touch_overlay(zm, _touch_background(zm, run_dir), rows, fit)
+    ok, buf = cv2.imencode(".png", out)
+    if not ok:
+        raise HTTPException(status_code=500,
+                            detail="nao foi possivel codificar o touch_overlay")
+    overlay_path = run_dir / "touch_overlay.png"
+    try:
+        buf.tofile(str(overlay_path))
+    except OSError:
+        # arquivo aberto em outro programa (mesmo fallback do CLI)
+        overlay_path = run_dir / "touch_overlay_NOVO.png"
+        buf.tofile(str(overlay_path))
+
+    counts = {"reject": 0, "break": 0, "none": 0, "buy": 0, "sell": 0,
+              "total": len(rows)}
+    for r in rows:
+        lab = r.get("label")
+        if lab in ("REJECT", "BREAK", "NONE"):
+            counts[lab.lower()] += 1
+        direcao = r.get("direcao")
+        if direcao in ("buy", "sell"):
+            counts[direcao] += 1
+
+    b64 = base64.b64encode(overlay_path.read_bytes()).decode("ascii")
+    return {
+        "ok": True,
+        "rows": _jsonable_rows(rows),
+        "counts": counts,
+        "fit": (None if fit is None else {
+            "slope": fit.slope, "intercept": fit.intercept,
+            "maxResid": fit.max_resid, "nAnchors": fit.n_anchors,
+        }),
+        "overlay": f"data:image/png;base64,{b64}",
+        "warning": "; ".join(warnings) if warnings else None,
+        "files": {"zonemap": str(zonemap_path), "catalog": str(catalog_path),
+                  "overlay": str(overlay_path)},
+    }
+
+
+@router.post("/touches")
+async def post_touches(req: TouchesRequest):
+    if req.nLabel < 1:
+        raise HTTPException(status_code=422, detail="nLabel precisa ser >= 1")
+    if req.warmup < 0:
+        raise HTTPException(status_code=422, detail="warmup precisa ser >= 0")
+    zonemap_path = _resolve_touch_zonemap(req)
+    csv_path = _resolve_m15(req.m15)
+    return await asyncio.to_thread(_run_touches, zonemap_path, csv_path,
+                                   req.since, req.warmup, req.nLabel)

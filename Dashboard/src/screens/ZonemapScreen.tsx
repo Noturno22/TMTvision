@@ -42,6 +42,33 @@ type ZonemapJob = {
   result: ZonemapResult | null
 }
 
+type TouchesCounts = {
+  reject: number
+  break: number
+  none: number
+  buy: number
+  sell: number
+  total: number
+}
+
+type TouchesResult = {
+  ok: boolean
+  rows: Record<string, unknown>[]
+  counts: TouchesCounts
+  fit: { slope: number; intercept: number; maxResid: number; nAnchors: number } | null
+  overlay: string
+  warning: string | null
+  files: { zonemap: string; catalog: string; overlay: string }
+}
+
+// espelho de AUDIT_COLUMNS (VisionMap/python/touch_audit.py)
+const TOUCH_COLUMNS = [
+  'timestamp', 'bar_index', 'zone_id', 'zone_kind', 'zone_price', 'close',
+  'lado', 'n_toque_na_zona', 'bars_in_touch', 'touch_end_bar',
+  'label', 'direcao', 'label_event_bar', 'latencia_bars', 'reaction_atr',
+  'atr14', 'angle_deg', 'price_rising', 'ratio', 'source',
+]
+
 type Mode = 'extract' | 'auto'
 
 const POLL_MS = 200
@@ -63,6 +90,26 @@ function downloadDataURL(url: string, filename: string) {
   a.click()
 }
 
+function downloadText(text: string, filename: string, mime: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function rowsToCSV(rows: Record<string, unknown>[], cols: string[]): string {
+  const esc = (v: unknown): string => {
+    if (v === null || v === undefined) return ''
+    const s = String(v)
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const lines = [cols.join(',')]
+  for (const r of rows) lines.push(cols.map((c) => esc(r[c])).join(','))
+  return lines.join('\r\n')
+}
+
 export default function ZonemapScreen() {
   const [mode, setMode] = useState<Mode>('extract')
   const [file, setFile] = useState<File | null>(null)
@@ -75,6 +122,9 @@ export default function ZonemapScreen() {
   const [job, setJob] = useState<ZonemapJob | null>(null)
   const [result, setResult] = useState<ZonemapResult | null>(null)
   const [elapsedFinal, setElapsedFinal] = useState<number | null>(null)
+  const [touches, setTouches] = useState<TouchesResult | null>(null)
+  const [touchesBusy, setTouchesBusy] = useState(false)
+  const [touchesError, setTouchesError] = useState<string | null>(null)
   const runId = useRef(0)
 
   useEffect(() => () => { runId.current += 1 }, [])
@@ -86,6 +136,8 @@ export default function ZonemapScreen() {
     setJob(null)
     setElapsedFinal(null)
     setError(null)
+    setTouches(null)
+    setTouchesError(null)
     if (f) {
       try {
         setPreview(await readFileAsDataURL(f))
@@ -108,6 +160,8 @@ export default function ZonemapScreen() {
     setResult(null)
     setJob(null)
     setElapsedFinal(null)
+    setTouches(null)
+    setTouchesError(null)
     try {
       const body =
         mode === 'extract'
@@ -162,6 +216,22 @@ export default function ZonemapScreen() {
       }
     } finally {
       if (runId.current === current) setBusy(false)
+    }
+  }
+
+  const loadTouches = async () => {
+    if (!result?.files.zonemap || touchesBusy) return
+    setTouchesBusy(true)
+    setTouchesError(null)
+    try {
+      const body = await apiPost<TouchesResult>('/api/zonemap/touches', {
+        zonemapPath: result.files.zonemap,
+      })
+      setTouches(body)
+    } catch (err) {
+      setTouchesError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setTouchesBusy(false)
     }
   }
 
@@ -394,7 +464,58 @@ export default function ZonemapScreen() {
                 Baixar zonemap.json
               </button>
             )}
+            <button
+              type="button"
+              onClick={loadTouches}
+              disabled={touchesBusy}
+              className="rounded-md border border-warn/60 bg-warn/15 px-3 py-1.5 text-[11px] font-semibold text-warn hover:bg-warn/25 disabled:opacity-50"
+            >
+              {touchesBusy ? 'Calculando toques...' : 'Ver toques/reações'}
+            </button>
           </div>
+
+          {touchesError && (
+            <div className="mt-3">
+              <Notice tone="error">{touchesError}</Notice>
+            </div>
+          )}
+
+          {touches && (
+            <div className="mt-3 space-y-3 border-t border-line pt-3">
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                <Badge tone="warn">REJECT {touches.counts.reject}</Badge>
+                <Badge tone="accent">BREAK {touches.counts['break']}</Badge>
+                <Badge tone="neutral">NONE {touches.counts.none}</Badge>
+                <Badge tone="up">BUY {touches.counts.buy}</Badge>
+                <Badge tone="down">SELL {touches.counts.sell}</Badge>
+                <Badge tone="neutral">total {touches.counts.total}</Badge>
+                {touches.fit && (
+                  <Badge tone="neutral">
+                    fit {touches.fit.nAnchors} ânc · {touches.fit.maxResid.toFixed(1)}px
+                  </Badge>
+                )}
+              </div>
+              {touches.warning && <Notice tone="warn">{touches.warning}</Notice>}
+              <img
+                src={touches.overlay}
+                alt="overlay de toques e reações"
+                className="w-full rounded-md border border-line"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  downloadText(
+                    rowsToCSV(touches.rows, TOUCH_COLUMNS),
+                    'touch_catalog.csv',
+                    'text/csv;charset=utf-8',
+                  )
+                }
+                className="rounded-md border border-line bg-panel2 px-3 py-1.5 text-[11px] text-white hover:text-warn"
+              >
+                Baixar touch_catalog.csv
+              </button>
+            </div>
+          )}
 
           {result.files.dir && (
             <p className="mt-2 truncate font-mono text-[10px] text-muted" title={result.files.dir}>

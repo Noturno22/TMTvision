@@ -345,3 +345,94 @@ def test_auto_category_defaults_to_csv_name():
     run_dir = Path(body["files"]["dir"])
     assert run_dir.parent.name == "M15"
     assert run_dir.parent.parent.name == "XAUUSD"
+
+
+# ----------------------------------------------------------------------
+# POST /api/zonemap/touches — toques/reacoes nas diagonais
+# (HANDOFF-TOUCHES-REACOES §8.4)
+# ----------------------------------------------------------------------
+def _auto_zonemap_path(client, start="2026-12-01", end="2026-12-10") -> str:
+    """Roda um extract/auto de fixture e devolve o zonemapPath da run."""
+    r = client.post(
+        "/api/zonemap/auto",
+        json={"start": start, "end": end, "name": "fundo.png"},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["files"]["zonemap"]
+
+
+def test_touches_from_auto_zonemap():
+    """positivo: zonemapPath de run auto -> 200 + overlay + contagens coerentes."""
+    from pathlib import Path
+
+    client = _client()
+    zpath = _auto_zonemap_path(client)
+    t = client.post("/api/zonemap/touches", json={"zonemapPath": zpath})
+    assert t.status_code == 200, t.text
+    body = t.json()
+    assert body["ok"] is True
+    assert body["overlay"].startswith("data:image/png;base64,")
+    c = body["counts"]
+    # labels somam o total; direcao buy+sell nunca passa do total
+    assert c["total"] == len(body["rows"])
+    assert c["reject"] + c["break"] + c["none"] == c["total"]
+    assert c["buy"] + c["sell"] <= c["total"]
+    assert body["warning"] is None or isinstance(body["warning"], str)
+    assert body["fit"] is None or set(body["fit"]) == {
+        "slope", "intercept", "maxResid", "nAnchors"}
+    assert body["files"]["zonemap"] == zpath
+    assert Path(body["files"]["catalog"]).is_file()
+    assert Path(body["files"]["overlay"]).is_file()
+    # rows serializaveis: NaN do reaction_atr vira null, nunca "NaN" cru
+    # (virgula/espaco/colon nao existem no alfabeto base64 -> só pode ser JSON)
+    assert ": NaN" not in t.text
+
+
+def test_touches_reuses_job_result():
+    """jobId de run auto (wait=false) -> files.zonemap reusado, 200."""
+    client = _client()
+    r = client.post(
+        "/api/zonemap/auto?wait=false",
+        json={"start": "2026-12-01", "end": "2026-12-05", "name": "fundo.png"},
+    )
+    assert r.status_code == 202, r.text
+    job = _wait_job(client, r.json()["jobId"])
+    assert job["status"] == "done", job
+    t = client.post("/api/zonemap/touches", json={"jobId": job["jobId"]})
+    assert t.status_code == 200, t.text
+    assert t.json()["ok"] is True
+
+
+def test_touches_window_outside_csv_is_200_with_warning():
+    """negativo: since alem do fim do CSV -> 200 + rows=[] + warning (nao erro)."""
+    client = _client()
+    zpath = _auto_zonemap_path(client, start="2026-12-01", end="2026-12-03")
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "since": "2030-01-01"},
+    )
+    assert t.status_code == 200, t.text
+    body = t.json()
+    assert body["rows"] == []
+    assert body["counts"] == {"reject": 0, "break": 0, "none": 0,
+                              "buy": 0, "sell": 0, "total": 0}
+    assert body["warning"] and "sem barras" in body["warning"]
+
+
+def test_touches_missing_zonemap_is_404():
+    t = _client().post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": "VisionMap/output/upload/nao-existe/zonemap.json"},
+    )
+    assert t.status_code == 404
+
+
+def test_touches_unknown_job_is_404():
+    t = _client().post("/api/zonemap/touches", json={"jobId": "nao-existe"})
+    assert t.status_code == 404
+
+
+def test_touches_without_source_is_400():
+    t = _client().post("/api/zonemap/touches", json={})
+    assert t.status_code == 400
+    assert "zonemapPath" in t.json()["detail"]

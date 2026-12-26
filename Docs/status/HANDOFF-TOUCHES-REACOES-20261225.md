@@ -1,0 +1,535 @@
+# HANDOFF — Toques/Reações no extrator + Dashboard (2026-12-25)
+
+> **Status:** PLANO APROVADO PELO USUÁRIO — **implementado em §9**
+> (rota `/touches` + testes + botão no Dashboard + smoke; suítes
+> verdes) e **no ar desde 2026-12-26 (§10: uvicorn re-subida, probes
+> 400/404 OK, smoke HTTP 288 toques)**; **commit pendente de pedido
+> do usuário**. Stream A (CEO/opencode), 2026-12-25/26.
+
+## 1. Contexto (pedido do usuário)
+
+Pergunta do usuário: «extrator de imagem e dashboard — ativar marcações
+verticais ou não? e se pode ver reações ou não?» + confirmações:
+
+1. **Verticais = MANTER ligadas** (decisão tomada, sem mudança):
+   - `detect_vertical_lines` roda sempre em
+     `VisionMap/python/zone_extractor.py:458` (não há toggle);
+   - overlay desenha verticais em laranja (`zone_extractor.py:790-793`);
+   - badge `V {n}` no `Dashboard/src/screens/ZonemapScreen.tsx:357`;
+   - elas sustentam: `time_scale.step_px/step_bars`
+     (`zone_extractor.py:557`), snap do `chart_center` PASSADO/FUTURO
+     (≤8 px, `zone_extractor.py:652`) e nodes DxV (`zone_extractor.py:678`).
+   - **Conclusão: não mexer.**
+
+2. **Reações/toques = SIM, o usuário quer que o sistema reconheça**
+   (pedido explícito: «SIM precisamos que ele reconheça reações e toque»).
+
+3. **Explicação dada (D0/D13/D17 do overlay):** são as **diagonais
+   detectadas** — índice 0-based de detecção (D=18 no mapa do usuário,
+   logo D0..D17), cada uma com razão Gann no rótulo (`D17 r=0.5`).
+   **Não são reações.** Legenda do overlay
+   (`render_overlay`, `zone_extractor.py:785-844`):
+   | Cor | Elemento |
+   |---|---|
+   | Verde | Horizontais (H) — preço |
+   | Azul/laranja | Verticais (V) — tempo |
+   | Vermelho | Diagonais (D) — Gann |
+   | Magenta | Nós/interseções (D×H, D×V) |
+   | Amarelo | Centro PASSADO/FUTURO |
+   | Laranja | Zonas de tempo (Z) |
+
+## 2. O que já existe (motor pronto, só CLI)
+
+`VisionMap/python/touch_audit.py`:
+
+- **`iter_touches(m15, source, n_label=40, warmup)`** — para cada toque
+  (episódio) em cada diagonal/zona do zonemap na janela, emite linha com:
+  `zone_id`, `bar_index`, `zone_price`, `label` = **REJECT/BREAK/NONE**
+  (`labels.resolve_label`, janela N=40, causal), `latencia_bars`,
+  `reaction_atr`, `direcao` (buy/sell/none), `n_toque_na_zona`,
+  `bars_in_touch`, `angle_deg`, `ratio`, etc.
+  Colunas canônicas: `AUDIT_COLUMNS` (`touch_audit.py:73`).
+- **`fit_x_by_bar(anchors, index)`** — mapeia x da imagem por índice de
+  barra M15 (âncoras do `map_calibration`); sem fit, fallback
+  `touch_xy_time` (relógio de parede, pode cair fora da vela).
+- **`render_touch_overlay(zm, img, rows, fit)`** — copia da imagem com
+  marcadores: **cheio = REJECT, X = BREAK, vazado = NONE**; cor =
+  direção (verde buy / vermelho sell / cinza none — `DIRECAO_COLORS`);
+  rótulo `<zona>#<nº toque>`; legenda de contagens.
+- **`write_catalog` / `write_overlay`** — grava `touch_catalog.csv` +
+  `touch_overlay.png` no out dir.
+- CLI: `python -m VisionMap.python.touch_audit --zonemap ... --m15 ...
+  --since ... --warmup ... --out ...`
+
+**Gap:** nenhuma rota na API e nenhuma tela no Dashboard expõem isso.
+
+## 3. Plano de implementação (3 passos)
+
+### 3.1 API — `POST /api/zonemap/touches` (PythonAI/api/routes/zonemap.py)
+
+- **Request:** `zonemapPath` (caminho do `zonemap.json` de run anterior
+  em `VisionMap/output/upload/...`) **ou** `jobId`/reuso da última run;
+  opcional `m15` (default `ROOT/dataset/XAUUSD_M15.csv`), `since`
+  (default: derivar do `time_range.start` do zonemap), `warmup`
+  (default 0), `nLabel` (default 40).
+- **Execução:** `asyncio.to_thread` (mesmo padrão das rotas atuais),
+  dentro do sistema de jobs/progresso já existente se rápido o
+  suficiente; caso contrário síncrono com resposta única (toques é
+  barato — varredura de ~1200 barras).
+- **Lógica:** `_load_ohlcv(m15)` → recorte `since` →
+  `build_source(zonemap, m15)` → `fit_x_by_bar(map_calibration(...))`
+  → `iter_touches(...)` → `render_touch_overlay(...)` sobre a imagem
+  original da run → dataURL.
+- **Response:** `rows` (JSON do catálogo), `counts`
+  `{reject, break, none, buy, sell, total}`, `fit` (slope/intercept/
+  maxResid/nAnchors ou null), `overlay` (dataURL), `warning` (ex.:
+  «janela sem barras no CSV — 0 toques», «fit indisponível → fallback
+  de relógio»).
+- **Regra importante:** janela sem cobertura no CSV = **resposta 200
+  com 0 toques + warning**, não erro (decisão do plano).
+- Erros: zonemap inexistente → 404; CSV inexistente → 404; sem
+  `price_scale`/`time_scale` → 422 com detalhe.
+
+### 3.2 Dashboard — botão no `ZonemapScreen.tsx`
+
+- No card «Resultado» (já existente), botão **«Ver toques/reações»**
+  habilitado quando houver `result` (modo extract com zonemap salvo).
+- Ao clicar: POST na rota → estado de loading → exibe:
+  - `touch_overlay.png` como `<img>` (dataURL);
+  - badge `REJECT x · BREAK y · NONE z` (+ buy/sell se quiser);
+  - se `warning`, mostra em âmbar.
+- Download do `touch_catalog.csv` (botão, espelho do «Baixar overlay»).
+
+### 3.3 Testes + qualidade (§4)
+
+- Novos em `PythonAI/tests/test_zonemap_routes.py`:
+  - **positivo:** extrair run fixture → `/touches` → 200, overlay
+    dataURL, counts somam o total, ao menos 1 row quando CSV cobre a
+    janela;
+  - **negativo:** janela fora do CSV → 200 com `rows=[]` e warning;
+  - **negativo:** zonemap inexistente → 404.
+- Suites: `pytest PythonAI/tests/test_zonemap_routes.py -q` +
+  `pytest VisionMap/python/tests -q` (não quebrar 386+) +
+  `cd Dashboard; npm run build` verde.
+- Documentação: atualizar `HANDOFF-ZONEMAP-UPLOAD-20261225.md` (ou este
+  handoff) + entrada em `dica.txt` + commit com prefixo `[VISIONMAP]`
+  (stage seletivo, só com pedido do usuário).
+
+## 4. Riscos/armadilhas conhecidas
+
+- **Cobertura do CSV:** `dataset/XAUUSD_M15.csv` vai até ~20/12; imagens
+  de janela posterior (ex.: mapa 18–25/12 do usuário) darão 0 toques
+  parciais — tratar com warning, nunca erro.
+- **MAX_PATH:** overlay salvo em dir já limitado (`_safe_stem` 40) —
+  reusar o dir da run, não criar stem novo longo.
+- **Âncoras/fit:** mapas sem `TIME_ANCHORS` utilizáveis caem no fallback
+  de relógio (marcador pode sair da vela) — avisar no response.
+- **Labels são de TREINO:** `label` (REJECT/BREAK) usa janela futura
+  N=40 — em produção/últimas barras do mapa o label é descartado
+  (mesmo gate do walker); esperar 0 labels nas barras finais.
+- **Não confundir com diagonais:** o usuário ainda associa D0/D13/D17 a
+  «reação» — no Dashboard, o botão novo é o que mostra reação de fato.
+
+## 5. Estado congelado (STOP 2026-12-25)
+
+- `sync.ps1` OK no início da sessão (pull+push up-to-date).
+- **Nada commitado** nesta janela; sujo alheio intacto (`MQL5/**`,
+  `Config/**`, `magic/**`, `mapnew/`, `a.txt`, `ai.txt`, `_tmp_patch7.py`,
+  `wyckoff*`, `live_features*`, handoffs F2/ITEM5).
+- API uvicorn **viva em :8000 = PID 6632** (filho LISTEN, serviu o
+  runVM_only — **não matar**).
+- Nenhum teste pesado rodando.
+- Pendências antigas continuam: parser do `runVM_only.htm`, Order FAILED
+  17/12, guard `ai_drift`, D53+, commit do stage F2/ITEM5 e do estudo
+  reação (Commit 2 pedido) — ver `dica.txt`.
+
+## 6. Próximo passo exato
+
+1. `.\sync.ps1` + `git status` (checklist §5 do AGENTS.md).
+2. Implementar 3.1 (rota `/touches` + testes) → suítes verdes.
+3. Implementar 3.2 (botão no `ZonemapScreen`) → `npm run build`.
+4. Smoke real: extrair imagem → ver toques → conferir legenda.
+5. Atualizar este handoff + `dica.txt` → stage seletivo → commit
+   `[VISIONMAP]` **só com pedido do usuário**.
+
+## 7. Sessão 2026-12-25 «minha vez» item 3.1 — ANÁLISE/LEITURA FEITA,
+código NÃO escrito (STOP do usuário «salve tudo em md, vamos continuar
+depois»); nada commitado
+
+Checklist §5 executado: `.\sync.ps1` OK (pull+push up-to-date),
+`git status` lido (sujo alheio intacto: MQL5/**, Config/**, Dashboard,
+magic/**, live_features*, handoffs F2/ITEM5), anúncio `STREAM A`
+anexado ao `dica.txt`, handoff + `Colaboradores/CEO/README.md` lidos.
+Foco = **item 3.1** (rota `POST /api/zonemap/touches`).
+
+### 7.1 Arquivos LIDOS (base da implementação)
+
+- `PythonAI/api/routes/zonemap.py` (433 linhas, inteiro): padrões a
+  espelhar — `ExtractRequest`/`AutoRequest` (pydantic `BaseModel`+`Field`),
+  `_resolve_m15` (400 se não `.csv`, **404** se não existe — já pronto p/
+  o CSV do plano), jobs `_new_job/_execute/_spawn` + `asyncio.to_thread`,
+  resposta `overlay` como `data:image/png;base64,` via
+  `base64.b64encode(path.read_bytes())` (ver `_payload:189`),
+  `UPLOAD_ROOT`/`DEFAULT_M15`/`ROOT` na raiz do módulo. Router já
+  registrado em `PythonAI/api/app.py:165` — nada a registrar à parte.
+- `VisionMap/python/touch_audit.py` (532 linhas, inteiro): consumidores
+  exatos — `iter_touches(m15, source, n_label=40, warmup=0)` → rows
+  (colunas `AUDIT_COLUMNS:73`); `fit_x_by_bar(anchors, m15.index)` →
+  `XFit(slope, intercept, max_resid, n_anchors)` ou `None`;
+  `render_touch_overlay(zm, img, rows, fit)` → ndarray (legenda já
+  embutida); `write_catalog(rows, out_dir)` → `touch_catalog.csv`;
+  `touch_point` descarta marcador fora do `roi` do zm. Ancoragem do fit
+  (mesma do `main:479`): `map_calibration(zm.get("source",""))[1]` →
+  `ref_levels.py:410` (dispatch por stem; default = principal).
+- `VisionMap/python/zone_sources.py:365` `build_source(zonemap_path,
+  m15)` — aceita path (lê o JSON); **`ZoneMapSource.active()` exige
+  `validation.passed=true`** (`:83/:209`) — zonemap reprovado → 0 zonas
+  → 0 toques (armadilha: responder com warning, não erro).
+- `VisionMap/python/zone_walker.py:216` `_load_ohlcv` = wrapper de
+  `load_mt5_csv` (já importado no route como `load_mt5_csv`).
+- `VisionMap/python/zone_extractor.py:54` `load_map_calibration` =
+  só `map_calibration`; `extract_zones` grava `"source": str(image_path)`
+  (`:429/:577`) → **para runs `extract`, `zm["source"]` É o path da
+  imagem original salva no run dir** (usar direto no
+  `render_touch_overlay`/`imread_u`); runs `auto` com imagem de fundo:
+  a imagem fica em `<run_dir>/<stem>.png` (`_save_image`), `source` é
+  nome/não-path — procurar no run dir; sem imagem → fundo branco já
+  sintetizado no `overlay.png` da run (reusar esse overlay como fundo é
+  alternativa válida, decidir na implementação).
+- `PythonAI/tests/test_zonemap_routes.py` (347 linhas): helper
+  `_client()` = `TestClient(app)` sem lifespan; `_synthetic_chart_b64()`
+  p/ fixture de imagem; rotas de teste seguem `assert r.status_code ==
+  200, r.text`. `PythonAI/pytest.ini`: `testpaths=tests`,
+  `pythonpath=.`.
+
+### 7.2 Decisões de design da 3.1 (fechadas nesta leitura)
+
+1. **Request** `TouchesRequest`: `zonemapPath: str|None`,
+   `jobId: str|None` (reuso via `_JOBS[jobId]["result"]["files"]` — o
+   job de extract/auto já devolve `files.zonemap`), `m15`, `since`,
+   `warmup=0`, `nLabel=40`. Sem nenhum dos 3 → 400 detalhando.
+2. **`since` default** = `zm["time_range"]["start"]` (recorte
+   `m15.index >= pd.Timestamp(since)` — mesmo corte do CLI `touch_audit`).
+3. **Execução** síncrona em `asyncio.to_thread` (toques é barato,
+   ~1200 barras), resposta única — sem job/progresso (plano §3.1).
+4. **Erros**: zonemap inexistente → **404**; CSV → `_resolve_m15`
+   (404/400 já prontos); sem `price_scale` **ou** `time_scale` → **422**
+   com detalhe (o `touch_xy_time`/`touch_xy` dependem das duas).
+5. **Janela sem barras** (since > fim do CSV) → **200 + `rows=[]` +
+   `counts` zerados + `warning`** (regra do plano §3.1, nunca erro).
+6. **`fit=None`** (âncoras fora do índice) → 200 com `fit:null` +
+   warning «fit indisponível → fallback de relógio» (o
+   `render_touch_overlay` já cai no `touch_xy_time` sozinho).
+7. **Response**: `rows`, `counts {reject,break,none,buy,sell,total}`
+   (contar `label` e `direcao` das rows), `fit {slope,intercept,
+   maxResid,nAnchors}|null`, `overlay` dataURL, `warning|null`,
+   `files {zonemap,catalog,overlay}` espelhando `_payload`.
+8. **`validation.passed=false`** → warning + 0 toques (não 500).
+9. Só andam **diagonais** (`iter_touches` filtra `kind=="diagonal"`).
+
+### 7.3 Testes previstos (§3.3 do plano) — NÃO escritos
+
+- positivo: `extract` com `_synthetic_chart_b64()` → `zonemapPath` do
+  `files` → `POST /touches` → 200, `overlay` dataURL,
+  `sum(counts)==total`, `warning` pode ser null;
+- negativo: `since="2030-01-01"` (fora do CSV) → 200 `rows=[]` +
+  warning;
+- negativo: `zonemapPath` inexistente → 404.
+- Suites: `.\PythonAI\.venv\Scripts\python.exe -m pytest
+  PythonAI/tests/test_zonemap_routes.py -q` +
+  `pytest VisionMap/python/tests -q` (386+) + `cd Dashboard; npm run
+  build` (só p/ 3.2).
+
+### 7.4 Estado congelado (STOP)
+
+- Sync OK no início; **nada escrito além deste md + anúncio no
+  `dica.txt` + este §7**; sujo alheio intacto; **nenhuma suíte rodada**
+  (nada alterado); API uvicorn **viva :8000 = PID 6632 (não matar)**;
+  nenhum teste pesado.
+- **Retomada:** §6 passo 2 = escrever a rota 3.1 + testes seguindo
+  §7.2 → suítes verdes → depois §6 passo 3 (botão 3.2) → smoke →
+  commit `[VISIONMAP]` só com pedido.
+
+## 8. Sessão 2026-12-25 «minha vez» — LEITURA + IMPORTS FEITOS, rota
+NÃO escrita (STOP «salve tudo em md vamos continuar depois»); nada
+commitado
+
+Checklist §5 executado: `.\sync.ps1` OK (pull+push up-to-date),
+`git status` lido (sujo alheio intacto), anúncio `STREAM A` já no
+`dica.txt` (linha do §7), handoff + `Colaboradores/CEO/README.md`
+relidos. Foco = **§6 passo 2** (rota 3.1 + testes).
+
+### 8.1 Arquivos LIDOS nesta janela (base confirmada p/ 3.1)
+
+- `PythonAI/api/routes/zonemap.py` (433 linhas, inteiro) — padrões
+  confirmados: `_resolve_m15` (400/404), `_payload` (dataURL via
+  `base64.b64encode(path.read_bytes())`), jobs `_new_job/_execute/_spawn`,
+  `UPLOAD_ROOT`/`DEFAULT_M15`/`ROOT`; router já em `app.py:165`.
+- `VisionMap/python/touch_audit.py` (532, inteiro) — consumidores:
+  `iter_touches(m15, source, n_label=40, warmup=0)`,
+  `fit_x_by_bar(anchors, m15.index)` → `XFit|None`,
+  `render_touch_overlay(zm, img, rows, fit)` → ndarray,
+  `write_catalog(rows, out_dir)` → `touch_catalog.csv`; fit ancorado em
+  `map_calibration(zm.get("source",""))[1]` (mesmo do `main:479`).
+- `VisionMap/python/zone_sources.py` (386, inteiro) — `build_source`
+  aceita path; `ZoneMapSource.active()` exige `validation.passed=true`
+  (armadilha: zonemap reprovado → 0 zonas → 0 toques = warning, não 500).
+- `VisionMap/python/zone_walker.py:216` `_load_ohlcv` = wrapper puro de
+  `load_mt5_csv` (já importado no route) — route pode chamar
+  `load_mt5_csv` direto.
+- `VisionMap/python/market_data.py:63` `load_mt5_csv` — colunas
+  open/high/low/close/volume, índice DatetimeIndex naive.
+- `PythonAI/tests/test_zonemap_routes.py` (347, inteiro) — helpers
+  `_client()`, `_synthetic_chart_b64(width, height)`,
+  `assert r.status_code == 200, r.text`.
+- `ref_levels.py:410` `map_calibration(path)` → `(path, anchors)`;
+  sem match no stem → anchors `None` → `fit_x_by_bar` → `None`.
+- `app.py:165` router já registrado — nada a registrar.
+
+### 8.2 ÚNICA alteração no working tree (imports, rota não escrita)
+
+`PythonAI/api/routes/zonemap.py` — topo do módulo ganhou:
+`from VisionMap.python.ref_levels import map_calibration`,
+`from VisionMap.python.touch_audit import (fit_x_by_bar, iter_touches,
+render_touch_overlay, write_catalog)` e
+`from VisionMap.python.zone_sources import build_source`.
+**Verificado:** `python -c "import api.routes.zonemap"` = **import OK**
+(no venv, cwd PythonAI) — sem circularidade; funções ainda não usadas.
+Nenhum outro arquivo tocado; nenhum teste rodado (nada de suíte alterado).
+
+### 8.3 Decisões de design re-afirmadas (§7.2 — seguem válidas)
+
+Request `TouchesRequest(zonemapPath|jobId, m15, since, warmup=0,
+nLabel=40)`; resolve zonemap (400 sem nenhum, 404 jobId/zonemap
+inexistente, 400 job sem result); `since` default =
+`zm["time_range"]["start"]`; execução síncrona em `asyncio.to_thread`
+(sem job); sem `price_scale`/`time_scale` → 422; janela sem barras →
+**200 + `rows=[]` + counts zerados + warning**; `validation.passed=false`
+→ warning + 0 toques; `fit=None` → 200 + `fit:null` + warning fallback
+de relógio; response `{ok, rows, counts{reject,break,none,buy,sell,total},
+fit{slope,intercept,maxResid,nAnchors}|null, overlay dataURL,
+warning|null, files{zonemap,catalog,overlay}}`; artefatos gravados no
+**dir da run** (`zonemap_path.parent` — reuso p/ MAX_PATH, §4).
+Background do overlay: `zm["source"]` se file existir → senão
+`<run_dir>/overlay.png` → senão canvas branco de `zm["image_size"]`.
+**NaN→None nas rows antes do JSON** (`reaction_atr` pode ser NaN;
+`JSONResponse`/browser rejeitam `NaN` cru).
+
+### 8.4 Testes previstos (§7.3) — NÃO escritos
+
+1. positivo: `extract` sintético → `files.zonemap` → `POST /touches` →
+   200, `overlay` dataURL, `sum(counts)==total`, `warning` str|null;
+2. negativo: `since="2030-01-01"` → 200 `rows=[]` + warning;
+3. negativo: `zonemapPath` inexistente → 404;
+4. (bom ter) sem `zonemapPath`/`jobId` → 400.
+Suites p/ verde: `pytest PythonAI/tests/test_zonemap_routes.py -q` +
+`pytest VisionMap/python/tests -q` (386+); `npm run build` só p/ 3.2.
+
+### 8.5 Estado congelado (STOP)
+
+- Sync OK no início da sessão; **apenas** o import editado (§8.2,
+  import OK verificado); sujo alheio intacto (MQL5/**, Config/**,
+  Dashboard StrategyScreen, magic/**, live_features*, handoffs
+  F2/ITEM5, artifacts, etc.); **nenhuma suíte rodada**; API uvicorn
+  **viva :8000 = PID 6632 (não matar)**; nenhum teste pesado.
+- Pendências antigas inalteradas: parser `runVM_only.htm`, Order FAILED
+  17/12, guard `ai_drift`, D53+, stage F2/ITEM5 e estudo reação —
+  ver `dica.txt`.
+- **Retomada exata:** §8.3 → escrever a rota `POST /touches` logo após
+  os imports já deitados (§8.2) → testes §8.4 → suítes verdes → §6
+  passo 3 (botão 3.2) → smoke → atualizar este handoff + `dica.txt` →
+  commit `[VISIONMAP]` **só com pedido do usuário**.
+
+## 9. Sessão 2026-12-25 «minha vez» §8.5 — ROTA + TESTES + BOTÃO + SMOKE
+FEITOS (suítes verdes); commit só com pedido
+
+Checklist §5 executado: `.\sync.ps1` OK (pull+push up-to-date),
+`git status` lido (sujo alheio intacto), anúncio `STREAM A` anexado ao
+`dica.txt`, handoff §8.5 + `Colaboradores/CEO/README.md` relidos.
+Escopo: §6 passos 2–4 (rota 3.1 + testes + botão 3.2 + smoke).
+
+### 9.1 Rota `POST /api/zonemap/touches` (§8.3 implementado)
+
+`PythonAI/api/routes/zonemap.py` (após `post_auto`):
+
+- **`TouchesRequest`**: `zonemapPath|jobId, m15, since, warmup=0,
+  nLabel=40` (validação: `nLabel>=1`, `warmup>=0` → 422).
+- **`_resolve_touch_zonemap`**: path direto (relativo → ROOT; 404 se
+  não existe) ou reuso `_JOBS[jobId]["result"]["files"]["zonemap"]`
+  (404 job inexistente, 400 job sem result/zonemap); nenhum dos 2 →
+  400.
+- **`_run_touches`** (sync, via `asyncio.to_thread`, sem job):
+  1. 422 se zonemap sem `price_scale`/`time_scale`;
+  2. warning se `validation.passed=false` (ZoneMapSource fica sem
+     zonas → 0 toques, nunca 500);
+  3. `_resolve_m15` (400/404 já prontos) + recorte
+     `since` (default `time_range.start`; Timestamp aware →
+     `tz_localize(None)` p/ index naive); **janela vazia → 200 +
+     `rows=[]` + counts zerados + warning «janela sem barras no CSV»**;
+  4. `build_source` → `fit_x_by_bar(map_calibration(source)[1])`
+     (mesma âncora do CLI `main:479`); fit None → 200 + `fit:null` +
+     warning «fit indisponível → fallback de relógio»;
+  5. `iter_touches` → `write_catalog` + `render_touch_overlay` sobre
+     fundo `_touch_background` (`zm["source"]` file → `<run>/overlay.png`
+     → canvas branco `image_size`) → grava `touch_overlay.png` no **dir
+     da run** (fallback `_NOVO` se arquivo travado, espelho do CLI);
+  6. `counts {reject,break,none,buy,sell,total}` (label + direcao);
+     **NaN→None nas rows** (`_jsonable_rows` — `JSONResponse`/browser
+     rejeitam `NaN` cru);
+  7. response `{ok, rows, counts, fit{slope,intercept,maxResid,
+     nAnchors}|null, overlay dataURL, warning|null, files{zonemap,
+     catalog, overlay}}`; warnings múltiplos unidos por `"; "`.
+
+### 9.2 Testes (§8.4) — 6 novos em `test_zonemap_routes.py`
+
+positivo auto→`zonemapPath` (200, dataURL, labels somam total,
+`": NaN"` ausente, files gravados) · reuso via `jobId` (async auto) ·
+`since=2030-01-01` → 200 `rows=[]` + warning · zonemap inexistente →
+404 · job inexistente → 404 · sem fonte → 400.
+
+**Suites:** rotas **23 passed** · VisionMap **386 passed** ·
+PythonAI completo **370 passed + 2 falhas `test_gann_map`
+PRE-EXISTENTES** (`dica.txt:600`, alheias a este change) ·
+`cd Dashboard; npm run build` **VERDE** (tsc+vite, 632 módulos).
+
+### 9.3 Botão «Ver toques/reações» (`ZonemapScreen.tsx`, §3.2)
+
+- Estado `touches/touchesBusy/touchesError` (reset em novo arquivo e
+  nova run); `loadTouches` = `POST /api/zonemap/touches` com
+  `zonemapPath` do result;
+- no card Resultado: botão âmbar ao lado dos downloads → painel com
+  badges `REJECT/BREAK/NONE/BUY/SELL/total` + badge do fit
+  (`n ânc · resid px`), `Notice tone="warn"` para o `warning`, overlay
+  como `<img>` e **download do `touch_catalog.csv` montado no client**
+  (`TOUCH_COLUMNS` espelho de `AUDIT_COLUMNS`, escala CSV mínima).
+
+### 9.4 Smoke real (§6 passo 4) — OK
+
+Script `%TEMP%\opencode\smoke_touches.py` (**TestClient in-process —
+uvicorn viva não foi reiniciada por esta sessão**), zonemap real
+`zones/zonemap_big_view.json` (source `magic\mapa big view.png`,
+janela no CSV):
+
+- `POST /touches` → **200, 288 toques** (REJECT 151 · BREAK 110 ·
+  NONE 27 · BUY 144 · SELL 117), **fit 2 âncoras resid ≈0**
+  (slope 0,1251), `warning: null`, rows coerentes (ex.: `D13`,
+  `angle_deg 63.43`, `ratio 2.0`);
+- **legenda conferida na imagem**: `toques=288/288 BUY=144 SELL=117
+  toque=27 | cheio=reject X=break vazado=toque puro` = counts da
+  resposta; marcadores caindo nas velas (fit correto), rótulos
+  `<zona>#<n>` visíveis;
+- `since=2030-01-01` → 200 `rows=[]` + warning «janela sem barras» ✓;
+- artefatos do smoke em `zones/` **removidos** (eram untracked novos);
+  cópia do overlay em `%TEMP%\opencode\smoke_touch_overlay.png`.
+
+### 9.5 Estado / pendências (STOP «salve tudo processo detalhado e para
+tudo vamos continuar depois» do usuário)
+
+- **Nada commitado** desta janela. Stage p/ commit `[VISIONMAP]` (só
+  com pedido): `PythonAI/api/routes/zonemap.py`,
+  `PythonAI/tests/test_zonemap_routes.py`,
+  `Dashboard/src/screens/ZonemapScreen.tsx`, este handoff,
+  `Colaboradores/CEO/README.md`, `dica.txt`.
+- **API :8000 = PID 21884** (python, iniciada 18:03:55 pela sessão
+  paralela — o PID 6632 antigo já não existe; verificado via
+  `Get-NetTCPConnection`). **Diagnóstico da rota nova no ar (probe
+  read-only):**
+  - `POST /api/zonemap/extract {}` → **422** = rotas vivas respondendo
+    (rota existe, pydantic reclama o campo `image`);
+  - `POST /api/zonemap/touches {}` → **405 vazio**;
+  - `POST /api/zonemap/nao-existe-rota {}` → **405 vazio** (igual);
+  - `GET /api/zonemap/jobs` → **200** (instância saudável);
+  - **Causa do 405:** `app.py:217` monta o SPA
+    (`StaticFiles(directory=Dashboard/dist)` em `"/"`, montado DEPOIS
+    dos routers) — POST sem rota registrada cai no mount e o
+    StaticFiles devolve 405. Se a rota `/touches` estivesse carregada,
+    o handler responderia **400** («informe zonemapPath ou jobId»).
+  - **Conclusão: a instância viva NÃO tem a rota nova** (iniciada
+    18:03, anterior às edições desta sessão) → **restart da uvicorn
+    necessário** para `POST /touches` ir ao ar (decisão/pedido do
+    usuário — «não matar» vinha como regra das sessões anteriores).
+    Enquanto isso, o botão novo do Dashboard receberá 405 → erro
+    mostrado no painel (tratado, sem crash).
+- Sujo alheio intacto (MQL5/**, Config/**, StrategyScreen, magic/**,
+  live_features*, handoffs F2/ITEM5, artifacts, etc.); nenhum teste
+  pesado rodando; linha paralela `HANDOFF-TOUCH-AUDIT-GRANDE-M15` no
+  `dica.txt`/README intocada (esta sessão só leu/inseriu entrada nova
+  no topo do README).
+- **Retomada exata:** (1) pedir/reiniciar uvicorn :8000 → probe
+  `POST /touches {}` → esperado **400**; (2) smoke via Dashboard
+  (botão real) ou curl com zonemapPath; (3) commit `[VISIONMAP]` do
+  stage acima **só com pedido do usuário**.
+
+## 10. Sessão 2026-12-26 — UVICORN RE-SUBIDA + PROBES + SMOKE HTTP OK
+(§9.5 retomada itens 1–2 concluídos; commit segue só com pedido)
+
+Checklist §5 executado: `.\sync.ps1` OK (pull+push up-to-date),
+`git status` lido (sujo alheio intacto), anúncio `STREAM A` anexado ao
+`dica.txt`, handoff §9.5 + `Colaboradores/CEO/README.md` relidos.
+
+### 10.1 Estado encontrado (nada a matar)
+
+- **PIDs 17584/21884 já não existiam** e a porta 8000 estava **sem
+  listener** — a uvicorn tinha morrido entre 25/12 22:53 e o início
+  desta sessão (log `api_run.20261225.20261225.225326.err.log` = o
+  último boot do PID 17584). Restart = **subir de novo**, sem
+  `taskkill` nenhum (rastro de colisão `taskkill /T` → terminal64
+  filho morto, dica:676, evitado).
+- Verificado antes do boot: **0 `terminal64`/`metatester64`/python**
+  vivos — nenhum teste pesado em paralelo.
+
+### 10.2 Boot (receita padrão, §6 passo 1)
+
+`Start-Process PythonAI\.venv\Scripts\python.exe -m uvicorn
+api.app:app --host 127.0.0.1 --port 8000` com **cwd=PythonAI**
+(armadilha da raiz = `ModuleNotFoundError: api`, dica:676) →
+redirect `api_run.20261226.{log,err.log}`. Padrão redirector
+conhecido: pai **7436** (venv) → filho **12488** (system python,
+**LISTEN :8000**); boot limpo em ~6 s (`Application startup complete`).
+
+### 10.3 Probes (rota nova confirmada NO AR)
+
+| Probe | Antes (§9.5) | Agora | Esperado |
+|---|---|---|---|
+| `GET /api/zonemap/jobs` | 200 | **200** `{"jobs":[]}` | 200 ✓ |
+| `POST /api/zonemap/touches {}` | **405** (SPA mount) | **400** `{"detail":"informe zonemapPath ou jobId"}` | 400 ✓ |
+| `POST /api/zonemap/extract {}` | 422 | **422** (pydantic `image`) | 422 ✓ |
+| `GET /ai/guard` | 200 | **200** (blocked `ai_drift`, hit 0.59 — pre-existente) | 200 ✓ |
+| `POST /touches` zonemap inexistente | — | **404** `zonemap nao encontrado: …` | 404 ✓ |
+
+O 400 é a prova de assinatura: se a rota não estivesse carregada o
+mount SPA devolveria 405 (§9.5).
+
+### 10.4 Smoke HTTP real (idêntico ao §9.4 in-process)
+
+`POST /touches {"zonemapPath":"VisionMap/python/zones/zonemap_big_view.json"}`
+→ **HTTP 200, 640.138 B**:
+
+- **counts: REJECT 151 · BREAK 110 · NONE 27 · BUY 144 · SELL 117 ·
+  total 288** (bate exato com §9.4);
+- `rows` 288 · `fit` slope 0,1251 / intercept −6,44 / maxResid ~1e-13 /
+  **2 âncoras** · `warning: null` · `overlay` dataURL
+  `data:image/png;base64,…` (518.994 chars);
+- primeira row `D13 REJECT sell angle 63.43 ratio 2.0` (coerente);
+- `files.*` = artefatos gravados no **dir do zonemap**
+  (`VisionMap/python/zones/touch_{catalog.csv,overlay.png}`) —
+  **removidos após o smoke** (regeneráveis, precedente §9.4);
+  `zonemap_minmap_m15big.json` (linha paralela) intocado.
+
+### 10.5 Estado (STOP desta etapa)
+
+- API :8000 **viva com a rota nova** (pai 7436 → filho 12488 LISTEN,
+  logs `api_run.20261226.*`); botão do Dashboard agora recebe 200/400
+  em vez de 405.
+- **Nada commitado.** Stage p/ commit `[VISIONMAP]` (só com pedido):
+  `PythonAI/api/routes/zonemap.py`, `PythonAI/tests/test_zonemap_routes.py`,
+  `Dashboard/src/screens/ZonemapScreen.tsx`, este handoff (§9+§10),
+  `Colaboradores/CEO/README.md`, `dica.txt`.
+- Sujo alheio intacto (MQL5/**, Config/**, StrategyScreen, magic/**,
+  live_features*, handoffs F2/ITEM5, artifacts, `zonemap_minmap_m15big.json`,
+  etc.); nenhum teste pesado rodando; pendências antigas inalteradas
+  (parser `runVM_only.htm`, Order FAILED 17/12, marcadores em pivo
+  (§3), D53+, guard `ai_drift`).
+- **Restante:** (1) commit do stage **só com pedido do usuário**;
+  (2) smoke opcional pelo botão real do Dashboard (mesma rota, já
+  provada por HTTP).

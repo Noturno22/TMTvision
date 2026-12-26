@@ -8,6 +8,260 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-26 (**retomada «minha vez» handoff TOUCH-AUDIT-GRANDE-M15 §8.9+§8.10 —
+  FIX D (D2) IMPLEMENTADO + touch_audit do mapa grande FEITO, sanidade
+  PASSOU, nada commitado**): sync OK; anúncio `STREAM A` no dica. **(1)
+  Decisão D2** (análise §8.10): persistir `time_anchors` no JSON + fix no
+  `ZoneMapSource` — mapa autossuficiente corrige TODOS os consumidores
+  (D1 só corrigiria quem passa anchors); chave aditiva segura
+  (`ZoneMap` extra="allow"). **(2) Edits:** `zone_extractor` grava
+  `time_anchors`; `zone_sources` ganha modo espaço-X (`_load_bar_fit`
+  lazy do `fit_x_by_bar`, `_pos_to_ns`/`_x_to_ts` por índice de barra,
+  preço das diagonais em índice de barra, t0/t1 do ROI, fallback =
+  comportamento antigo sem âncoras); `touch_audit` usa anchors JSON-first.
+  **Armadilha:** `searchsorted` lossy (índice µs vs Timestamp ns) →
+  `ValueError Cannot losslessly convert units` → `_x_to_ts` arredonda p/
+  unidade do índice. **(3) 3 testes novos** (mapa sintético atravessando
+  fds: 3800.0 índice vs 3826.7 wall + fallback + persistência) →
+  **VisionMap 389 passed**; **PythonAI 370 + 2 pre-existentes
+  test_gann_map**. **(4) Re-extract REF 16/16** com `time_anchors`.
+  **(5) fetch RODADO** (terminal64 lançado p/ mt5): 2268 barras
+  20/11→**24/12 19:30** (histórico do broker acaba ali; cobre as 6
+  âncoras; dataset intacto). **(6) Sanidade:** xfit slope 2.405056
+  resid 0.266 n=6, **t0 = 17/12 16:37** (era +21.5h), range_lo recupera
+  ~86 barras. **(7) touch_audit:** **145 toques/22 diagonais** REJECT
+  50.3% · BREAK 42.8% · NONE 6.9%, BUY50/SELL85, latência 5.7 (med 4),
+  145/145 no ROI (overlay conferido visualmente); legs: outcome_96
+  **target 64 × stop 69**, ret_atr médio +1.00. **(8) Sanidade vs estudo
+  23–24/12 PASSOU: 19/20 toques no mesmo timestamp, |Δpreço| p50 0.54$,
+  labels 84.2% iguais** (26 vs 20 = mapa grande tem 24 diagonais).
+  **(9) Artefatos** em `study/diagonais/` (catalog/legs/overlay
+  `*m15big*`) + INDEX sec 7. Handoff **§8.11** completo. **PROXIMO
+  EXATO:** commit `[VISIONMAP]` **SÓ COM PEDIDO** (stage listado no
+  §8.11) → pendências: restart uvicorn (rota /touches), §3 marcadores
+  pivo/ponta, parser runVM_only, Order FAILED, guard ai_drift, D53+.
+  Stage p/ pedido: `zone_sources.py`, `zone_extractor.py`,
+  `touch_audit.py`, 2 tests, `zonemap_minmap_m15big.json`, 3 artefatos
+  study `*m15big*`, `INDEX.md`, handoff, `ref_levels.py`, este README,
+  `dica.txt`. Sujo alheio intacto; API :8000 viva; terminal64 aberto
+  pelo fetch (deixado como está).
+- 2026-12-26 13:33+ (**retomada «minha vez» handoff TOUCHES §9.5 —
+  UVICORN RE-SUBIDA + PROBES + SMOKE HTTP OK; nada commitado**): sync OK;
+  anúncio `STREAM A` no `dica.txt`. **(1)** PIDs 17584/21884 **já mortos**
+  e :8000 **sem listener** (API caiu pós 25/12 22:53) → nada a matar;
+  verificado 0 terminal/tester/python antes do boot. **(2)** uvicorn
+  re-subida com receita padrão (cwd=PythonAI, venv `-m uvicorn
+  api.app:app --host 127.0.0.1 --port 8000`, logs `api_run.20261226.*`)
+  → redirector pai **7436** → filho **12488 LISTEN :8000**. **(3)
+  Probes:** `GET /jobs`=200 · **`POST /touches {}` = 400 «informe
+  zonemapPath ou jobId»** (antes 405 = rota fora do ar; 400 = rota
+  NO AR) · `POST /extract {}`=422 · `GET /ai/guard`=200 (ai_drift
+  pre-existente) · zonemap inexistente=**404**. **(4) Smoke HTTP:**
+  `zonemap_big_view` → **200, 640 KB, 288 toques (R151/B110/N27,
+  BUY144/SELL117)**, fit 2 âncoras resid≈0, warning null, overlay
+  dataURL 519k chars = **idêntico ao §9.4**; artefatos em
+  `VisionMap/python/zones/` removidos após o smoke (minmap da linha
+  paralela intocado). Handoff **§10** novo (header Status atualizado).
+  **Pendências:** commit `[VISIONMAP]` **só com pedido** (stage §10.5:
+  `PythonAI/api/routes/zonemap.py`, `PythonAI/tests/test_zonemap_routes.py`,
+  `Dashboard/src/screens/ZonemapScreen.tsx`, handoff TOUCHES, este README,
+  `dica.txt`); smoke opcional pelo botão real do Dashboard; pendências
+  antigas (parser `runVM_only.htm`, Order FAILED 17/12, D53+…). Sujo
+  alheio intacto; linha paralela TOUCH-AUDIT-GRANDE-M15 intocada.
+- 2026-12-26 (**retomada «minha vez» handoff TOUCH-AUDIT-GRANDE-M15 §7.6 →
+  CALIBRAÇÃO COMPLETA + EXTRACT 16/16, STOP do usuário, nada commitado**):
+  sync OK; anúncio `STREAM A` no dica. **(1)** Descoberta: janela paralela
+  25/12 22:56–23:41 avançou sem registrar (mm15foot_split/ctx/meas rodaram,
+  `mm15fit1.py` escrito não rodado) — retomei por ele. **(2) Fit x↔tempo:**
+  centro-TEXTO vence (0.266 vs 1.718px), 6 âncoras sólidas, todas em bar
+  index **inteiro** (literais confirmados), slope 2.405056 px/bar M15,
+  x=0 → 17/12 16:37 (18:00 do usuário em x=13.3); blue2 (25/12 06:30,
+  pill) fora do índice = excluída. **(3) lstsq y→preço:** 1ª rodada com os
+  y do §7.3 falhou 0.805px na borda inf. da zona → re-medicação programática
+  das 16 (mm15lines) + achados: rótulos do eixo empurrados por colisão (não
+  valem como linha), borda da zona é 2px (rows 607–608) mas o literal
+  **3580.030 está certo** (fit das outras 15 → 608.93 = label center 609.0),
+  3593.014 com y subpixel 554.07 → **validação final max 0.479px rms 0.222
+  ✓**. **(4) Needle** único (1/694 + 3 uploads da mesma imagem; "m5" não
+  casa em "m15"). **(5) `ref_levels.py` escrito:** docstring +
+  `REF_LEVELS_MINMAP_M15_BIG` (16) + `TIME_ANCHORS_MINMAP_M15_BIG` (6) +
+  ROI_OVERRIDES/_MAP_DISPATCH ×2. **(6) Extract: REF 16/16 rate=1.0
+  passed=True** H=14 V=13 D=24 → `zones/zonemap_minmap_m15big.json` +
+  overlay (as 2 bordas da zona não são detectadas: contraste `den-nb≥0.2`
+  zera no fill cinza — casam via tol em $; mesmo 15/16 passaria).
+  **(7) ⚠️ ACHADO §8.8:** `time_range`/`time_scale` do JSON vêm do
+  `fit_time_scale` **wall-clock** com âncoras atravessando o **fim de
+  semana** → +21.5h no início / +14.3h no fim; impacta o recorte e o
+  slope preço/ns das diagonais no touch_audit (x do overlay via
+  fit_x_by_bar está correto) — **decidir fix (A extractor/B JSON/C aceitar)
+  ANTES de rodar touch_audit**. `fetch_m15_window.py` lido não rodado.
+  **PROXIMO EXATO:** handoff §8.9 (fix time_scale → fetch CSV → touch_audit
+  → sanidade vs estudo → artefatos/INDEX → suites → commit só com pedido).
+  Stage p/ pedido: ref_levels.py, zonemap_minmap_m15big.json, handoff
+  (untracked), este README, dica. Sujo alheio intacto; API :8000 viva.
+- 2026-12-25 (**retomada «minha vez» handoff TOUCHES §8.5 — ROTA + TESTES +
+  BOTÃO + SMOKE FEITOS, suítes verdes, nada commitado**): sync OK; anúncio
+  `STREAM A` no `dica.txt`. **(1) Rota `POST /api/zonemap/touches`** escrita
+  em `PythonAI/api/routes/zonemap.py` (handoff §9.1): `TouchesRequest`
+  (`zonemapPath|jobId, m15, since, warmup, nLabel`), resolução 400/404,
+  422 sem scales, `since` default `time_range.start` (tz→naive), janela
+  vazia = 200+`rows=[]`+warning, `validation.passed=false` = warning+0
+  toques, fit None = warning fallback de relógio, artefatos
+  (`touch_catalog.csv`+`touch_overlay.png`) no **dir da run**, NaN→None nas
+  rows, response `{ok, rows, counts{reject,break,none,buy,sell,total}, fit,
+  overlay dataURL, warning, files}`. **(2) 6 testes novos** → rotas
+  **23 passed**; VisionMap **386**; PythonAI **370 + 2 falhas pre-existentes
+  `test_gann_map`** (dica:600). **(3) Botão «Ver toques/reações»** no
+  `ZonemapScreen.tsx`: badges REJECT/BREAK/NONE/BUY/SELL/total + fit,
+  warning âmbar, overlay `<img>`, download `touch_catalog.csv` via client;
+  `npm run build` **VERDE** (632 módulos). **(4) Smoke real** (TestClient
+  in-process, uvicorn não reiniciada por mim): `zonemap_big_view` →
+  200/**288 toques** (R151/B110/N27, BUY144/SELL117), fit 2 âncoras
+  resid≈0, warning null; **legenda conferida na imagem** (`toques=288/288
+  BUY=144 SELL=117 toque=27` = counts); janela 2030 → 200+warning;
+  artefatos do smoke em `zones/` removidos. Handoff **§9** completo.
+  **Probe final (read-only):** API **PID 21884** (reiniciada 18:03 pela
+  sessão paralela) → `POST /extract {}` = 422 (viva), `POST /touches {}`
+  = **405** (SPA mount `app.py:217` devolve 405 p/ POST sem rota — se a
+  rota estivesse carregada seria 400) → **rota nova NÃO está no ar;
+  restart da uvicorn pendente** (decisão do usuário). **Pendências:**
+  commit `[VISIONMAP]` **só com pedido** (stage:
+  `PythonAI/api/routes/zonemap.py`, `PythonAI/tests/test_zonemap_routes.py`,
+  `Dashboard/src/screens/ZonemapScreen.tsx`, handoff TOUCHES, este README,
+  `dica.txt`) e restart da uvicorn (botão do Dashboard depende dela).
+  Sujo alheio intacto; linha paralela TOUCH-AUDIT-GRANDE-M15 intocada.
+- 2026-12-25 ~19:30 (**retomada «minha vez» do HANDOFF-TOUCH-AUDIT-GRANDE-M15
+  §4 — calibração do mapa maior M15 avançada; STOP do usuário «salve tudo
+  processo detalhado e pare vamos continuar depois»; nada commitado**): sync
+  OK; anúncio STREAM A no dica. **mm15_verify RODADO → suspeita de cache
+  DESCARTADA** (nonce 280feb26 = sha256, PIL==cv2, rodapé 18–25/12 real).
+  Recortes re-gerados com banner nonce. **Eixo de preço: 16 refs DECIDIDAS**
+  (18.5→3719.380 … 660.5→3567.613, tabela no handoff §7.3) — achados: badges
+  `3,643.500`/`3,567.613` deslocados ±12.5px por colisão (parear valor×linha,
+  não badge-y); `3,590.309` SEM linha = flutuante fora; zona y596..609 =
+  bordas das refs 3582.963/3580.030; slope provisória −0.236277 $/px (Δ≤0.8px).
+  **Rodapé: caixas AGRUPADAS** (F01 x0..134 = "Dez '26 18:15"+"ez '26 01:45";
+  F02 x164..479 = sex.18 16:15 + seg.21 04:00 + seg.21 14:45; F03 x697..1145
+  NÃO lido) → `mm15foot_cols.py` (split por limite exato) **escrito, não
+  rodado**. Janela do usuário: **qui.17/12 18:00 → sex.25/12 06:30** (âncora
+  x=0). Próximo exato: handoff §7.6 (split rodapé → lstsq y→preço ≤0.6px →
+  needle → ref_levels.py → extract ≥0.7 → re-export CSV 25/12 → touch_audit).
+  Estado: stage §5 + §7 do handoff; API :8000 viva **PID 21884** (não matar);
+  scripts só em %TEMP%; sujo alheio intacto.
+- 2026-12-25 (**retomada «minha vez» item 3.1 do HANDOFF-TOUCHES-REACOES
+  — leitura + imports feitos, rota NÃO escrita; STOP «salve tudo em md,
+  vamos continuar depois»; nada commitado**): sync OK no início; sujo
+  alheio intacto. Leituras completas de `zonemap.py`, `touch_audit.py`,
+  `zone_sources.py`, `_load_ohlcv`/`load_mt5_csv`, `map_calibration`,
+  `app.py:165` e `test_zonemap_routes.py`. **Única alteração:** imports
+  no topo de `PythonAI/api/routes/zonemap.py` (`map_calibration` +
+  `fit_x_by_bar/iter_touches/render_touch_overlay/write_catalog` +
+  `build_source`) — `import api.routes.zonemap` OK no venv; rota e
+  testes NÃO escritos; nenhuma suíte rodada. Design §7.2 reafirmado +
+  decisões novas documentadas no handoff **§8** (background do overlay:
+  `zm["source"]` → `<run_dir>/overlay.png` → canvas branco; NaN→None
+  nas rows p/ JSON válido; artefatos no dir da run p/ MAX_PATH).
+  **Retomada exata:** handoff §8.5 → rota `/touches` → testes §8.4 →
+  suítes → botão 3.2 → smoke → commit `[VISIONMAP]` só com pedido.
+  API :8000 viva (PID 6632, não matar). Obs.: linha paralela nova no
+  `dica.txt` (HANDOFF-TOUCH-AUDIT-GRANDE-M15) — outra janela ativa,
+  não tocada.
+- 2026-12-25 (**PEDIDO «extrator e dashboard: verticais? reações?» +
+  STOP «salve tudo em md, vamos continuar depois» — só análise e
+  resposta, código NÃO escrito**): sync OK no início (pull+push
+  up-to-date). Respostas dadas: (1) **verticais = manter ligadas**
+  (sem toggle; `detect_vertical_lines` roda sempre em
+  `zone_extractor.py:458`, overlay laranja `:790`, badge V no
+  `ZonemapScreen:357`; sustentam `time_scale`, snap do `chart_center`
+  ≤8px e nodes DxV). (2) **Reações/toques = SIM, pedido pelo usuário**
+  — motor já existe em `VisionMap/python/touch_audit.py`
+  (`iter_touches` → label REJECT/BREAK/NONE + `reaction_atr` + latência
+  + direção; `render_touch_overlay` cheio=REJECT/X=BREAK/vazado=NONE)
+  mas **só CLI, não ligado à API/Dashboard**. (3) Explicação: **D0/D13/
+  D17 do overlay = diagonais detectadas** (índice 0-based, D=18 no mapa
+  do usuário, r=Gann no rótulo) — **não são reações**; legenda: verde=H,
+  azul=V, vermelho=D, magenta=nós, amarelo=PASSADO/FUTURO, laranja=Z.
+  **PLANO aprovado p/ próxima sessão (não implementado):** (a) `POST
+  /api/zonemap/touches` em `PythonAI/api/routes/zonemap.py` — zonemap
+  de run anterior → `iter_touches` + `fit_x_by_bar` em
+  `asyncio.to_thread` → linhas JSON + contagens + `touch_overlay.png`
+  dataURL; params `m15` (default `dataset/XAUUSD_M15.csv`) e `since`
+  do `time_range`; janela sem barras = 0 toques com aviso (não erro);
+  (b) botão «Ver toques/reações» no card do `ZonemapScreen.tsx` →
+  overlay + badge REJECT/BREAK/NONE; (c) testes novos em
+  `test_zonemap_routes.py` + suítes + `npm run build`. Estado: nada
+  commitado nesta janela; API :8000 viva (PID 6632, não matar);
+  sujo alheio intacto. Detalhe: entrada `STOP` em `dica.txt` 2026-12-25.
+- 2026-12-25 ~16:10 (**PEDIDO «deixa apenas o visionmap ativo, vamos
+  rodar um teste no mt5» + STOP «salve tudo processo detalhado e pare»**):
+  sync OK no início; aviso STREAM no dica antes de mexer (MQL5/** sujo
+  HFT/combo de outra janela — nada revertido). **build-ea.ps1 VERDE**
+  (Quan5.ex5 14:36, 0 errors, hash `C420FADF67F2AEA2`, instalado nos 2
+  destinos). **API uvicorn única subida** (PID 15428 venv :8000,
+  redirect p/ `api_run.20261225.*`). Guard `/ai/guard` = 200 mas
+  **blocked `ai_drift`** (hit_rate 0.58 < floor 0.736) — análise: score
+  route NÃO aplica guard, EA só aplica com `detail=ai_drift` no payload,
+  control do agent = `resumeAI` último + retrain já consumido
+  (`gate_failed` v3) → episódio já agiu, risco de pauseAI mid-run baixo.
+  **INI `runVM_only.ini`** (espelho runF2_r4: XAUUSDm M15 01–18/12
+  dep1000 mode7 floor0 ScoreMin0; só `Report=runVM_only` + combo/conf
+  novos explícitos off). **RUN EXECUTADA via run_tester.ps1: 10,0 min
+  code=0** → **balance final 1011.24 (+11.24)**, 71648 ticks/1196 barras,
+  **337 `[AI] VISIONMAP APPROVE` circulando** (scores 0.10–0.25),
+  **guard_block=0 e poll failed=0 no EA** (WinError5 não voltou com
+  instância única), falhas `market closed` retcode=10018 em 17/12 18:45
+  a investigar. Relatório: `Terminal\...\runVM_only.htm`. **Parser das
+  métricas NÃO concluído** (script PowerShell quebrou com erro de
+  sintaxe). **Estado congelado:** terminal fechado, uvicorn 15428 viva
+  :8000, nada pesado, **nada commitado**. **Próxima sessão:** (a)
+  extrair net/PF/WR/trades/invalid_stops do `runVM_only.htm`;
+  (b) investigar Order FAILED 17/12; (c) resultado → dica + D53+;
+  (d) commit só com pedido. Sujo alheio intacto.
+  **Estado congelado preciso:** API :8000 = **PID 6632** (system python,
+  filho do Start-Process do venv 15428 — pai morto, filho LISTEN e quem
+  serviu o run — não matar); `terminal64` GUI **PID 25156 aberta
+  16:05:48** (reabertura pós-run, não verificada — deixada como está);
+  git HEAD `99e7f7c` (commit do zonemap pela sessão paralela, pushado;
+  local=origin 0/0), minhas alterações em `dica.txt`/README **não
+  commitadas**.
+- 2026-12-25 12:05 (**STOP do usuário «salvar tudo processo detalhado e
+  pare» — verificação de estado, nada executado**): sync no início OK
+  (rede voltou, HEAD `a248196`); conferido que §4.6 + diagnóstico F1.5
+  da sessão paralela já estão salvos (dica `TREINO FIM` 1a #2, handoff
+  §4.7, entrada abaixo). Estado: `terminal64` fechado, API uvicorn única
+  viva :8000, nenhum teste pesado, **nada commitado** desta janela
+  (stage F2+ITEM5 só com pedido). **Pendências p/ retomada:** decisão
+  do usuário entre (a) janela OOS nova (21–24/12 = Natal sem zonas),
+  (b) investigar `decisions:[]`/`atr14=449`, (c) tratar guard
+  `ai_drift` (hit_rate 0.58 < floor 0.736) antes de run novo → depois
+  oos1b + D53+; conferência humana charts Wyckoff (`blocked_grid.png`);
+  commit só com pedido (stage: `live_features.py`,
+  `tests/test_live_features.py`, 2 handoffs F2, README, `dica.txt`).
+  Sujo alheio intacto.
+- 2026-12-25 (**retomada §4.6 do HANDOFF-ITEM5 — commit do estado
+  congelado + run 1a #2 = INVÁLIDA, diagnóstico F1.5 fechado**):
+  commit `a248196` `[VISIONMAP]` (stage §5 do handoff) pushado.
+  §4.6 etapas 1–4 executadas: API normalizada p/ **1 uvicorn** (venv
+  redirector pai+filho = 1 instância; teoria «2 uvicorns» desprovada);
+  **launch corrigido** — `/config <ini>` com espaço é IGNORADO; forma
+  válida = **`/config:<ini>`** via `%TEMP%\opencode\run_tester.ps1`
+  (detached). Run 1a #2 = **01:47:06–47 (276 barras) 0 trades**
+  (relatório fresco 79.882 B = zero-trade). **Diagnóstico:** bridge
+  ENTREGOU (REQ seq 276/276 bar 23/12 23:45, RES 200 lat 22 ms); 67
+  WinError5 (~10%) = race leitura EA `ReadScoreFileText` (10 ms) vs
+  `os.replace`, recuperado pelo retry 50 ms — F1.5 residual, não
+  bloqueia; **causa raiz 0 trades = janela 21–24/12 (Natal) sem
+  zonas/sinal**: `decisions:[] signal:null` em todas as barras, 0
+  eventos no FileLogger, 0 `[AI] APPROVE`; **anomalia** `atr14=449` no
+  request vs servidor limpo (MT5 py: n=355, ATR14≈6) = artefato do
+  tester/cache a investigar; **NOVO: `/ai/guard` blocked `ai_drift`**
+  (hit_rate 0.58 < floor 0.736, age 7,5 d) — nenhum `pauseAI` pendente
+  nos Files ainda. **1b não rodou** (parada obrigatória §4.6.3), D53 não
+  escrito (run inválida). Detalhe: handoff §4.7. **Próximo (decisão do
+  usuário):** janela OOS nova × investigar `decisions:[]`/ATR449 ×
+  tratar guard ai_drift antes de qualquer run. API única segue viva
+  :8000; terminal fechado; nada pesado rodando; nada commitado desta
+  etapa.
 - 2026-12-25 (**Item 5 do usuário — plano pendências menores; STOP do
   usuário «salvar tudo e pare»; nada commitado**): sync OK (pull+push
   up-to-date). **Itens 2–4 do plano FEITOS:** (2) handoff HFT lido;
@@ -1498,3 +1752,128 @@ wiring/sweep `ma_cross ∧ ltf`.
 - **ACHADO diag_reject:** sweeps com baseline == gated identico = gate inerte, KEEP trivial. Diagnostico incompleto (ver dica.txt). Nao committar D42 sem veredito honesto.
 - **PROXIMO EXATO (dica.txt bloco SALVA):** (1) diagnostico diag_reject (zone_id vs kinds; zonemap usado = ref default vs bigmap do D42); (2) veredito D43/D42-amend honesto; (3) commits stage (A) + suite; (4) TREINO retrain --dry-run no m5_topdown (aviso antes).
 - **Sujo alheio intacto:** MQL5/**, Dashboard/**, Config/**, magic/**, mapnew/, a.txt, ai.txt, _tmp_patch7.py.
+
+---
+
+## Sessao 2026-12-25 (Parte 1 fluxo upload COMMITADA + Parte 2 estudo reacao 23-24/12 MEDICAO) - SALVA "pare"
+
+- **Parte 1 FEITA e COMMITADA = `1432b71` [VISIONMAP]** (stage seletivo de 8 arquivos,
+  sujo alheio intacto). Conteudo: 2a onda do fluxo upload (POST /api/zonemap/{extract,auto}
+  `?wait=false` -> 202 jobId + GET /jobs/{id} com pct/stage/historico; callbacks
+  `progress(pct,stage)` em `extract_zones`/`build_auto_zonemap`; card de progresso do
+  `ZonemapScreen.tsx`: titulo por modo, barra "na fila" pulsante, etapa real, ETA, historico
+  das 6 ultimas etapas, badge % + job id) **+ FIX de bug real achado no smoke**:
+  `_safe_stem` nao limitava comprimento -> nome acentuado/longo do estudo gerava path >260
+  (MAX_PATH Windows) -> `FileNotFoundError` no `_save_image` -> HTTP 500. Fix = trunca em 40
+  (path ~223) + teste novo `test_extract_long_accented_name_does_not_500`.
+- **Validacao commit 1:** pytest `PythonAI/tests/test_zonemap_routes.py` = **12 passed**
+  (11 base + 1 novo); suite `VisionMap/python/tests` = **381 passed**; `cd Dashboard;
+  npm run build` VERDE (tsc+vite, 632 modulos); smoke real POST /extract = 200 em 1.2s
+  (summary H=9 V=5 D=12 Z=0 N=52 REF=10/26 passed=FALSE - esperado, a imagem ainda nao tem
+  needle de calibracao), overlay dataURL 532KB, artefatos em
+  `VisionMap/output/upload/estudo_de_rea_ao_em_diagonais__vermelho_20261225-150037/`.
+- **API :8000 reiniciada** (unicidade ITEM5 4.7): matei par 15428/12540, subiu par novo
+  21908 (venv redirector) -> 6632 (system, LISTEN). **ARMAADILHA CONFIRMADA: o cwd tem que
+  ser `PythonAI/`, nao a raiz** (na raiz uvicorn morre com `ModuleNotFoundError: No module
+  named 'api'`). GET `/api/zonemap/jobs` = 200 e `/ai/guard` = 200.
+- **COLISAO REGISTRADA (dica.txt):** o `taskkill /T` no par uvicorn matou junto o
+  `terminal64` GUI 19796 (aberto 14:38:43 pela sessao paralela p/ teste MT5) - era filho do
+  uvicorn 12540. Verificado ANTES e DEPOIS: 0 agentes metatester, nenhum artefato de tester
+  nos ultimos 8 min = so a GUI fechou, nenhum run perdido. A sessao paralela reabre quando quiser.
+- **Parte 2 (estudo "resistencia e suporte") = MEDICACAO CONCLUIDA, Codigo NAO escrito,
+  NADA COMMITADO.** Imagem `VisionMap/study/diagonais/estudo de reaçao em diagonais
+  (vermelho) e resistencia e suporte.png` = **1319x703** (mesma copia em `magic/diagonais+/`).
+  - **Eixo de preco: 12 caixas pretas** x=1266..1317 (w=52), y centers =
+    `31.25, 96.66, 193.75, 288.62, 355.16, 434.77, 483.21, 515.19, 580.31, 598.80,
+     616.27, 669.37` (a 12a EXCLUINDO a linha de borda y=676; com ela cy=670.03).
+    Badge vermelho 3636.758 (componente x=1149 y=577 w=116 h=23) e rótulos cinzas = fora.
+  - **lstsq y->preco com os 11 PRIMEIROS: a=-0.156794 b=3673.8658, resid max 0.55px,
+    rms 0.31px = EXCELENTE.** Com os 12: resid max 6.4px - **a 12a e OUTLIER**: o fit de 11
+    preve p=3568.913 em y=669.37 mas a transcricao diz 3567.613 (delta 1.30$ = 8.3px) e NAO
+    ha linha horizontal na row 664-675 (dark<1266 = 7..46 px; a 11a tem linha full-width em
+    y=615-617). **PENDENTE: confirmar o literal da 12a caixa antes de escrever ref_levels**
+    (hipoteses: valor real ~3568.9xx, ou e rotulo flutuante tipo "last price" = excluir e usar 11 refs).
+  - **Rodape: 6 caixas pretas** y=677..695 (h=19) - literais CONFIRMADOS por zoom:
+    `(0,59)` cortada -> caixa full -52..59 **centro 3.5** = `qua. 23 Dez '26 02:45`;
+    `(214,324)` **c=269.0** = `qua. 23 Dez '26 11:15`; `(542,653)` **c=597.5** =
+    `qua. 23 Dez '26 21:45`; `(739,848)` **c=793.5** = `qui. 24 Dez '26 05:00`
+    (**o plano dizia 05:15 - ERRADO, a imagem mostra 05:00**; 05:00 e o que fecha o fit
+    31.29 px/h); `(872,981)` **c=926.5** = `qui. 24 Dez '26 09:15`;
+    `(1020,1129)` **c=1074.5** = `qui. 24 Dez '26 14:00`.
+    Cinzas (EXCLUIR): 06:00, 09:00, 15:00, 18:00, 03:00(cortado), 12:00(cortado), 18:00.
+    Ticks verticais medidos em y=650..675: **x=269, 597, 926** = centros das caixas 2/3/5
+    -> `tick = centro da caixa` (diferente do Minmap, onde tick = centro-36.25).
+  - **Fit temporal (ACHADO CRITICO):** grupo 23 Dez (3.5/269/597.5) = 31.2640 px/h resid
+    max 0.16px; grupo 24 Dez (793.5/926.5/1074.5) = 31.2210 px/h resid max 0.20px;
+    **OS 6 JUNTOS = resid max 14.43px -> NAO SERVEM**: existe PARADA DIARIA ~1h entre os
+    dias (21:45->05:00 = 196px = 6.27h de trading vs 7.25h wall; a reta do 23 preveria
+    x=824.1 p/ 24 Dez 05:00 mas o real e 793.5, delta 30.6px = 0.98h).
+    **PENDENTE (decisao):** `fit_time_scale` e um lstsq UNICO x<->timestamp - ou usa so 1
+    dia (precedente Minmap = so a sessao continua), ou aceita o residuo. Nao decidido.
+  - **ROI:** `detect_chart_roi(gray, ExtractConfig())` = **ROI(0, 0, 1073, 675)** - x1=1073
+    CORTA o eixo de preco (caixas em 1266) e por isso precisa de override;
+    y1=675 ja esta certo (faixa de tempo = 677..695, fora). Override provavel
+    `(0, 0, 1264, 675)` - **ainda nao escrito nem validado** (o plano previa x1~1200, y1~678).
+  - **Needle:** candidata `"resistencia e suporte"` (stem = `estudo de reaçao em diagonais
+    (vermelho) e resistencia e suporte`) - unicidade NAO verificada formalmente ainda.
+- **ARMAADILHA DE FERRAMENTA (importante p/ proxima sessao):** a leitura de imagens do
+  ambiente esta devolvendo imagem de OUTRO cache (contaminado por outra sessao) - varias
+  `read` de PNG devolveram arquivos errados (o probe laranja, o rodape, etc). Workaround
+  usado: **banner de texto desenhado na propria imagem** p/ detectar troca + gravar em
+  dir unico `%TEMP%\opencode\vb_*/`; quando falhar, validar por script (template matching
+  de glifos) em vez de visao. Segmentacao de glifos ja testada: por caixa saem 1 componente
+  de borda (0:52xN) + 5..7 componentes de digitos (digitos colam, ex. "567" = w9) -
+  slots fixos `d,d,d,',',d,d,d,'.',d,d,d` nao caem por connected components puro.
+- **PROXIMO EXATO:** (1) confirmar o literal da 12a caixa de preco (releitura com banner /
+  comparar com linha horizontal) -> decidir 11 vs 12 refs; (2) decidir TIME_ANCHORS (1 dia
+  ou 2 grupos) ; (3) medir/validar ROI override; (4) verificar unicidade da needle
+  `"resistencia e suporte"` em `_MAP_DISPATCH`/`ROI_OVERRIDES`; (5) editar
+  `VisionMap/python/ref_levels.py` (REF_LEVELS_ESTUDO_REACAO + TIME_ANCHORS_ESTUDO_REACAO +
+  needle + ROI_OVERRIDES + bullet no docstring D16); (6) rodar
+  `python -m VisionMap.python.zone_extractor "<imagem>" --out ...` iterando ate REF rate >= 0.7
+  -> passed=True (NUNCA rebaixar o threshold), conferir banner H= V= D= e gate Gann +/-20%;
+  (7) copiar overlay p/ `VisionMap/study/diagonais/overlays/` + INDEX.md (linha Sec1 M15
+  23-24 dez + linha Sec3 overlay + corrigir nota de origem stale `magic/diagonais/` ->
+  `magic/diagonais+/`); (8) suites VisionMap + zonemap routes; (9) Commit 2 [VISIONMAP]:
+  `ref_levels.py`, `INDEX.md`, PNG do estudo (untracked -> versionar), overlay PNG, `dica.txt`.
+- **Nao entra nesta rodada:** auto mode (CSV fecha 20/12 vs imagem 23-24/12).
+- **Ferramentas em temp (nao versionadas):** `%TEMP%\opencode\medir_estudo_reacao.py`,
+  `smoke_zonemap_extract.py`, recortes `rod_*.png`, `crop_*.png`, `px_*.png`, dirs `vp_*/vb_*/vc_*`.
+- **Sujo alheio intacto:** `MQL5/**`, `Config/**`, `magic/**`, `VisionMap/mapnew/`,
+  `a.txt`, `ai.txt`, `_tmp_patch7.py`, `VisionMap/python/live_features.py`,
+  `VisionMap/python/tests/test_live_features.py`, handoffs F2/ITEM5, `Config/dashboard_config.json`,
+  `Dashboard/src/screens/StrategyScreen.tsx`, `VisionMap/python/artifacts/*`.
+
+## Estado 2026-12-25 (fim de sessao — parado por pedido, SEM commit)
+- **Feito:** ref_levels.py completo (11 refs, 6 anchors, ROI, needle); FIX do dispatch
+  no upload (PythonAI/api/routes/zonemap.py::_run_extract despacha pelo NOME ORIGINAL
+  e passa map_name=source_name; zone_extractor.extract_zones ganhou kw map_name
+  + clamp do ROI nos limites da imagem); 5 testes novos em 	est_zone_extractor.py
+  (dispatch, ROI, fit refs, fit anchors, map_name) + 1 teste de rota em
+  	est_zonemap_routes.py (dispatch + ROI via upload).
+- **Suites:** VisionMap **386 passed**; PythonAI 362 passed / 4 failed = 2 gann
+  PRE-EXISTENTES (ok, consta no 99e7f7c) + 2 zonemap (	est_extract_long_accented_name_does_not_500
+  e o teste novo) — causa: ROI override (y1=675) em imagem sintetica de 600px.
+  **Clamp ja aplicado** em zone_extractor.py — nao re-rodou depois.
+- **PROXIMO EXATO:** (1) pytest PythonAI/tests/test_zonemap_routes.py -q (deve
+  fechar as 2; se o teste novo falhar no ROI sintetico clamped p/ 899x599, trocar
+  a assercao para a imagem REAL do estudo — base64 do PNG em
+  VisionMap/study/diagonais/...png — e ai assert passed=True + roi (0,0,1264,675)
+  valem como gate end-to-end); (2) pytest PythonAI/tests -q completo;
+  (3) overlay CLI + copia p/ VisionMap/study/diagonais/overlays/ + linha no INDEX.md;
+  (4) versionar PNG do estudo; (5) npm run build; (6) sync + stage seletivo
+  (ref_levels.py, zone_extractor.py, zonemap.py, 2 testes, PNG estudo, overlay,
+  INDEX.md, dica.txt, este README) + **Commit 2 [VISIONMAP]** (pedido ja dado).
+- **Arquivos meus sujos (nao commitados):** VisionMap/python/ref_levels.py,
+  VisionMap/python/zone_extractor.py, VisionMap/python/tests/test_zone_extractor.py,
+  PythonAI/api/routes/zonemap.py, PythonAI/tests/test_zonemap_routes.py,
+  dica.txt, este README, PNG do estudo (untracked).
+
+## Onde parou (2026-12-25 ~18:55, STOP do usuario "salve tudo em md")
+
+- **Handoff canonico:** Docs/status/HANDOFF-TOUCH-AUDIT-GRANDE-M15-20261225.md (tudo detalhado la; este README so o ponteiro).
+- **Feito:** touch_audit + diag_leg_study do estudo 23-24/12 (20 toques, REJECT 70%, fit 0.31px) c/ CSV M15 temporario do MT5; artefatos em study/diagonais (catalog/legs/overlay + sec6 INDEX) NAO commitados; calibracao do mapa maior M15 iniciada (eixo medido, recortes gerados).
+- **Bloqueio/suspeita:** cache de imagem do ambiente trocou rodapé (estudo 23-24/12 apareceu no mapa 17-25/12) - mm15_verify.py em %TEMP%\opencode\ escrito e nao rodado.
+- **PROXIMO EXATO:** 1) rodar mm15_verify.py (nonce); 2) transcrever 14 refs de preco + rodape; 3) lstsq/fits; 4) ROI+needle; 5) ref_levels.py; 6) extract REF>=0.7; 7) touch_audit c/ CSV fino; 8) artefatos+INDEX+dica; 9) commit [VISIONMAP] so com pedido. APOS: marcadores em pivo/ponta da vela (pedido do usuario, sec3 do handoff) + rota /touches do HANDOFF-TOUCHES.
+- **Stage p/ pedido (nao commitado):** study/diagonais/touch_catalog_estudo_reacao.csv, legs_estudo_reacao.csv, overlays/touch_overlay_estudo_reacao.png, INDEX.md, dica.txt, este README, este handoff.
+- **Sujo alheio intacto:** MQL5/**, Config/**, Dashboard StrategyScreen, magic/** (inclui Minmap_m15/ novo), mapnew/, a.txt, ai.txt, _tmp_patch7.py, live_features*, handoffs F2/ITEM5.

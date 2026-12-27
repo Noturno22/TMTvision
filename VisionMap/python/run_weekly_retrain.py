@@ -15,7 +15,9 @@ DEFAULT_AUDIT = _ROOT / "VisionMap" / "python" / "artifacts" / "weekly_retrain_a
 DEFAULT_REQUEST = _ROOT / "VisionMap" / "python" / "artifacts" / "retrain_request.json"
 # fase5: schema completo (25 features, inclui Fase 2a) e historico >=6m.
 # zone_dataset_20261217.csv falta node_dist_atr/touch_h_200/touch_d_200.
-RETRAIN_DATASET = DATASETS_DIR / "fase5" / "zone_dataset_20261219.csv"
+# D54 (2026-12-27): dataset fresco (17 fontes, ate 24/12) - o de 19/12
+# terminava em 14/12 (sem o auto_20261215).
+RETRAIN_DATASET = DATASETS_DIR / "fase5" / "zone_dataset_20261227.csv"
 MAX_REQUEST_ATTEMPTS = 3
 
 

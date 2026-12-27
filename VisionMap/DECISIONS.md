@@ -1825,3 +1825,142 @@ mesmo periodo) - OOS obrigatorio antes de qualquer promocao.
 `SWEEP-GATES-ma_cross_ltf_wyckoff_range_g4-20261223.md` +
 handoff `HANDOFF-WYCKOFF-VISIONMAP-20261223.md` §2.1/§5/§6 +
 HEUR-GATES §9. Nada commitado (commit so com pedido).
+
+
+## D53 - Canonicalizacao de simbolo XAUUSDc -> XAUUSDm (fix sem_atr): ADOTADO
+
+**Data:** 2026-12-27. **Decisao do usuario:** opcao 1 da question
+("XAUUSDm, XAUUSDc nunca mais deve existir").
+
+**Problema:** overdue=39 no guard ai_drift era 39 posicoes com symbol
+`XAUUSDc` (bar_time 07/12 01:30-02:00): o provider M15 de XAUUSDc comeca
+06/12 23:00 -> i=9 -> ATR(14)=NaN -> resolve travado em `sem_atr` pra
+sempre (nao `sem_historico`). Dry-run pre-fix confirmou: sem_atr=39.
+
+**Correcao (3 pontos, choke point unico):**
+1. `scoreboard.py`: `CANONICAL_SYMBOLS {XAUUSDC: XAUUSDm}` +
+   `canonical_symbol()`; `append_decisions` normaliza o symbol de cada
+   linha (todo write passa por la) + `canonicalize_symbols(path)`
+   one-shot idempotente atomico (`replace_with_retry`).
+2. `resolve_outcomes.py`: `default_fetch` usa `canonical_symbol` +
+   warmup ATR row-based (`ATR_WARMUP_BARS=14`, `CUT_MARGIN_DAYS=2`,
+   corte recua 3 dias ate >=14 linhas antes de `since` - bug achado no
+   teste: corte tempo pedia sabado e o frame terminava na sexta);
+   `resolve_file` normaliza nos 2 pontos (min_bt e loop).
+3. `PythonAI/api/routes/ai.py`: `score()` normaliza `request.symbol`
+   via `model_copy` na entrada (fetch/features/log/response).
+
+**Migracao atomica:** `zone_decisions.csv` 1807 + `zone_decisions_tester.csv`
+1508 linhas XAUUSDc -> XAUUSDm; verificacao 0 restante
+(main: 17465 XAUUSDm + 121 XAUUSD).
+
+**Resultados:** resolve real `resolvidas=39, sem_atr=0` (dry-run pre-fix
+39); probe /ai/guard pos-fix: overdue 39->0, resolved 1851->1890,
+**hit_rate 0.59 INALTERADO** (confirmou que as 39 estavam FORA da janela
+`resolved[-100:]` do drift - o fix destrava o resolve, nao muda o
+veredito do guard). Suites: VisionMap 401 passed, PythonAI 370+2 passed.
+
+**Escopo:** o guard `ai_drift` (blocked=true, hit_rate 0.59 < floor
+0.7363) SEGUE pendente - disposition (aceitar drift vs retrain) vira
+entrada propria (D54) depois do experimento de retrain com dataset
+atualizado.
+
+**Evidencia:** commit `61afaff` (pushado); teste
+`test_score_normalizes_xauusdc_before_fetch_and_log` + 3 scoreboard +
+3 resolve; handoff `HANDOFF-TOUCH-AUDIT-GRANDE-M15-20261225.md` 8.14.
+
+
+## D54 - Veredito guard `ai_drift` (pendencia da D53): ACEITAR drift
+provisoriamente - retrain (opcao b) ESGOTADO no dado fresco
+
+**Data:** 2026-12-27. **Autorizacao:** usuario ("sim, faça tudo") para
+fechar as pendencias D53 (guard + frescor do dataset).
+
+### Experimento (b) - retrain com dataset atualizado (executado)
+
+Pipeline (todos os passos novos, receita identica a do fase5 20261219):
+1. Fetch MT5 (XAUUSDm M15 30k / H1 8k) merge com os CSVs canonicos ->
+   `%TEMP%\opencode\XAUUSD_*_merged.csv` (canonicos INTACTOS; dados ate
+   24/12 19:30 = fechamento de sexta).
+2. `auto_zonemap --start 2026-12-15 --end 2027-01-15` ->
+   `zones/auto/zonemap_auto_20261215.json` (H=39 D=12 N=250, janela
+   15/12->24/12) - faltava o mapa auto de dezembro (o anterior encerrava
+   15/12 04:45, por isso o dataset antigo terminava em 14/12).
+3. `zone_walker` 17 fontes (12 auto + ref + aula + big_view + bigmap) ->
+   `datasets/fase5/zone_dataset_20261227.csv`: **415.931 linhas,
+   17 fontes, 31/07/2025 -> 24/12/2026**, labels REJECT 33.3% / BREAK
+   20.7% / NONE 46.0%. Periodo de inicio mais longo que o antigo
+   (29/12/2025): o CSV canonico ganhou historico desde 07/2025 - dado
+   extra de ~5 meses no treino.
+4. `run_weekly_retrain --dataset <novo> --no-perm` (audit:
+   `weekly_retrain_audit.jsonl`, registro 2026-12-27T12:53).
+
+**Resultado: `promoted: False reason=gate_failed` - e PIOR que no dado
+antigo** (mesma comparacao `same_dataset`, ativo reavaliado nos mesmos
+folds do dataset novo):
+
+| metrica | dataset 20261219 (19/12) | dataset 20261227 (fresco) |
+|---|---|---|
+| acc ativo -> candidato | 0.7305 -> 0.7149 (**-1.55pp**) | 0.7205 -> 0.7082 (**-1.23pp**) |
+| F1_REJECT ativo -> candidato | 0.6807 -> 0.6782 (-0.06pp OK) | 0.6789 -> 0.6517 (**-2.72pp FAIL**) |
+| gate interno (margem >=10pp todo fold) | PASS | **FAIL** (fold 2026-05 +8.9pp, 2026-12 +7.8pp) |
+| accuracy_ok / f1_ok / promote | False / True / False | **False / False / False** |
+
+12 folds (2026-01..2026-12, historico estendido): acc do candidato
+0.648..0.737. Conclusao: **o candidato v3 e genuinamente pior que o v2
+no dado fresco em AMBAS as metricas** - a hipotese da
+`ANALISE-REGRESSAO-V3-20261219` ("nao e regressao, e viés cross-dataset")
+NAO se sustenta mais quando ambos sao reavaliados no mesmo dataset novo.
+Re-rodar a mesma receita nao resolve: v3+ exige receita genuinamente
+melhor (trabalho futuro, fora do escopo desta entrada).
+
+### Diagnostico do hit_rate (janela `resolved[-100:]`)
+
+59/100 = 0.59, concentrado: **09/12 = 4/18 (22%)** e 17/12 = 49/73
+(67%); 15/12 = 6/8, 01/12 = 0/1. Tendencia das janelas de 100:
+72 -> 67 -> 59. O v2 segue bem no CV do dataset novo (folds
+0.648..0.737, margem +7.8..+18.2pp sobre baseline) - o drift e da
+JANELA RECENTE (100 resolucoes, ~2 semanas), nao do modelo inteiro.
+Alem disso a janela esta CONGELADA: max bar_time das decisoes = 17/12
+(sem EA vivo gerando decisoes novas) - hit_rate nao muda ate voltar a
+resolver linhas novas.
+
+### Impacto real do `blocked=true` (auditoria de consumidores)
+
+- `GET /ai/guard` = somente leitura (telemetria); Dashboard nao o
+  exibe; painel "risk guard" do EA e o RiskEngine (outro guard).
+- `/score` NUNCA emite `detail=ai_drift` (so 503 model_not_loaded /
+  422 zones) -> `PythonBridgeAI.IsGuardDetail` NUNCA dispara por drift
+  = **EA nao bloqueia trading por causa do ai_drift**.
+- Efeitos reais do ciclo: `pauseAI` + `retrain_request.json` uma vez
+  por episodio (ja consumido; `resumeAI` enviado; IA RETOMADA) + o
+  proprio retrain autonomo (rodou 10:06 e 12:53 hoje, gate_failed).
+
+### Decisao
+
+**ACEITAR o drift provisoriamente (opcao a), sem mudanca de codigo e
+sem mudar o piso.** O guard segue `blocked=true` como sinal honesto de
+que a janela recente esta abaixo do floor do modelo; nenhuma via de
+promocao existe hoje (v3 falhou no dado antigo E no fresco). Nao mexer
+em `ACC_TOLERANCE_PP`, `DRIFT_WINDOW` ou no floor: sao decisoes de
+produto com teste proprio, e o dado de hoje nao justifica afrouxar.
+
+**Criterios de reabertura (qualquer um):**
+1. receita nova de candidato (v3+) que passe `promotion_check`
+   `same_dataset` no dado fresco (gate interno + acc + F1);
+2. `hit_rate >= floor` na janela rolante quando decisoes novas
+   voltarem a resolver (depende de EA vivo - sem EA, janela congelada);
+3. `age_days > 14` -> `model_stale` soma-se ao motivo (hoje 9.9d;
+   em ~4 dias vira duplo motivo - esperado, nao e regressao).
+
+**Follow-up tecnico registrado (nao e bloqueio):** constante
+`RETRAIN_DATASET` de `run_weekly_retrain.py` atualizada para o dataset
+fresco 20261227, para o retrain autonomo nao rodar mais no dataset de
+19/12.
+
+**Evidencia:** `weekly_retrain_audit.jsonl` (registro 27/12 12:53,
+comparison=same_dataset); `zones/auto/zonemap_auto_20261215.json`;
+manifest `datasets/fase5/dataset_manifest.json` (415.931 rows, 17
+fontes); logs `%TEMP%\opencode\{walker_bg,retrain_20261227}.*`;
+`merge_mt5.py` (merge read-only). Nada de MQL5/Config/Dashboard/magic
+tocado; sujo alheio intacto.

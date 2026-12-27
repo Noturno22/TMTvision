@@ -8,6 +8,29 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-27 (retomada: PEDIDO do commit do stage → pendências →
+  smoke opcional): **commit `d75619f` [VISIONMAP] PUSHADO** (stage
+  seletivo 8 arquivos do §12 = kinds D/H; suítes re-rodadas na hora:
+  VisionMap **408 passed**, PythonAI **373 + 2 `test_gann_map`
+  pre-existentes**, `npm build` verde; `sync.ps1` push repetiu OK
+  após o timeout da janela anterior). **Smoke HTTP real do `/touches`
+  com `kinds` FEITO**: `POST /api/zonemap/touches`
+  (`zonemap_minmap_m15big` + `since=2026-12-17` +
+  `kinds=["diagonal","horizontal"]`) → **200**, eco `kinds` OK,
+  counts **D=143 + H=112 = 255** (143 = idêntico ao smoke2/CLI =
+  zero regressão), fit slope 2.405056/resid 0.266, warning null,
+  row0 horizontal com `wick_*`; artefatos do smoke removidos
+  (§12.6 do handoff). **Pendências:** guard `ai_drift` probe =
+  overdue 0 / hit 0.59 / blocked=true / age 10.29d → disposition
+  **D54 = ACEITAR drift** (escrito); **D53+D54 já escritos em
+  `DECISIONS.md`** (139 linhas sujas) — stage 2 p/ PEDIDO =
+  DECISIONS.md + `run_weekly_retrain.py` (`RETRAIN_DATASET=20261227`)
+  + `weekly_retrain_audit.jsonl` + `zones/auto/zonemap_auto_20261215.json`
+  + handoff/README/dica (**PEDIDO «sim» = commitado nesta janela**);
+  **Order FAILED 17/12** diagnosticado (§8.12/§8.13, anomalia do
+  simulador) — **decisão do usuário: «só documentar»** (sem run
+  *real ticks*, sem tocar no MQL5 pausado) = pendência fechada como
+  documentada. API :8000 viva (não matar).
 - 2026-12-27 (pedido: plano aprovado «sim» — toggle D/H nos toques):
   **`kinds` diagonal/horizontal no motor + rota + Dashboard (§12 do
   handoff TOUCHES)**. `touch_audit.iter_touches(kinds=...)` (default

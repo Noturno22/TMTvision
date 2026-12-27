@@ -710,3 +710,43 @@ aceitar **horizontais** além das diagonais, com toggle no Dashboard —
   `ai_drift` (hit 0.59 < floor 0.736, blocked=true), D53+ em
   DECISIONS (D52 atual); (c) opcional: smoke HTTP real do `/touches`
   com `kinds` em mapa válido (não feito — só probes 400/422).
+
+### 12.6 Retomada 2026-12-27 (commit `d75619f` + smoke real com `kinds`)
+
+- **PEDIDO do usuário = COMMIT do stage da §12.5** → `d75619f`
+  `[VISIONMAP]` pushado (`61afaff..d75619f` via `sync.ps1`, push que
+  tinha falhado por rede na janela anterior repetiu OK). Stage
+  seletivo 8 arquivos idêntico ao da §12.5; suítes re-rodadas na
+  hora antes do commit: **VisionMap 408 passed (104 s)** ·
+  **PythonAI 373 passed + 2 `test_gann_map` pre-existentes (231 s)** ·
+  `npm run build` verde (`dist/index.html` re-gravado).
+- **Smoke HTTP real do `/touches` com `kinds` (opcional, FEITO):**
+  `POST /api/zonemap/touches` com
+  `zonemapPath=VisionMap/python/zones/zonemap_minmap_m15big.json`,
+  `m15=%TEMP%\opencode\XAUUSD_M15_window.csv` (2268 barras),
+  `since=2026-12-17`, `kinds=["diagonal","horizontal"]` → **200**:
+  `kinds` ecoado `diagonal,horizontal`; counts **diagonal=143 +
+  horizontal=112 = total 255** (143 = idêntico ao smoke2 §11.4/CLI
+  §3 = zero regressão do default); reject 129 / break 103 / none 23
+  (soma 255 ✓), buy 96 / sell 136; fit slope **2.405056** maxResid
+  **0.266** (idêntico §8.11); warning null; row0 = `zone_kind`
+  horizontal com `wick_bar`/`wick_price` vivos; 112 rows horizontais
+  no catálogo. Artefatos do smoke (`zones/touch_catalog.csv` +
+  `touch_overlay.png`) **REMOVIDOS** após o teste (padrão §10.4);
+  `zones/auto/zonemap_auto_20261215.json` intocado.
+- **Pendências da lista — estado pós-smoke:** (1) **guard `ai_drift`**
+  probe `GET /ai/guard`: `overdue 0` (pós-D53), `resolved 1890`,
+  **`hit_rate 0.59` inalterado**, `blocked=true`, `age 10.29d`,
+  modelo `zone_model_v2` — disposition = **D54 ACEITAR drift
+  provisoriamente** (entrada escrita, 3 critérios de reabertura);
+  (2) **D53+**: D53 (canonicalização, commit `61afaff`) + D54
+  (retrain `gate_failed` no dado fresco) **já escritos em
+  `VisionMap/DECISIONS.md`** (139 linhas sujas, aguardando PEDIDO de
+  commit junto com `run_weekly_retrain.py` (`RETRAIN_DATASET=20261227`),
+  `weekly_retrain_audit.jsonl` e `zones/auto/zonemap_auto_20261215.json`);
+  (3)   **Order FAILED 17/12**: diagnosticado (§8.12/§8.13 — anomalia
+  do simulador do tester, EA descartado); **decisão do usuário
+  27/12 = «só documentar»** — sem run de *real ticks* e sem filtro
+  de sessão no EA (MQL5 stream pausada). Pendência **FECHADA** como
+  documentada; §8.13/(i)-(ii) ficam como futuro se o 10018 voltar
+  a aparecer.

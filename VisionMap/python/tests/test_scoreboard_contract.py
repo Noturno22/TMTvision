@@ -133,16 +133,53 @@ def test_append_decisions_batches_single_ensure(tmp_path: Path, monkeypatch):
 
 def test_backfill_source_is_idempotent(tmp_path: Path):
     path = tmp_path / "zone_decisions.csv"
-    scoreboard.append_decision(_row(symbol="XAUUSDc", source=""), path)
+    scoreboard.append_decision(_row(symbol="XAUUSD", source=""), path)
     scoreboard.append_decision(_row(symbol="XAUUSDm", source=""), path)
-    scoreboard.append_decision(_row(symbol="XAUUSDc", source="live"), path)
+    scoreboard.append_decision(_row(symbol="XAUUSD", source="live"), path)
 
-    assert scoreboard.backfill_source(path, symbol="XAUUSDc",
+    assert scoreboard.backfill_source(path, symbol="XAUUSD",
                                       source="tester") == 1
-    assert scoreboard.backfill_source(path, symbol="XAUUSDc",
+    assert scoreboard.backfill_source(path, symbol="XAUUSD",
                                       source="tester") == 0
     rows = scoreboard.load_rows(path)
     assert [r["source"] for r in rows] == ["tester", "", "live"]
+
+
+def test_canonical_symbol_maps_cent_to_micro():
+    """XAUUSDc nunca mais existe (pedido do usuário 2026-12-27, §8.14)."""
+    assert scoreboard.canonical_symbol("XAUUSDc") == "XAUUSDm"
+    assert scoreboard.canonical_symbol("xauusdc") == "XAUUSDm"
+    assert scoreboard.canonical_symbol("XAUUSDm") == "XAUUSDm"
+    assert scoreboard.canonical_symbol("XAUUSD") == "XAUUSD"
+    assert scoreboard.canonical_symbol("EURUSD") == "EURUSD"
+    assert scoreboard.canonical_symbol("") == ""
+
+
+def test_append_decisions_never_writes_xauusdc(tmp_path: Path):
+    path = tmp_path / "zone_decisions.csv"
+    scoreboard.append_decisions(
+        [_row(symbol="XAUUSDc"), _row(symbol="XAUUSDm"),
+         _row(symbol="XAUUSD")],
+        path,
+    )
+    rows = scoreboard.load_rows(path)
+    assert [r["symbol"] for r in rows] == ["XAUUSDm", "XAUUSDm", "XAUUSD"]
+
+
+def test_canonicalize_symbols_one_shot(tmp_path: Path):
+    """Migração do histórico: só XAUUSDc muda; idempotente (2ª = 0)."""
+    path = tmp_path / "zone_decisions.csv"
+    legacy = [_row(symbol="XAUUSDc"), _row(symbol="XAUUSDm"),
+              _row(symbol="XAUUSD")]
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=DECISION_FIELDS)
+        writer.writeheader()
+        writer.writerows(legacy)
+
+    assert scoreboard.canonicalize_symbols(path) == 1
+    rows = scoreboard.load_rows(path)
+    assert [r["symbol"] for r in rows] == ["XAUUSDm", "XAUUSDm", "XAUUSD"]
+    assert scoreboard.canonicalize_symbols(path) == 0
 
 
 def test_decisions_include_source():

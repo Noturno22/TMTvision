@@ -24,6 +24,16 @@ DECISION_FIELDS = (
     "approve", "action", "latency_ms", "outcome", "correct",
 )
 DEFAULT_DECISIONS = Path(__file__).resolve().parent / "artifacts" / "zone_decisions.csv"
+# cent -> micro (pedido do usuario 2026-12-27): XAUUSDc nunca mais existe.
+# Historico M15 de XAUUSDc no terminal comeca 06/12 23:00 e o resolver
+# trava com ATR NaN na borda (HANDOFF-TOUCH-AUDIT §8.14).
+CANONICAL_SYMBOLS = {"XAUUSDC": "XAUUSDm"}
+
+
+def canonical_symbol(raw) -> str:
+    """Símbolo canônico do scoreboard — XAUUSDc vira XAUUSDm; resto intacto."""
+    s = str(raw or "").strip()
+    return CANONICAL_SYMBOLS.get(s.upper(), s)
 
 
 def replace_with_retry(src, dst, *, attempts: int = 3, delay: float = 0.05) -> None:
@@ -103,6 +113,7 @@ def append_decisions(rows: list[dict], path=DEFAULT_DECISIONS) -> Path:
         if is_new:
             writer.writeheader()
         for row in rows:
+            row["symbol"] = canonical_symbol(row.get("symbol"))
             writer.writerow(row)
     return path
 
@@ -135,6 +146,35 @@ def backfill_source(path, *, symbol: str, source: str) -> int:
             continue
         row["source"] = source
         changed += 1
+    if not changed:
+        return 0
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=DECISION_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    replace_with_retry(tmp, path)
+    return changed
+
+
+def canonicalize_symbols(path) -> int:
+    """Migra símbolo legado das linhas existentes (XAUUSDc → XAUUSDm).
+
+    One-shot do §8.14: idempotente (2ª chamada = 0) e atômica (tmp +
+    replace_with_retry). Novas linhas já nascem canônicas via
+    `append_decisions`; isto limpa o histórico já gravado.
+    """
+    path = Path(path)
+    if not path.exists():
+        return 0
+    ensure_columns(path)
+    rows = load_rows(path)
+    changed = 0
+    for row in rows:
+        canon = canonical_symbol(row.get("symbol"))
+        if canon != str(row.get("symbol") or ""):
+            row["symbol"] = canon
+            changed += 1
     if not changed:
         return 0
     tmp = path.with_name(path.name + ".tmp")

@@ -42,12 +42,12 @@ def _history(n: int = 120, start: str = "2026-01-01") -> pd.DataFrame:
 
 def _row(bar_time: str = BAR_TIME, *, action: str = "REJECT",
          zone_price: float = 100.0, outcome: str = "",
-         correct: str = "") -> dict:
+         correct: str = "", symbol: str = "XAUUSD") -> dict:
     row = {field: "" for field in DECISION_FIELDS}
     row.update({
         "timestamp": "2026-05-31T12:00:00+00:00",
         "bar_time": bar_time,
-        "symbol": "XAUUSD",
+        "symbol": symbol,
         "timeframe": "M15",
         "zone_id": "H1",
         "zone_kind": "horizontal",
@@ -234,3 +234,93 @@ def test_overdue_and_horizon_helpers():
     assert resolve_outcomes.parse_bar_time("2026.01.01 07:30:00") is None
     naive = resolve_outcomes.parse_bar_time("2026-01-01T07:30:00")
     assert naive is not None and naive.tzinfo is not None
+
+
+def test_resolve_fetches_canonical_symbol(tmp_path: Path):
+    """Linha XAUUSDc busca histórico como XAUUSDm (§8.14)."""
+    path = tmp_path / "zone_decisions.csv"
+    _write([_row(action="REJECT", symbol="XAUUSDc")], path)
+    seen: list[str] = []
+
+    def fetch(symbol, since=None):
+        seen.append(symbol)
+        return _history()
+
+    stats = resolve_outcomes.resolve_file(
+        path, fetch=fetch, now=NOW, output_dir=tmp_path / "out",
+    )
+    assert stats["resolvidas"] == 1
+    assert seen == ["XAUUSDm"]
+    assert scoreboard.load_rows(path)[0]["symbol"] == "XAUUSDc"  # não reescreve
+
+
+def test_default_fetch_warmup_completes_with_csv(monkeypatch):
+    """Frame curto do terminal (XAUUSDm a partir de 07/12) ganha warmup
+    do ATR(14) via CSV canônico — sem isto o resolver trava em sem_atr."""
+    import VisionMap.python.live_features as live_features
+    import VisionMap.python.market_data as market_data
+
+    since = datetime(2026, 12, 7, 1, 30, tzinfo=timezone.utc)
+    since_naive = pd.Timestamp("2026-12-07 00:00:00")
+    short = pd.DataFrame(
+        {
+            "open": [100.0] * 10, "high": [100.4] * 10,
+            "low": [99.6] * 10, "close": [100.0] * 10,
+            "volume": [1.0] * 10,
+        },
+        index=pd.date_range(since_naive, periods=10, freq="15min"),
+    )
+
+    class _ShortProvider:
+        def __init__(self, csv_m15=None):
+            pass
+
+        def m15(self, symbol, count):
+            return short.copy()
+
+    calls: list[str] = []
+    real_csv = market_data.load_mt5_csv
+
+    def counting_csv(path):
+        calls.append(str(path))
+        return real_csv(path)
+
+    monkeypatch.setattr(live_features, "Mt5BarsProvider", _ShortProvider)
+    monkeypatch.setattr(market_data, "load_mt5_csv", counting_csv)
+
+    df = resolve_outcomes.default_fetch("XAUUSDm", since=since)
+    assert calls, "CSV canônico não foi usado p/ completar o warmup"
+    lo = pd.Timestamp(df.index.min())
+    if lo.tzinfo is not None:
+        lo = lo.tz_convert(None)
+    assert lo <= pd.Timestamp(since).tz_convert(None) - pd.Timedelta(
+        minutes=15 * 14)
+
+
+def test_default_fetch_skips_csv_when_frame_is_warm(monkeypatch):
+    """Frame já com warmup completo: CSV não é lido (negativo do §8.14)."""
+    import VisionMap.python.live_features as live_features
+    import VisionMap.python.market_data as market_data
+
+    since = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
+    warm = _history(n=120, start="2026-01-01")
+
+    class _WarmProvider:
+        def __init__(self, csv_m15=None):
+            pass
+
+        def m15(self, symbol, count):
+            return warm.copy()
+
+    calls: list[str] = []
+
+    def counting_csv(path):
+        calls.append(str(path))
+        raise AssertionError("não deveria ler o CSV")
+
+    monkeypatch.setattr(live_features, "Mt5BarsProvider", _WarmProvider)
+    monkeypatch.setattr(market_data, "load_mt5_csv", counting_csv)
+
+    df = resolve_outcomes.default_fetch("XAUUSDm", since=since)
+    assert calls == []
+    assert len(df) == len(warm)

@@ -8,6 +8,108 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-27 (retomada «minha vez» pos-STOP D53 sem_atr): **implementação
+  CONCLUÍDA, nada commitado**. (1) Teste novo em `test_ai_route.py`
+  (score XAUUSDc → live recebe XAUUSDm) + **bug pego pelo teste**: o
+  corte preexistente `since−2d` de uma decisão seg 01:30 caía no sábado
+  → só ~10 linhas (terminal sem barras de domingo, corte descartava a
+  sexta) → ATR NaN → `sem_atr=39` persistia mesmo com símbolo canônico;
+  fix row-based no `default_fetch` (constantes `ATR_WARMUP_BARS=14`,
+  `CUT_MARGIN_DAYS=2`, `CUT_STEP_DAYS=3` — corte recua 3 dias até restar
+  ≥14 linhas antes de `since`). (2) Suites: VisionMap **401 passed**;
+  PythonAI **370 + 2 preexistentes test_gann_map**. (3) Migração dos 2
+  CSVs: 1807 + 1508 XAUUSDc → XAUUSDm (**0 restante**). (4) Resolve real:
+  **resolvidas=39, sem_atr=0**. (5) Probe guard: **overdue 39→0,
+  resolved 1890, hit_rate 0.59 inalterado** (confirmou a correção do
+  §8.12/(c) — as 39 fora da janela `resolved[-100:]`), `blocked ai_drift`
+  segue (D53+ sem veredito, DECISIONS = D52). STAGE p/ PEDIDO:
+  `scoreboard.py`, `resolve_outcomes.py`, `ai.py`, 3 testes, 2 CSVs
+  artifacts, dica, este README, handoff §8.14(5). PENDÊNCIA: restart
+  uvicorn :8000 (API viva não matar); sujo alheio intacto. Detalhe:
+  handoff §8.14 sec (5) + dica.
+- 2026-12-27 (STOP do usuario - "salve tudo processo feito detalhadamente
+  e para tudo(stop)"): pedido **"1 XAUUSDm, XAUUSDc nunca mais deve
+  existir"** (opcao 1 da question D53) = fix do `sem_atr` do resolver.
+  **Analise:** causa raiz do overdue=39 = `XAUUSDc` com M15 curto no
+  provider (i=9 -> ATR NaN); **correcao da recomendacao do §8.12**:
+  resolver as 39 NAO muda hit_rate (posicoes 16004-16042 fora da janela
+  `resolved[-100:]` = 17486-17585); guard/ciclo auto-drenado, retrain v3
+  falha gate honesto (-1.55pp, dataset stale 19/12). **Codigo editado
+  (nao commitado):** `scoreboard.py` (canonical_symbol +
+  append_decisions + canonicalize_symbols), `resolve_outcomes.py`
+  (fetch canonico + warmup c/ CSV), `ai.py score()` (normaliza na
+  entrada); testes scoreboard/resolve escritos (inclui ajuste do
+  backfill test), **teste ai_route + suites + migracao dos 2 CSVs +
+  resolve das 39 pendentes** (STOP no meio). NADA commitado; DECISIONS
+  segue D52 (D53+ sem veredito); API :8000 viva nao matar (restart
+  pendente p/ valer no caminho vivo); sujo alheio intacto. Detalhe
+  completo: handoff §8.14 + dica.
+- 2026-12-27 02:05 (**STOP do usuário («salve tudo processo detalhado e
+  para tudo») — commit `de57fc3` PUSHADO no início + pendências 1/2
+  RE-FEITAS e refinadas nesta janela; nada commitado além do `de57fc3**):
+  sync OK no início; anúncio `STREAM A` no dica. **(0) PEDIDO inicial
+  «comita» = COMMIT `de57fc3`** [VISIONMAP] dos 3 docs STOP (dica 11
+  passos + handoff TOUCHES §11 + este README), stage seletivo 3 arquivos,
+  push OK (`712c8a2..de57fc3`). **(1) parser `runVM_only.htm` RE-FEITO**
+  (independente da paralela): extração p/ texto em `%TEMP%` — métricas
+  **IDÊNTICAS ao §8.12** (cross-validação 2×): +11.24 · PF 1.05 · 99
+  trades/198 ofertas **todas filled** (0 canceled/rejected no .htm) · WR
+  31.31% (31W/68L) · DD máx 97.21/9.22% saldo e 114.38/10.34% equity ·
+  payoff 0.11 · Sharpe 0.81 · **invalid_stops=0**. **(2) Order FAILED
+  10018 — investigação MAIS FUNDA que o §8.12 (achados novos):** (a)
+  agregado dos 4 logs do tester = falhas **SÓ qui 18:45–23:30 + sex
+  00:15–21:00, ZERO seg–qua**, sistemático em 3 semanas (03–04, 10–11,
+  17–18/12) → **NÃO é pausa diária 18–19h** (fills seg/qua à noite
+  existem: 08/12 19:15, 09/12 21:00, 16/12 21:00) e **NÃO é tick
+  faltando em 04/12** (13 APPROVEs dispararam = ticks haviam; CSV tem 88
+  barras 00:00–21:45 em 04/12); (b) agenda oficial Exness XAUUSD (UTC,
+  inverno): dom 23:05 → sex 21:58, pausa diária seg–qui 21:58–23:00:30 —
+  o **histórico real casa com a oficial** mas o **tester fecha qui 18:45
+  → sex inteira = anomalia da SESSÃO DO SIMULADOR ≠ agenda ≠ histórico,
+  não do EA** (inputs de sessão do EA todos ON); (c) impacto: **17
+  entradas rejeitadas** no runVM_only + **trailing bloqueado** (posição
+  #130: 1902 modify failed 10–11/12, SL travado 3732.063, saída +0.73 vs
+  alvo trailed ~3672–3680 ≈ **+59$ perdidos** só nela) → teste
+  **pessimístico** nas janelas afetadas; closes na janela são permitidos
+  (13/12 23:01 = close-only). **(3) guard:** probe 02:0x = `blocked=true
+  ai_drift hit 0.59 floor 0.7363 age 9.53d overdue 39 resolved 1851` =
+  estável, idêntico ao §8.12; **(4) D53+ NÃO decidido (STOP)** —
+  recomendação da paralela **(c) resolver overdue → (a) aceitar drift**
+  segue de pé. **(5) Colisão reconhecida:** paralela escreveu §8.12 +
+  entrada README dela enquanto esta janela rodava (parada 01:40) — não
+  toquei; minhas diferenças vão em **§8.13 NOVA** do handoff
+  TOUCH-AUDIT-GRANDE (aviso no dica). **PROXIMO EXATO:** decisão D53+ →
+  se pedir, commit [VISIONMAP] do stage (dica + README + handoff §8.13,
+  re-ler `git status`). API :8000 viva (PID 17368, não matar); sujo
+  alheio intacto; nenhum teste pesado.
+- 2026-12-27 01:37 (**pedido «resolver as pendências da lista» + STOP do
+  usuário — parser/Order FAILED/guard DIAGNOSTICADOS e salvos no handoff
+  §8.12; nada commitado nesta janela**): sync OK; anúncio `STREAM A` no
+  dica. **(1) uvicorn:** API morta no probe (26/12 ~20:01) → boot receita
+  padrão (pai 6780 → filho 14596; depois substituída pela boot da
+  paralela 27/12 00:54 = pai 9620 → filho **17368**, agora viva) —
+  probes meus **`/api/zonemap/jobs`=200 · `POST /touches {}`=400 ·
+  inexistente=404 · `/ai/guard`=200** (mesmo resultado da paralela;
+  armadilha do prefixo `/api/zonemap/*` registrada no §8.12). **(2)
+  parser `runVM_only.htm` FEITO** (métricas completas na tabela do handoff
+  §8.12): **+11.24 · PF 1.05 · 99 trades · WR 31.31% (31W/68L) · DD máx
+  97.21/9.22% saldo e 114.38/10.34% equity · payoff 0.11 · Sharpe 0.81 ·
+  invalid_stops=0 · média 0:53:06**; datas sem 04/12. **(3) Order FAILED
+  10018 INVESTIGADO — causa raiz:** 33 falhas no `Tester\logs\20261225.log`
+  (**03/12=6, 04/12=25 o dia INTEIRO, 17/12=2 às 18:45**), todas com
+  `APPROVE` antes e bid/ask válidos = **fora da sessão no modelo do
+  tester** (18:45 = pausa diária; 04/12 = dia sem sessão no tick-model →
+  0 trades), **não defeito do EA** (CTrade devolveu 10018 honesto);
+  03/12+17/12 = fim de dia, reprodutível nas 2 execuções do log. **(4)
+  guard ai_drift:** `hit_rate 0.59 < floor 0.736`, age 9.3d,
+  `overdue=39`; retrain autônomo já falhou (`gate_failed
+  zone_model_v3`) → **D53+ não decidido (STOP)** com recomendação
+  provisória **(c) resolver overdue → (a) aceitar drift** (evitar retrain
+  sem investigar o gate). **(5) §3/commit `6d7486f`** = paralela
+  (intocado). **PROXIMO EXATO:** decisão D53+ do usuário → commit
+  só com pedido (stage §8.12: handoff TOUCH-AUDIT §8.12 + este README +
+  dica; re-ler `git status`). Sujo alheio intacto; API :8000 viva
+  (PID 17368, não matar).
 - 2026-12-27 01:30 (**STOP do usuário — commit `6d7486f` PUSHADO + pendência
   1 (uvicorn/rota `/touches`) CONCLUÍDA; nada commitado nesta janela**):
   sync OK; anúncio `STREAM A` no dica. **(1) PEDIDO** esclarecido pelo

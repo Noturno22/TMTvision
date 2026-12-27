@@ -442,6 +442,12 @@ def get_guard() -> dict:
 def score(request: ScoreRequest) -> ScoreResponse:
     started = time.perf_counter()
 
+    # XAUUSDc nunca mais (§8.14): cent não tem histórico quente no terminal
+    # (ATR NaN na borda) — normaliza p/ XAUUSDm antes de fetch/features/log.
+    request = request.model_copy(update={
+        "symbol": scoreboard.canonical_symbol(request.symbol),
+    })
+
     try:
         booster, meta, stem = _load_model(request.model)
     except (FileNotFoundError, KeyError, json.JSONDecodeError, OSError):

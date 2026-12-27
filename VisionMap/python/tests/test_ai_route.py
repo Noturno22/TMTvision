@@ -152,6 +152,29 @@ def test_score_uses_live_features_when_available(monkeypatch, tmp_path: Path):
     assert feats["confluence_count"] == 2.0
 
 
+def test_score_normalizes_xauusdc_before_fetch_and_log(monkeypatch,
+                                                       tmp_path: Path):
+    """XAUUSDc nunca mais (§8.14): symbol canônico na ENTRADA do score."""
+    monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
+    monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")
+    monkeypatch.setattr(ai, "_load_model",
+                        lambda requested: (_Booster(), {"version": "2"}, "zone_model_v2"))
+    stub = _StubLive([_live_row()])
+    monkeypatch.setattr(ai, "_live", stub)
+
+    response = ai.score(ScoreRequest(symbol="XAUUSDc", price=2041.0,
+                                     atr14=5.0,
+                                     bar_time="2026.12.17 20:40:00"))
+
+    assert stub.calls, "serviço vivo não foi chamado"
+    assert stub.calls[0]["symbol"] == "XAUUSDm"
+    assert response.model_version == "2"
+    decision_log = (tmp_path / "zone_decisions.csv").read_text(encoding="utf-8")
+    assert "XAUUSDc" not in decision_log
+    logged = list(csv.DictReader(io.StringIO(decision_log)))
+    assert logged and logged[-1]["symbol"] == "XAUUSDm"
+
+
 def test_score_empty_live_map_returns_no_approve(monkeypatch, tmp_path: Path):
     monkeypatch.setattr(ai, "ARTIFACTS", tmp_path)
     monkeypatch.setattr(ai, "DEFAULT_DECISIONS", tmp_path / "zone_decisions.csv")

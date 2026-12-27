@@ -50,6 +50,9 @@ GRACE_BARS = 2                 # margem além do horizonte p/ janela completa
 BAR_MINUTES = 15               # M15
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parents[1] / "output" / "scoreboard"
 DEFAULT_M15_COUNT = 30000      # ~312 dias de M15 p/ decisões antigas
+ATR_WARMUP_BARS = 14           # linhas antes de `since` p/ ATR(14) não-NaN
+CUT_MARGIN_DAYS = 2            # margem padrão do corte do frame
+CUT_STEP_DAYS = 3              # recuo do corte p/ atravessar o fim de semana
 
 
 def parse_bar_time(raw) -> datetime | None:
@@ -81,10 +84,23 @@ def is_overdue(bar_time: datetime, now: datetime | None = None) -> bool:
 
 
 def default_fetch(symbol: str, since: datetime | None = None) -> pd.DataFrame:
-    """M15 fechado via MT5 (padrão do repo); fallback CSV do dataset."""
+    """M15 fechado via MT5 (padrão do repo); fallback CSV do dataset.
+
+    Símbolo passa por `scoreboard.canonical_symbol` (XAUUSDc → XAUUSDm,
+    §8.14). Duas salvaguardas do warmup do ATR(14) — sem elas o resolver
+    trava para sempre em `sem_atr`:
+    - se o frame tem menos de `ATR_WARMUP_BARS` linhas antes de `since`
+      (símbolo novo no terminal), completa com o CSV canônico (desde
+      2025-07);
+    - o corte padrão (`since` − 2 dias) pode secar um fim de semana —
+      decisão de seg 01:30 corta na sáb e só restam ~10 linhas (dom
+      23:00 → seg) — então o corte recua em passos de 3 dias até restar
+      warmup suficiente (ou esgotar o frame).
+    """
     from VisionMap.python.live_features import Mt5BarsProvider
     from VisionMap.python.market_data import load_mt5_csv
 
+    symbol = scoreboard.canonical_symbol(symbol)
     csv_m15 = _ROOT / "dataset" / "XAUUSD_M15.csv"
     df: pd.DataFrame | None = None
     try:
@@ -95,11 +111,23 @@ def default_fetch(symbol: str, since: datetime | None = None) -> pd.DataFrame:
         if not csv_m15.is_file():
             raise
         df = load_mt5_csv(csv_m15)
-    if since is not None:
-        cut = pd.Timestamp(since).tz_localize(None) \
-            if pd.Timestamp(since).tzinfo else pd.Timestamp(since)
-        df = df[df.index >= cut - pd.Timedelta(days=2)]
-    return df
+    if since is None:
+        return df
+    since_ts = pd.Timestamp(since)
+    if since_ts.tzinfo is not None:
+        since_ts = since_ts.tz_localize(None)
+    if df is None or df.empty:
+        return df
+    if csv_m15.is_file() and int((df.index < since_ts).sum()) < ATR_WARMUP_BARS:
+        df = pd.concat([load_mt5_csv(csv_m15), df]).sort_index()
+        df = df[~df.index.duplicated(keep="last")]
+    cut = since_ts - pd.Timedelta(days=CUT_MARGIN_DAYS)
+    kept = df[df.index >= cut]
+    while int((kept.index < since_ts).sum()) < ATR_WARMUP_BARS \
+            and cut > df.index.min():
+        cut = max(cut - pd.Timedelta(days=CUT_STEP_DAYS), df.index.min())
+        kept = df[df.index >= cut]
+    return kept
 
 
 def _write_rows(path: Path, rows: list[dict]) -> None:
@@ -158,7 +186,7 @@ def resolve_file(
 
     min_bt: dict[str, datetime] = {}
     for n, bt in pending:
-        sym = str(rows[n].get("symbol") or "XAUUSD")
+        sym = scoreboard.canonical_symbol(rows[n].get("symbol") or "XAUUSD")
         min_bt[sym] = min(min_bt.get(sym, bt), bt)
     frames: dict[str, pd.DataFrame] = {}
     for sym, bt0 in min_bt.items():
@@ -171,7 +199,7 @@ def resolve_file(
     changed = 0
     for n, bt in pending:
         row = rows[n]
-        sym = str(row.get("symbol") or "XAUUSD")
+        sym = scoreboard.canonical_symbol(row.get("symbol") or "XAUUSD")
         df = frames.get(sym)
         if df is None or df.empty:
             stats["sem_historico"] += 1

@@ -2,9 +2,11 @@
 
 > **Status:** PLANO APROVADO PELO USUÁRIO — **implementado em §9**
 > (rota `/touches` + testes + botão no Dashboard + smoke; suítes
-> verdes) e **no ar desde 2026-12-26 (§10: uvicorn re-subida, probes
-> 400/404 OK, smoke HTTP 288 toques)**; **commit pendente de pedido
-> do usuário**. Stream A (CEO/opencode), 2026-12-25/26.
+> verdes), **commitado em `6d7486f` (2026-12-27, pedido — stage §3 do
+> HANDOFF-TOUCH-AUDIT-GRANDE-M15 no mesmo commit)** e **no ar desde
+> 2026-12-27 (§11: uvicorn re-subida pós-commit, probes 400/422 OK,
+> smoke HTTP 143 toques do mapa M15 grande)**. Stream A (CEO/opencode),
+> 2026-12-25/27.
 
 ## 1. Contexto (pedido do usuário)
 
@@ -533,3 +535,75 @@ mount SPA devolveria 405 (§9.5).
 - **Restante:** (1) commit do stage **só com pedido do usuário**;
   (2) smoke opcional pelo botão real do Dashboard (mesma rota, já
   provada por HTTP).
+
+## 11. Sessão 2026-12-27 — COMMIT `6d7486f` + UVICORN RE-SUBIDA PÓS-COMMIT
+
+Pedido do usuário ("sim, commitar stage agora") = stage §3 do
+HANDOFF-TOUCH-AUDIT-GRANDE-M15 commitado como **`6d7486f`** (22
+arquivos, incl. esta rota + `ZonemapScreen` + testes) + registro
+`712c8a2`, ambos pushados. Suítes antes do commit: VisionMap **394
+passed**, PythonAI **370 passed + 2 pre-existentes** `test_gann_map`,
+`npm run build` verde.
+
+### 11.1 Boot (porta livre, 0 python/teste antes)
+
+- Instância anterior (pai 9620 antigo? não — a anterior já tinha
+  morrido; `:8000` **sem listener** no probe pré-commit).
+- Boot receita padrão (cwd=`PythonAI`, venv
+  `-m uvicorn api.app:app --host 127.0.0.1 --port 8000`):
+  pai **9620** → filho **17368 LISTEN :8000**; logs
+  `api_run.20261226.0054.{out,err}.log`; startup ~15 s (o boot roda o
+  fold do `ai_drift` no stdout do log).
+
+### 11.2 Probes
+
+- `POST /api/zonemap/touches {}` → **400**
+  `{"detail":"informe zonemapPath ou jobId"}` = **rota no ar** (era
+  405 quando fora);
+- `POST /api/zonemap/extract {}` → 422 · `GET /ai/guard` → 200
+  (`blocked=true reason=ai_drift hit_rate=0.59` — pendência
+  **guard ai_drift**, ver dica);
+- path real dos jobs = **`GET /api/zonemap/jobs`** (meus probes
+  `/jobs` e `/api/jobs` davam 404 = erro do probe, não bug).
+
+### 11.3 Smoke 1 (default `m15=dataset/XAUUSD_M15.csv`) — degradação
+
+200 mas **0 toques + `fit: null` + warning fallback**. Causas
+diagnosticadas (comportamento, não bug da rota):
+
+1. **CSV canônico acaba 20/12 23:00**; o mapa minmap M15 grande cobre
+   17→25/12 → só **1 das 6 âncoras** cai no CSV (< 2 = `fit_x_by_bar`
+   → None);
+2. janela 18–20/12 (recorte abaixo) sem toques nas diagonais;
+3. **`cut` default = `time_range.start` = `2026-12-18T14:05Z`**
+   (wall-clock do `fit_time_scale` — o campo `time_range` do JSON
+   **não** foi corrigido pelo fix D2/§8.4; o `ZoneMapSource` recalcula
+   `t0` por âncora, mas o recorte do route usa o campo cru → perde
+   ~86 barras da borda esquerda). Registrado como achado; mudar o
+   `cut` exige análise/teste (não fazer sem pedido).
+
+### 11.4 Smoke 2 (CSV da janela + `since=17/12`) — PERFEITO
+
+`POST /touches {"zonemapPath": …minmap_m15big.json,
+"m15":"%TEMP%\\opencode\\XAUUSD_M15_window.csv",
+"since":"2026-12-17T00:00:00"}` → **HTTP 200**:
+
+- **counts: REJECT 77 · BREAK 54 · NONE 12 · BUY 48 · SELL 83 ·
+  total 143** = idêntico ao CLI do §3 (mesmo mapa, mesmos dados);
+- `fit` **slope 2.405056 / maxResid 0.266 / 6 âncoras** = idêntico ao
+  §8.11; `warning: null`; `overlay` dataURL 683.542 chars;
+- primeira row com **`wick_bar=77 wick_price=3719.355`** = colunas
+  §3 vivas na API;
+- artefatos do smoke (`zones/touch_catalog.csv` +
+  `zones/touch_overlay.png`) **removidos após o smoke** (untracked,
+  precedente §10.4).
+
+### 11.5 Estado
+
+- API :8000 **viva** (pai 9620 → filho 17368) com a rota em `6d7486f`.
+- **Para mapas com janela além de 20/12:** passar `m15` = CSV da
+  janela (`%TEMP%\opencode\XAUUSD_M15_window.csv`, 2268 barras
+  20/11→24/12) e `since` explícito.
+- Próxima pendência da lista: **parser `runVM_only.htm`** →
+  Order FAILED 17/12 → guard `ai_drift` → D53+.
+- Sujo alheio intacto; nenhum teste pesado rodando.

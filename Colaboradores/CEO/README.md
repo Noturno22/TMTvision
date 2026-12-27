@@ -8,6 +8,33 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-27 01:30 (**STOP do usuário — commit `6d7486f` PUSHADO + pendência
+  1 (uvicorn/rota `/touches`) CONCLUÍDA; nada commitado nesta janela**):
+  sync OK; anúncio `STREAM A` no dica. **(1) PEDIDO** esclarecido pelo
+  usuário = commit do stage §3 → conferido diff arquivo a arquivo (22
+  arquivos stream A), suítes **VisionMap 394 passed / PythonAI 370 + 2
+  pre-existentes `test_gann_map` / npm build verde**, stage seletivo →
+  **COMMIT `6d7486f` + registro `712c8a2`, push OK** (`c9450eb..712c8a2`);
+  sujo alheio intacto (artifacts, live_features*, MQL5, Config,
+  StrategyScreen, F2/ITEM5, magic, untracked). **(2) Pendência 1 —
+  uvicorn:** `:8000` livre, 0 python → boot receita padrão = pai 9620 →
+  filho **17368 LISTEN** (logs `api_run.20261226.0054.*`); probes:
+  `POST /touches {}` = **400** "informe zonemapPath ou jobId" (era 405),
+  `/extract` = 422, `/ai/guard` = 200 `blocked=true ai_drift hit_rate
+  0.59` (pendência guard viva), path real dos jobs = `/api/zonemap/jobs`
+  (404 nos meus probes `/jobs` = erro do probe, não bug). **(3) Smoke 1**
+  (default `dataset/XAUUSD_M15.csv`): 200 mas 0 toques + `fit null` =
+  CSV canônico acaba **20/12 23:00** vs mapa 17→25/12 (1/6 âncora) +
+  `cut` default = `time_range.start` **wall-clock não corrigido pelo D2**
+  (achado, mudar exige pedido). **(4) Smoke 2** (`m15=%TEMP%\opencode\
+  XAUUSD_M15_window.csv` + `since=17/12`): **200 PERFEITO — 143 toques
+  (77/54/12 = idêntico CLI §3), fit slope 2.405056 resid 0.266 n=6,
+  warning null, row0 `wick_bar/wick_price`** (colunas §3 vivas); artefatos
+  do smoke em `zones/` removidos. **(5) Docs:** handoff TOUCHES **§11**
+  + cabeçalho, este README, dica (stage sujo = só esses 3 docs, aguardando
+  PEDIDO). **PROXIMO EXATO:** pendências — (1) parser `runVM_only.htm`,
+  (2) Order FAILED 17/12, (3) guard ai_drift (0.59 < floor 0.736),
+  (4) D53+. API :8000 viva (pai 9620/filho 17368, não matar).
 - 2026-12-26 (**PEDIDO do usuário = commit do stage §3 PUSHADO `6d7486f`**):
   suites antes do commit: VisionMap **394 passed**, PythonAI **370 passed +
   2 pre-existentes** `test_gann_map`, `npm run build` verde. Stage seletivo

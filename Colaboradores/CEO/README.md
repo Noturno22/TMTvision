@@ -8,6 +8,64 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-27 (pedido: plano aprovado «sim» — toggle D/H nos toques):
+  **`kinds` diagonal/horizontal no motor + rota + Dashboard (§12 do
+  handoff TOUCHES)**. `touch_audit.iter_touches(kinds=...)` (default
+  `("diagonal",)` = comportamento antigo; `TOUCH_KINDS` + `ValueError`
+  em kind inválido/vazio) + legenda extraída em `touch_legend` (base
+  byte-idêntica sem toques horizontais = overlays antigos unchanged;
+  ganha `| D=n H=m` só com toque horizontal); `POST /touches` ganhou
+  `TouchesRequest.kinds` (`None`→`["diagonal"]`, `[]`/inválido = 422),
+  `counts.diagonal/horizontal` e eco de `kinds`; `ZonemapScreen` com
+  toggles Diagonais/Horizontais (ambos ON), **auto-roda os toques ao
+  terminar extract/auto** (botão vira «Recalcular toques»), toggle
+  recalcula e badges `D n`/`H m`. Testes **+7 VisionMap +3 PythonAI**:
+  VisionMap **408 passed**, PythonAI **373 passed + 2 pre-existentes
+  `test_gann_map`**,   `npm run build` verde. **Nada commitado** (stage p/ PEDIDO: touch_audit
+  + testes, zonemap.py + testes, ZonemapScreen, handoff §12, README,
+  dica). **STOP do usuário** («salve tudo detalhado e para»): **restart
+  uvicorn FEITO** (a API já tinha morrido sozinha; boot correto cwd=
+  `PythonAI`, pai 18392 → filho **7444 LISTEN :8000**, logs
+  `api_run.20261227.170535.*`) e **rota nova VIVA** — probes
+  `POST /touches {}`=400 (inalterado), `{"kinds":["foo"]}`=422,
+  `{"kinds":[]}`=422; `/jobs`=200 e `/ai/guard`=200. `sync.ps1` do
+  início: pull OK, push falhou por rede (repetir antes de commitar).
+  **Retomada:** PEDIDO do commit do stage 8 arquivos → pendências
+  (Order FAILED 17/12, guard ai_drift, D53+); opcional smoke HTTP real
+  do `/touches` com `kinds`.
+- 2026-12-27 (pedido: retorno da R1 diagonais+horizontais): backtest
+  `backtest_compare --no-model` (33.691 barras M15 18/07/2025→20/12/2026,
+  `zonemap_ref`, gates `ma_cross,ltf`, saída hmin/p50, sem custos).
+  **R1/B-heurística: 137 trades, WR 40,9%, PF 1,55, net +44,09R**,
+  expect +0,32R/trade, maxDD 12,45R, 73,7% dias+. Desdobramento por
+  tipo: **diagonal** 39t WR 46,2% net +17,80R PF 1,86 | **horizontal**
+  98t WR 38,8% net +26,30R PF 1,44 (pior: H13 SELL 0/8 −8,00R).
+  Entregas: `Docs/status/BACKTEST-R1-DIAGONAIS-HORIZONTAIS-20261227.md`
+  (+ `.json` + 2 overlays em `VisionMap/output/overlays/`), entrada dica.
+  Nada commitado (stage p/ PEDIDO). Toggle `diag_only` (D55) segue em
+  aberto — só analisado, não implementado.
+- 2026-12-27 (sessão «faça tudo» — commit 61afaff + restart + pendências
+  D53/D54): (1) **Commit `61afaff` [VISIONMAP] pushado** (fix sem_atr
+  D53, 11 arquivos) + **restart uvicorn :8000** autorizado (pai 13936 →
+  filho 14056 LISTEN, logs `api_run.20261227.1100.*`, probes /ai/guard e
+  /touches OK = normalização do `score()` viva). (2) **D53 registrado**
+  em DECISIONS.md (canonicalização XAUUSDc→XAUUSDm, opção 1 do usuário).
+  (3) **Experimento (b) do guard executado**: merge MT5 → CSVs até
+  24/12 (canônicos intactos), `auto_zonemap_20261215` (H39 D12), walker
+  17 fontes → `fase5/zone_dataset_20261227.csv` (415.931 rows,
+  31/07/2025→24/12/2026), retrain `--no-perm` = **gate_failed PIOR**
+  (acc −1.23pp FAIL, F1 −2.72pp FAIL, gate interno falhou folds
+  2026-05/2026-12) → v3 genuinamente pior, hipótese cross-dataset da
+  ANALISE-REGRESSAO-V3 não se sustenta no dado fresco. (4) **D54
+  registrado**: ACEITAR drift provisoriamente (sem mudar piso/código;
+  consumidores auditados: `/score` nunca emite `detail=ai_drift` → EA
+  não bloqueia; efeito real = ciclo pause/retrain/resume já drenado) +
+  3 critérios de reabertura. (5) `RETRAIN_DATASET` → 20261227 (retrain
+  autônomo não roda mais no dataset de 19/12). (6) Suíte VisionMap
+  **401 passed** (65s). STAGE p/ PEDIDO: DECISIONS.md (D53+D54),
+  `run_weekly_retrain.py`, `weekly_retrain_audit.jsonl`,
+  `zones/auto/zonemap_auto_20261215.json` (novo), dica, este README.
+  Sujo alheio intacto.
 - 2026-12-27 (retomada «minha vez» pos-STOP D53 sem_atr): **implementação
   CONCLUÍDA, nada commitado**. (1) Teste novo em `test_ai_route.py`
   (score XAUUSDc → live recebe XAUUSDm) + **bug pego pelo teste**: o

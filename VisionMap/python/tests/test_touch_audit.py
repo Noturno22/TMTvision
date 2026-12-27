@@ -8,10 +8,12 @@ import pytest
 from VisionMap.python.labels import LABEL_BREAK, LABEL_REJECT, _origin_side
 from VisionMap.python.touch_audit import (
     AUDIT_COLUMNS,
+    TOUCH_KINDS,
     XFit,
     fit_x_by_bar,
     iter_touches,
     render_touch_overlay,
+    touch_legend,
     touch_point,
     touch_xy,
     touch_xy_time,
@@ -343,3 +345,82 @@ def test_colunas_inclinacao_sem_angle_ficam_vazias():
     assert rows and all(r["angle_deg"] == "" for r in rows)
     assert all(r["price_rising"] == "" for r in rows)
     assert all(r["ratio"] == 1.0 for r in rows)   # ratio existe no mapa
+
+
+# ----------------------------------------------------------------------
+# kinds (pedido 2026-12-27 — toggle Diagonais/Horizontais no Dashboard)
+# ----------------------------------------------------------------------
+def test_kinds_default_so_diagonal():
+    """default (ou kinds explícito) = comportamento antigo: só D0."""
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src, kinds=("diagonal",))
+    assert rows and all(r["zone_kind"] == "diagonal" for r in rows)
+    assert [r["zone_id"] for r in rows] == ["D0", "D0"]
+    # sem kinds nenhum = mesmo resultado (default preservado)
+    assert [r["bar_index"] for r in iter_touches(m15, src)] == [100, 150]
+
+
+def test_kinds_ambos_episodios_dos_dois_kinds():
+    """POSITIVO: H0 e D0 no MESMO preço -> episódios dos 2 kinds, iguais."""
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src, kinds=("diagonal", "horizontal"))
+    assert [(r["zone_kind"], r["zone_id"]) for r in rows] == [
+        ("diagonal", "D0"), ("horizontal", "H0"),
+        ("diagonal", "D0"), ("horizontal", "H0"),
+    ]
+    # episódio/lado/label/wick iguais aos da diagonal (preço constante)
+    assert [r["n_toque_na_zona"] for r in rows] == [1, 1, 2, 2]
+    assert [r["bars_in_touch"] for r in rows] == [3, 3, 2, 2]
+    assert [r["label"] for r in rows] == [
+        LABEL_REJECT, LABEL_REJECT, LABEL_BREAK, LABEL_BREAK]
+    assert all(r["lado"] == "acima" for r in rows)
+
+
+def test_kinds_somente_horizontal():
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src, kinds=("horizontal",))
+    assert rows and all(r["zone_kind"] == "horizontal" for r in rows)
+    assert [r["zone_id"] for r in rows] == ["H0", "H0"]
+    assert [r["n_toque_na_zona"] for r in rows] == [1, 2]
+
+
+def test_kinds_invalido_levanta_value_error():
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    with pytest.raises(ValueError, match="kinds invalido"):
+        iter_touches(m15, src, kinds=("vertical",))
+    with pytest.raises(ValueError, match="kinds vazio"):
+        iter_touches(m15, src, kinds=())
+    assert set(TOUCH_KINDS) == {"diagonal", "horizontal"}
+
+
+def test_touch_legend_sem_horizontal_mantem_legenda_antiga():
+    """NEGATIVE: só diagonais -> base EXATA byte a byte (overlay antigo unchanged)."""
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src)
+    legend = touch_legend(rows, {"buy": 1, "sell": 1, "none": 0}, drawn=2)
+    assert legend == (
+        "toques=2/2 BUY=1 SELL=1 toque=0 | "
+        "cheio=reject X=break vazado=toque puro")
+    assert "D=" not in legend and "H=" not in legend
+
+
+def test_touch_legend_com_horizontal_ganha_d_e_h():
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src, kinds=("diagonal", "horizontal"))
+    legend = touch_legend(rows, {"buy": 2, "sell": 2, "none": 0}, drawn=4)
+    assert legend.startswith("toques=4/4 BUY=2 SELL=2 toque=0 |")
+    assert legend.endswith("| D=2 H=2")
+
+
+def test_touch_legend_somente_horizontal_zera_d():
+    m15 = _bars()
+    src = ZoneMapSource(_zonemap(), m15.index)
+    rows = iter_touches(m15, src, kinds=("horizontal",))
+    legend = touch_legend(rows, {"buy": 1, "sell": 1, "none": 0}, drawn=2)
+    assert legend.endswith("| D=0 H=2")

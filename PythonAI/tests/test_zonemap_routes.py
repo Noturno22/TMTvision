@@ -377,6 +377,10 @@ def test_touches_from_auto_zonemap():
     assert c["total"] == len(body["rows"])
     assert c["reject"] + c["break"] + c["none"] == c["total"]
     assert c["buy"] + c["sell"] <= c["total"]
+    # kinds default = so diagonal (comportamento antigo inalterado)
+    assert body["kinds"] == ["diagonal"]
+    assert c["diagonal"] == c["total"]
+    assert c["horizontal"] == 0
     assert body["warning"] is None or isinstance(body["warning"], str)
     assert body["fit"] is None or set(body["fit"]) == {
         "slope", "intercept", "maxResid", "nAnchors"}
@@ -415,8 +419,52 @@ def test_touches_window_outside_csv_is_200_with_warning():
     body = t.json()
     assert body["rows"] == []
     assert body["counts"] == {"reject": 0, "break": 0, "none": 0,
-                              "buy": 0, "sell": 0, "total": 0}
+                              "buy": 0, "sell": 0, "diagonal": 0,
+                              "horizontal": 0, "total": 0}
     assert body["warning"] and "sem barras" in body["warning"]
+
+
+def test_touches_kinds_ambos_ecoa_e_soma_counts():
+    """POSITIVO: kinds=[diagonal, horizontal] -> ecoado + counts por kind somam."""
+    client = _client()
+    zpath = _auto_zonemap_path(client)
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "kinds": ["diagonal", "horizontal"]},
+    )
+    assert t.status_code == 200, t.text
+    body = t.json()
+    assert body["kinds"] == ["diagonal", "horizontal"]
+    c = body["counts"]
+    assert c["diagonal"] + c["horizontal"] == c["total"] == len(body["rows"])
+    # cada row pertence a um kind pedido e o count bate com as rows
+    assert all(r["zone_kind"] in ("diagonal", "horizontal") for r in body["rows"])
+    assert c["diagonal"] == sum(1 for r in body["rows"]
+                                if r["zone_kind"] == "diagonal")
+    assert c["horizontal"] == sum(1 for r in body["rows"]
+                                  if r["zone_kind"] == "horizontal")
+    assert c["horizontal"] >= 1  # mapa auto tem horizontais na janela
+
+
+def test_touches_kinds_invalido_e_422():
+    client = _client()
+    zpath = _auto_zonemap_path(client)
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "kinds": ["foo"]},
+    )
+    assert t.status_code == 422
+    assert "kinds" in t.json()["detail"]
+
+
+def test_touches_kinds_vazio_e_422():
+    client = _client()
+    zpath = _auto_zonemap_path(client)
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "kinds": []},
+    )
+    assert t.status_code == 422
 
 
 def test_touches_missing_zonemap_is_404():

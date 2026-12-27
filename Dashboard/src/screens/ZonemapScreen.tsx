@@ -42,12 +42,16 @@ type ZonemapJob = {
   result: ZonemapResult | null
 }
 
+type TouchKind = 'diagonal' | 'horizontal'
+
 type TouchesCounts = {
   reject: number
   break: number
   none: number
   buy: number
   sell: number
+  diagonal: number
+  horizontal: number
   total: number
 }
 
@@ -55,6 +59,7 @@ type TouchesResult = {
   ok: boolean
   rows: Record<string, unknown>[]
   counts: TouchesCounts
+  kinds: TouchKind[]
   fit: { slope: number; intercept: number; maxResid: number; nAnchors: number } | null
   overlay: string
   warning: string | null
@@ -126,7 +131,12 @@ export default function ZonemapScreen() {
   const [touches, setTouches] = useState<TouchesResult | null>(null)
   const [touchesBusy, setTouchesBusy] = useState(false)
   const [touchesError, setTouchesError] = useState<string | null>(null)
+  const [kinds, setKinds] = useState<Record<TouchKind, boolean>>({
+    diagonal: true,
+    horizontal: true,
+  })
   const runId = useRef(0)
+  const touchesId = useRef(0)
 
   useEffect(() => () => { runId.current += 1 }, [])
 
@@ -139,6 +149,7 @@ export default function ZonemapScreen() {
     setError(null)
     setTouches(null)
     setTouchesError(null)
+    touchesId.current += 1
     if (f) {
       try {
         setPreview(await readFileAsDataURL(f))
@@ -163,6 +174,7 @@ export default function ZonemapScreen() {
     setElapsedFinal(null)
     setTouches(null)
     setTouchesError(null)
+    touchesId.current += 1
     try {
       const body =
         mode === 'extract'
@@ -200,6 +212,11 @@ export default function ZonemapScreen() {
           setResult(snap.result)
           setElapsedFinal(snap.elapsedSec)
           setJob(null)
+          // auto: extract/auto concluiu -> roda os toques sozinho (§ plano
+          // 2026-12-27) e mostra o PNG; o botao vira "Recalcular toques".
+          if (snap.result?.files?.zonemap) {
+            void runTouches(snap.result.files.zonemap, kinds)
+          }
           return
         }
         if (snap.status === 'error') {
@@ -220,20 +237,41 @@ export default function ZonemapScreen() {
     }
   }
 
-  const loadTouches = async () => {
-    if (!result?.files.zonemap || touchesBusy) return
+  const runTouches = async (
+    zonemapPath: string,
+    k: Record<TouchKind, boolean>,
+  ) => {
+    const list = (['diagonal', 'horizontal'] as TouchKind[]).filter((x) => k[x])
+    if (list.length === 0) return
+    const id = ++touchesId.current
     setTouchesBusy(true)
     setTouchesError(null)
     try {
       const body = await apiPost<TouchesResult>('/api/zonemap/touches', {
-        zonemapPath: result.files.zonemap,
+        zonemapPath,
+        kinds: list,
       })
+      if (id !== touchesId.current) return // resposta obsoleta (novo toggle/run)
       setTouches(body)
     } catch (err) {
+      if (id !== touchesId.current) return
       setTouchesError(err instanceof Error ? err.message : String(err))
     } finally {
-      setTouchesBusy(false)
+      if (id === touchesId.current) setTouchesBusy(false)
     }
+  }
+
+  const loadTouches = () => {
+    if (!result?.files.zonemap) return
+    void runTouches(result.files.zonemap, kinds)
+  }
+
+  const toggleKind = (kind: TouchKind) => {
+    const next = { ...kinds, [kind]: !kinds[kind] }
+    if (!next.diagonal || !next.horizontal) return // pelo menos um ativo
+    setKinds(next)
+    // trocar o toggle recalcula se ja houver resultado (plano 2026-12-27)
+    if (result?.files.zonemap) void runTouches(result.files.zonemap, next)
   }
 
   const s = result?.summary
@@ -465,13 +503,35 @@ export default function ZonemapScreen() {
                 Baixar zonemap.json
               </button>
             )}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => toggleKind('diagonal')}
+                aria-pressed={kinds.diagonal}
+                className={`pill ${kinds.diagonal ? 'bg-warn text-panel' : 'bg-panel2 text-muted hover:text-white'}`}
+              >
+                Diagonais
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleKind('horizontal')}
+                aria-pressed={kinds.horizontal}
+                className={`pill ${kinds.horizontal ? 'bg-warn text-panel' : 'bg-panel2 text-muted hover:text-white'}`}
+              >
+                Horizontais
+              </button>
+            </div>
             <button
               type="button"
               onClick={loadTouches}
               disabled={touchesBusy}
               className="rounded-md border border-warn/60 bg-warn/15 px-3 py-1.5 text-[11px] font-semibold text-warn hover:bg-warn/25 disabled:opacity-50"
             >
-              {touchesBusy ? 'Calculando toques...' : 'Ver toques/reações'}
+              {touchesBusy
+                ? 'Calculando toques...'
+                : touches
+                  ? 'Recalcular toques'
+                  : 'Ver toques/reações'}
             </button>
           </div>
 
@@ -487,6 +547,8 @@ export default function ZonemapScreen() {
                 <Badge tone="warn">REJECT {touches.counts.reject}</Badge>
                 <Badge tone="accent">BREAK {touches.counts['break']}</Badge>
                 <Badge tone="neutral">NONE {touches.counts.none}</Badge>
+                <Badge tone="neutral">D {touches.counts.diagonal}</Badge>
+                <Badge tone="neutral">H {touches.counts.horizontal}</Badge>
                 <Badge tone="up">BUY {touches.counts.buy}</Badge>
                 <Badge tone="down">SELL {touches.counts.sell}</Badge>
                 <Badge tone="neutral">total {touches.counts.total}</Badge>

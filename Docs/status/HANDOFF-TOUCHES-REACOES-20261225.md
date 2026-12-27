@@ -5,8 +5,13 @@
 > verdes), **commitado em `6d7486f` (2026-12-27, pedido — stage §3 do
 > HANDOFF-TOUCH-AUDIT-GRANDE-M15 no mesmo commit)** e **no ar desde
 > 2026-12-27 (§11: uvicorn re-subida pós-commit, probes 400/422 OK,
-> smoke HTTP 143 toques do mapa M15 grande)**. Stream A (CEO/opencode),
-> 2026-12-25/27.
+> smoke HTTP 143 toques do mapa M15 grande)**. **`§12` (2026-12-27,
+> pedido «sim»): `kinds` diagonal/horizontal no motor + rota + toggle do
+> Dashboard — código/testes/docs FEITOS e verdes, NÃO commitado (stage
+> p/ PEDIDO); uvicorn :8000 RE-SUBIDO após pedido do usuário (filho
+> 7444, logs `api_run.20261227.170535.*`) com a rota nova VIVA (probes
+> 400/422 OK — §12.5).** Stream A
+> (CEO/opencode), 2026-12-25/27.
 
 ## 1. Contexto (pedido do usuário)
 
@@ -607,3 +612,101 @@ diagnosticadas (comportamento, não bug da rota):
 - Próxima pendência da lista: **parser `runVM_only.htm`** →
   Order FAILED 17/12 → guard `ai_drift` → D53+.
 - Sujo alheio intacto; nenhum teste pesado rodando.
+
+## 12. Sessão 2026-12-27 — `kinds` diagonal/horizontal (toggle D/H)
+
+Pedido do usuário (plano aprovado com «sim»): o motor de toques passa a
+aceitar **horizontais** além das diagonais, com toggle no Dashboard —
+`diag_leg_study` (pernas) e `DECISIONS.md` **fora de escopo**.
+
+### 12.1 Motor — `VisionMap/python/touch_audit.py`
+
+- **`TOUCH_KINDS = ("diagonal", "horizontal")`** e
+  **`iter_touches(..., kinds=("diagonal",))`**: default = comportamento
+  antigo **byte a byte** (testes e CLI `main` intactos — nenhum chamador
+  existente passa `kinds`, `diag_leg_study` continua só diagonais).
+  `ValueError` em kind desconhecido (`kinds invalido`) ou `kinds` vazio
+  (`kinds vazio`); o filtro é `z.kind in kinds_set` no loop.
+- Horizontal = `Zone` de preço constante (`_const_zone`), então
+  **episódio/lado/label/wick/reação funcionam igual** (mesmo código);
+  `zone_kind` da linha identifica o tipo. Com H0 e D0 no mesmo preço,
+  saem 2 episódios por visita (um por kind), com `n_toque_na_zona`
+  independente.
+- **`touch_legend(rows, counts, drawn)`** (função testável): base =
+  legenda antiga **exata** quando não há toque horizontal (overlays
+  antigos unchanged); com toque horizontal ganha o sufixo
+  **`| D=n H=m`** (contagens por `zone_kind` em `rows` = catálogo
+  inteiro, não só marcadores no ROI). `render_touch_overlay` passou a
+  usá-la.
+
+### 12.2 Rota — `PythonAI/api/routes/zonemap.py`
+
+- **`TouchesRequest.kinds: list[str] | None`** — `None` →
+  `["diagonal"]`; `_resolve_kinds` valida ∈ {diagonal, horizontal} e
+  **`[]` ou inválido = 422** (checado antes de resolver o zonemap).
+- `_run_touches(..., kinds)` repassa ao motor; **`counts` ganhou
+  `diagonal`/`horizontal`** (soma por `zone_kind` das rows) e a
+  resposta **ecoa `kinds`**.
+- Docstring/módulo e comentário da seção atualizados.
+
+### 12.3 Dashboard — `Dashboard/src/screens/ZonemapScreen.tsx`
+
+- **Toggles `Diagonais` / `Horizontais`** (ambos ON por padrão; o
+  último ativo não desliga — sempre ≥1 kind).
+- **Auto:** ao terminar o extract/auto (`status=done`) roda os toques
+  sozinho e mostra o PNG; o botão vira **«Recalcular toques»**.
+- Trocar o toggle **recalcula se já houver resultado**;
+  `touchesId.current` descarta respostas obsoletas (toggle rápido ou
+  nova run durante o voo).
+- **Badges `D n` / `H m`** ao lado de REJECT/BREAK/NONE (além de
+  BUY/SELL/total/fit).
+
+### 12.4 Testes + suítes (§4)
+
+- VisionMap `test_touch_audit.py` **+7**: default só D0; `kinds` ambos
+  = 4 episódios D0/H0 (mesmo preço, label/lado/bars iguais);
+  somente-horizontal; kinds inválido/vazio = `ValueError`; 3 do helper
+  da legenda (base exata sem H, `| D=2 H=2` com H, `| D=0 H=2`
+  horizontal-only).
+- PythonAI `test_zonemap_routes.py` **+3**: `kinds` ecoado +
+  `diagonal+horizontal == total == len(rows)` + contagem por row;
+  `["foo"]` = 422; `[]` = 422. Teste da janela vazia ajustado
+  (igualdade exata de `counts` agora com `diagonal:0, horizontal:0`);
+  default inalterado assertado (`kinds == ["diagonal"]`, só diagonais).
+- **Suítes:** VisionMap **408 passed** (110s) · PythonAI **373 passed
+  + 2 pre-existentes `test_gann_map`** (dataset × âncora do mapa
+  desenhado — fora do escopo, não relacionado) · **`npm run build`
+  verde** (632 módulos, warning pré-existente de chunk >500 kB).
+
+### 12.5 Estado / pendências (STOP 2026-12-27 do usuário)
+
+- **NADA COMMITADO.** STAGE seletivo p/ PEDIDO (re-ler `git status`):
+  `VisionMap/python/touch_audit.py`, `VisionMap/python/tests/test_touch_audit.py`,
+  `PythonAI/api/routes/zonemap.py`, `PythonAI/tests/test_zonemap_routes.py`,
+  `Dashboard/src/screens/ZonemapScreen.tsx`, este handoff,
+  `Colaboradores/CEO/README.md`, `dica.txt`.
+- **RESTART uvicorn :8000 FEITO** (pedido «Sim, reiniciar agora»):
+  a API já tinha morrido sozinha (porta sem LISTEN, 0 pythons — nada
+  morto por mim); 1ª tentativa falhou por cwd errado (raiz →
+  `ModuleNotFoundError: No module named 'api'`, log
+  `api_run.20261227.170446.*`); 2ª com a receita padrão (cwd=`PythonAI`)
+  = pai **18392** → filho **7444 LISTEN :8000**, logs
+  `api_run.20261227.170535.{out,err}.log` (startup ~15 s, fold do
+  `ai_drift` no err.log).
+- **Probes p/ restart (rota nova VIVA):**
+  `GET /api/zonemap/jobs` = 200 · `GET /ai/guard` = 200 ·
+  `POST /touches {}` = **400** (inalterado) ·
+  `POST /touches {"kinds":["foo"]}` = **422** ·
+  `POST /touches {"kinds":[]}` = **422** — só payloads inválidos
+  (400/422), nenhum artefato de smoke gravado.
+- **`sync.ps1` no início da janela:** pull OK, **push falhou por rede**
+  (github.com:443 timeout/reset) — repetir antes de commitar.
+- Sujo alheio intacto (MQL5/**, Config/**, StrategyScreen, DECISIONS.md,
+  live_features*/run_weekly_retrain, handoffs F2/ITEM5, magic/**,
+  untracked). Nenhum teste pesado rodando.
+- **Retomada exata:** (a) PEDIDO do commit do stage acima (só
+  `[VISIONMAP]`, stage seletivo, suítes re-rodadas na hora); (b)
+  pendências da lista: Order FAILED 17/12 (diagnosticado), guard
+  `ai_drift` (hit 0.59 < floor 0.736, blocked=true), D53+ em
+  DECISIONS (D52 atual); (c) opcional: smoke HTTP real do `/touches`
+  com `kinds` em mapa válido (não feito — só probes 400/422).

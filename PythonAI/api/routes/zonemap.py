@@ -21,9 +21,11 @@ uma run anterior (`zonemapPath` ou reuso via `jobId`), roda o motor
 `touch_audit` (`iter_touches` + `fit_x_by_bar` + `render_touch_overlay`)
 e devolve o catalogo de toques/reacoes (REJECT/BREAK/NONE + direcao) com
 contagens, fit, overlay dataURL e artefatos no DIR DA RUN (reuso de path
-curto p/ MAX_PATH). Janela sem barras no CSV = 200 com 0 toques + warning
-(nunca erro); zonemap reprovado = warning + 0 toques; sem fit = warning
-de fallback de relogio.
+curto p/ MAX_PATH). `kinds` escolhe diagonal/horizontal (default
+`["diagonal"]`; invalido/vazio = 422) e a resposta ecoa `kinds` + contagens
+`diagonal`/`horizontal` em `counts`. Janela sem barras no CSV = 200 com 0
+toques + warning (nunca erro); zonemap reprovado = warning + 0 toques; sem
+fit = warning de fallback de relogio.
 
 Progresso REAL: `extract_zones` e `build_auto_zonemap` aceitam um callback
 `progress(pct, stage)` chamado nas etapas reais do calculo (inclusive o
@@ -119,6 +121,29 @@ class TouchesRequest(BaseModel):
         description="recorte YYYY-MM-DD (default: time_range.start do zonemap)")
     warmup: int = Field(default=0, description="descarta toques com ancora antes desta barra")
     nLabel: int = Field(default=40, description="janela do label REJECT/BREAK/NONE (N_LABEL_BARS)")
+    kinds: list[str] | None = Field(
+        default=None,
+        description="tipos de linha a auditar: diagonal e/ou horizontal "
+                    "(default: [diagonal] = comportamento antigo)")
+
+
+#: kinds aceitos em `TouchesRequest.kinds` (espelho de touch_audit.TOUCH_KINDS;
+#: None -> default ["diagonal"]; vazio/invalido = 422).
+_TOUCH_KINDS = ("diagonal", "horizontal")
+
+
+def _resolve_kinds(kinds: list[str] | None) -> list[str]:
+    """Normaliza `kinds` da rota: None -> ["diagonal"]; vazio/invalido = 422."""
+    out = list(kinds) if kinds is not None else ["diagonal"]
+    if not out:
+        raise HTTPException(
+            status_code=422, detail="kinds precisa ter ao menos um tipo")
+    for k in out:
+        if k not in _TOUCH_KINDS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"kinds invalido: {k!r} (aceitos: {list(_TOUCH_KINDS)})")
+    return out
 
 
 def _decode_image(b64: str, name: str | None) -> tuple[bytes, str]:
@@ -465,9 +490,10 @@ async def post_auto(req: AutoRequest,
 
 
 # ----------------------------------------------------------------------
-# POST /api/zonemap/touches — catalogo de toques/reacoes nas diagonais
-# (HANDOFF-TOUCHES-REACOES §3.1/§8.3 — motor touch_audit, sem job:
-# toques e barato ~1200 barras, resposta unica em asyncio.to_thread)
+# POST /api/zonemap/touches — catalogo de toques/reacoes nas linhas do mapa
+# (diagonais e/ou horizontais via `kinds`; HANDOFF-TOUCHES-REACOES §3.1/§8.3
+# — motor touch_audit, sem job: toques e barato ~1200 barras, resposta unica
+# em asyncio.to_thread)
 # ----------------------------------------------------------------------
 def _resolve_touch_zonemap(req: TouchesRequest) -> Path:
     """zomemapPath direto ou reuso do `files.zonemap` de um job (400/404)."""
@@ -531,8 +557,8 @@ def _touch_background(zm: dict, run_dir: Path):
 
 
 def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
-                 warmup: int, n_label: int) -> dict[str, Any]:
-    """Varre toques nas diagonais do zonemap -> catalogo + overlay (sync)."""
+                 warmup: int, n_label: int, kinds: list[str]) -> dict[str, Any]:
+    """Varre toques nas linhas de `kinds` do zonemap -> catalogo + overlay (sync)."""
     import cv2
     import pandas as pd
 
@@ -581,7 +607,8 @@ def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
         warnings.append(
             "fit indisponível → fallback de relógio (marcador pode cair fora da vela)")
 
-    rows = iter_touches(m15, source, n_label=n_label, warmup=warmup)
+    rows = iter_touches(m15, source, n_label=n_label, warmup=warmup,
+                        kinds=kinds)
     catalog_path = write_catalog(rows, run_dir)
 
     out = render_touch_overlay(zm, _touch_background(zm, run_dir), rows, fit)
@@ -598,7 +625,7 @@ def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
         buf.tofile(str(overlay_path))
 
     counts = {"reject": 0, "break": 0, "none": 0, "buy": 0, "sell": 0,
-              "total": len(rows)}
+              "diagonal": 0, "horizontal": 0, "total": len(rows)}
     for r in rows:
         lab = r.get("label")
         if lab in ("REJECT", "BREAK", "NONE"):
@@ -606,12 +633,16 @@ def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
         direcao = r.get("direcao")
         if direcao in ("buy", "sell"):
             counts[direcao] += 1
+        zone_kind = r.get("zone_kind")
+        if zone_kind in ("diagonal", "horizontal"):
+            counts[zone_kind] += 1
 
     b64 = base64.b64encode(overlay_path.read_bytes()).decode("ascii")
     return {
         "ok": True,
         "rows": _jsonable_rows(rows),
         "counts": counts,
+        "kinds": list(kinds),
         "fit": (None if fit is None else {
             "slope": fit.slope, "intercept": fit.intercept,
             "maxResid": fit.max_resid, "nAnchors": fit.n_anchors,
@@ -629,7 +660,8 @@ async def post_touches(req: TouchesRequest):
         raise HTTPException(status_code=422, detail="nLabel precisa ser >= 1")
     if req.warmup < 0:
         raise HTTPException(status_code=422, detail="warmup precisa ser >= 0")
+    kinds = _resolve_kinds(req.kinds)
     zonemap_path = _resolve_touch_zonemap(req)
     csv_path = _resolve_m15(req.m15)
     return await asyncio.to_thread(_run_touches, zonemap_path, csv_path,
-                                   req.since, req.warmup, req.nLabel)
+                                   req.since, req.warmup, req.nLabel, kinds)

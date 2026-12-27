@@ -21,6 +21,10 @@ Decisão de catálogo: **toque = episódio** — barras consecutivas em contato 
 a mesma diagonal contam como UM toque (ancorado na 1ª barra do contato); uma
 visita de 5 barras é o "1º toque", não 5. `bars_in_touch` guarda o comprimento.
 
+`iter_touches(kinds=...)` também aceita `"horizontal"` (preço constante —
+episódio/lado/label/wick iguais aos da diagonal); default `("diagonal",)`
+mantém testes e CLI intactos (pedido 2026-12-27, toggle D/H no Dashboard).
+
 O label é o MESMO do dataset (`resolve_label`, N=40, âncora na barra do toque,
 olha i+1..i+N): ferramenta de TREINO/auditoria — em produção o label não
 existe. âncoras com janela de label incompleta (i > n-1-N) são descartadas
@@ -191,19 +195,40 @@ def touch_xy(bar_index: float, price: float, zm: dict, fit: XFit) -> tuple[float
     return x, y
 
 
+#: kinds de linha aceitos por `iter_touches` (pedido 2026-12-27: toggle
+#: Diagonais/Horizontais no Dashboard; default preserva o comportamento
+#: antigo = só diagonais).
+TOUCH_KINDS = ("diagonal", "horizontal")
+
+
 def iter_touches(
     m15: pd.DataFrame,
     source,
     *,
     n_label: int = N_LABEL_BARS,
     warmup: int = 0,
+    kinds: tuple[str, ...] | list[str] = ("diagonal",),
 ):
-    """Gera uma linha por episódio de toque em DIAGONAL (ordem de âncora).
+    """Gera uma linha por episódio de toque nas linhas de `kinds` (ordem de âncora).
+
+    `kinds` = subconjunto de `TOUCH_KINDS` (`("diagonal",)` = default, o
+    comportamento antigo — testes e CLI intactos). Horizontal tem preço
+    constante (`Zone.price_at`), então episódio/lado/label/wick funcionam
+    exatamente igual ao da diagonal; `zone_kind` da linha identifica o tipo.
+    ValueError em kind desconhecido ou `kinds` vazio (a rota da API já
+    responde 422 antes de chegar aqui).
 
     Episódio = sequência maximal de barras consecutivas em contato com a mesma
-    diagonal; zona saindo do range do mapa encerra o episódio. Só episódios
+    linha; zona saindo do range do mapa encerra o episódio. Só episódios
     com `warmup <= âncora <= n-1-n_label` (janela de label completa).
     """
+    kinds_set = frozenset(kinds)
+    if not kinds_set:
+        raise ValueError("kinds vazio (use ao menos um de TOUCH_KINDS)")
+    desconhecidos = kinds_set - set(TOUCH_KINDS)
+    if desconhecidos:
+        raise ValueError(
+            f"kinds invalido: {sorted(desconhecidos)} (aceitos: {list(TOUCH_KINDS)})")
     n = len(m15)
     i_last = n - 1 - n_label
     close = m15["close"].to_numpy(dtype=float)
@@ -311,7 +336,7 @@ def iter_touches(
 
     for i in range(n):
         dz = {
-            z.id: z for z in source.zones_at(i) if z.kind == "diagonal"
+            z.id: z for z in source.zones_at(i) if z.kind in kinds_set
         }
         for zid in [z for z in open_eps if z not in dz]:
             _flush(zid)                     # zona saiu do range do mapa
@@ -382,6 +407,25 @@ def touch_point(
     return x, y
 
 
+def touch_legend(rows: list[dict], counts: dict, drawn: int) -> str:
+    """Legenda do overlay de toques (função testável — pedido 2026-12-27).
+
+    Base = legenda de SEMPRE (contagens por direção + formato do marcador);
+    **só quando há toque horizontal** ela ganha o sufixo `| D=n H=m`
+    (contagens por `zone_kind` em `rows`, o catálogo inteiro — não só os
+    marcadores dentro do ROI). Rows só com diagonais (overlay antigo /
+    default) devolvem a base EXATA, byte a byte.
+    """
+    base = (f"toques={drawn}/{len(rows)} BUY={counts['buy']} "
+            f"SELL={counts['sell']} toque={counts['none']} | "
+            f"cheio=reject X=break vazado=toque puro")
+    n_h = sum(1 for r in rows if r.get("zone_kind") == "horizontal")
+    if n_h == 0:
+        return base
+    n_d = sum(1 for r in rows if r.get("zone_kind") == "diagonal")
+    return f"{base} | D={n_d} H={n_h}"
+
+
 def render_touch_overlay(
     zm: dict,
     img: np.ndarray,
@@ -401,7 +445,8 @@ def render_touch_overlay(
 
     Cor = direcao do trade: verde BUY, vermelho SELL, cinza toque puro.
     Forma = reacao: cheio=REJECT, X=BREAK, vazado=NONE (toque sem desfecho).
-    Rotulo `<zona>#<nº do toque>` + legenda de contagens.
+    Rotulo `<zona>#<nº do toque>` + legenda de contagens (`touch_legend`:
+    ganha `D=n H=m` só quando há toque horizontal).
     """
     import cv2
 
@@ -430,9 +475,7 @@ def render_touch_overlay(
         cv2.putText(out, label, (cx + 7, cy - 6),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.35, color, 1, cv2.LINE_AA)
     drawn = sum(counts.values())
-    legend = (f"toques={drawn}/{len(rows)} BUY={counts['buy']} "
-              f"SELL={counts['sell']} toque={counts['none']} | "
-              f"cheio=reject X=break vazado=toque puro")
+    legend = touch_legend(rows, counts, drawn)
     (tw, th), _ = cv2.getTextSize(legend, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
     cv2.rectangle(out, (4, 4), (tw + 14, th + 16), (0, 0, 0), -1)
     cv2.putText(out, legend, (10, th + 12), cv2.FONT_HERSHEY_SIMPLEX, 0.5,

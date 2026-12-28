@@ -211,6 +211,47 @@ Ambos espelham os 160 inputs do marco (diff só janela/símbolo/report).
    segue OFF).
 7. Nada de recompilar `Quan5.ex5` (HFT) até fechar 1a+1b.
 
+### 4.7 Execução 2026-12-28 (decisão do usuário: trocar janela + novo ex5)
+
+- Desvio autorizado via `question`: 1a trocada para **`2026.12.15 → 2026.12.19`**
+  (OOS após corte do treino `zone_dataset_20261217.csv` em `14/12 17:45`,
+  dentro do `time_range` de `zonemap_ref.json` até `20/12`; probe local
+  `364/364` barras com zonas acionáveis vs `0` em `21–24/12`, onde
+  `default_service` não cobre o range) e `Quan5.ex5` recompilado para
+  `19D656C0` (`.\build-ea.ps1`: `0 errors, 0 warnings`, inclui HFT Fase 2).
+- INIs reconstruídos dos **160 inputs do marco**
+  (`Quan5.XAUUSDc.M15.20261125_20261219.100.ini`, UTF-16LE) em
+  `%TEMP%\opencode\`, mudando só `[Tester]` (`Symbol`, `FromDate`, `ToDate`,
+  `Report`, `ShutdownTerminal=1`); `InpMinRiskPriceFloor` ausente = default
+  `0.0` (floor=0). API = 1 uvicorn venv `:8000` (PID 9680, cwd `PythonAI`).
+- **OOS 1a (XAUUSDm 15–19/12) = VÁLIDA:**
+  364 barras / 21.808 ticks / 1m46s; `45 [AI] VISIONMAP APPROVE`,
+  `0 WinError 5`, `0 invalid_stops`, **35 trades** (16W/19L, WR 45,71%),
+  Lucro Líquido **-408,78** (deposit 10.000), PF **0,69**,
+  MaxDD **575,20 (5,75%)**, final balance 9.591,22.
+  Ponte EA↔bridge íntegra (sem `poll failed`/`WinError 5` no agente);
+  `InpAIFailMode=AI_FAIL_BLOCK` não bloqueou. **Conclusão:** floor=0
+  não produziu stops inválidos, mas nesta janela OOS teve resultado
+  negativo — **não promover default** sem H1 confirmada (critério §4.6.4).
+- **OOS 1b (EURUSDm 02–30/11) = INVÁLIDA (0 trades, bug cross-symbol):**
+  1.920 barras / 114.130 ticks / 3m25s; `58 [AI] VISIONMAP APPROVE`,
+  `0 WinError 5`, `0 invalid_stops`, mas **Ativos 0 / Lucro 0,00**.
+  Agente mostra `[TradeEngine] stops normalized (SIGNAL_SELL)
+  SL 3646.89006->3646.89006 TP 3599.47600->1.09471 minDist=0 points`
+  — preços de **XAUUSD (~3650) aplicados ao EURUSD (~1,09)**.
+  **Causa raiz:** `Mt5BarsProvider.m15('EURUSDm')` falha no `_fetch`
+  (MT5 não inicializado pela API) e cai no `_csv_m15`
+  (`dataset/XAUUSD_M15.csv`) **independente do `symbol`**; o mesmo
+  `zonemap_ref.json` (XAUUSD) alimenta features/sinal de EURUSD, e o
+  `NormalizeStops` colapsa TP/SL para `minDist=0` → nenhum order
+  executado. **1b não avalia StopsGuard**; requer correção de
+  fallback por símbolo em `VisionMap/python/live_features.py`
+  (análise §4.1 + teste positivo/negativo) antes de re-rodar.
+- Suítes após a janela: `VisionMap/python/tests` **404 passed**,
+  `PythonAI/tests` **375 passed, 1 skipped**, `Dashboard\npm run build` OK.
+  `test_gann_map.py` estabilizado com janela determinística
+  (`REFERENCE_END="2026-12-09 21:00:00"`).
+
 ---
 
 ## 5. Working tree no STOP (não commitar; stage seletivo só com pedido)

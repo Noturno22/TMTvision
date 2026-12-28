@@ -2150,3 +2150,10 @@ wiring/sweep `ma_cross ∧ ltf`.
 - **PROXIMO EXATO:** 1) rodar mm15_verify.py (nonce); 2) transcrever 14 refs de preco + rodape; 3) lstsq/fits; 4) ROI+needle; 5) ref_levels.py; 6) extract REF>=0.7; 7) touch_audit c/ CSV fino; 8) artefatos+INDEX+dica; 9) commit [VISIONMAP] so com pedido. APOS: marcadores em pivo/ponta da vela (pedido do usuario, sec3 do handoff) + rota /touches do HANDOFF-TOUCHES.
 - **Stage p/ pedido (nao commitado):** study/diagonais/touch_catalog_estudo_reacao.csv, legs_estudo_reacao.csv, overlays/touch_overlay_estudo_reacao.png, INDEX.md, dica.txt, este README, este handoff.
 - **Sujo alheio intacto:** MQL5/**, Config/**, Dashboard StrategyScreen, magic/** (inclui Minmap_m15/ novo), mapnew/, a.txt, ai.txt, _tmp_patch7.py, live_features*, handoffs F2/ITEM5.
+
+## Onde parou (2026-12-28 ~13:30, pedido «Resolve» todas as frentes)
+
+- **`.\sync.ps1` OK** no início (HEAD `4a76519`, up-to-date com origin); API reiniciada 1 uvicorn venv `:8000` (PID 9680, cwd `PythonAI`), `/ai/guard` = `ai_drift` ACEITO (D54).
+- **Feito:** `.\build-ea.ps1` HFT Fase 2 (`0 errors, 0 warnings`, ex5 `19D656C0`, publicado nos 2 destinos); `PythonAI/tests/test_gann_map.py` estabilizado (`14 passed`); **OOS 1a** XAUUSDm 15–19/12 VÁLIDA (35 trades, 45 APPROVE, 0 WinError5/invalid_stops, net -408.78, PF 0.69, DD 5.75% → floor=0 não promover); **OOS 1b** EURUSDm 02–30/11 INVÁLIDA (58 APPROVE mas 0 trades por bug cross-symbol do fallback CSV XAUUSD em `Mt5BarsProvider`, documentado em `Docs/status/HANDOFF-ITEM5-PLANO-20261225.md §4.7`).
+- **Suítes verdes:** VisionMap `404 passed`, PythonAI `375 passed / 1 skipped`, Dashboard `npm run build` OK.
+- **PRÓXIMO EXATO:** (1) analisar §4.1 + corrigir fallback por símbolo em `VisionMap/python/live_features.py` (teste positivo/negativo) e re-rodar OOS 1b; (2) Item 1: receita v3+ / critérios D54 para `ai_drift` (hit 0.59 < floor 0.7363); (3) Item 2/3: OOS/cache-ctx dos KEEP sob pedido + `time_range/time_scale`; (4) stage seletivo (`dica.txt`, `Colaboradores/CEO/README.md`, `Docs/status/HANDOFF-ITEM5-PLANO-20261225.md`, `PythonAI/tests/test_gann_map.py`) + `.\sync.ps1` + commit `[VISIONMAP]` só com pedido.

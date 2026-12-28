@@ -19,6 +19,13 @@ REF_LEVELS = [
 ]
 
 
+REFERENCE_END = "2026-12-09 21:00:00"
+
+
+def _reference_window_m15():
+    return load_mt5_csv(DATA).loc[:REFERENCE_END]
+
+
 def _make_m15(rows):
     idx = pd.date_range("2026-01-01", periods=len(rows), freq="15min")
     return pd.DataFrame(rows, columns=["open", "high", "low", "close", "volume"], index=idx)
@@ -40,7 +47,7 @@ def _map(top=140.0, bot=100.0, n_cells=4, step=0.0, atr15=1.0, time_step=10):
 #-- ancoragem / alinhamento com a referencia -------------------------------
 
 def test_update_finds_reference_anchor_on_real_m15():
-    m15 = load_mt5_csv(DATA)
+    m15 = _reference_window_m15()
     g = GannMap()
     assert g.update(m15)
     # topo e fundo do mapa desenhado a mao (25 nov - 9 dez 2026)
@@ -51,7 +58,7 @@ def test_update_finds_reference_anchor_on_real_m15():
 
 
 def test_grid_covers_reference_levels_within_half_step():
-    m15 = load_mt5_csv(DATA)
+    m15 = _reference_window_m15()
     g = GannMap()
     assert g.update(m15)
     step = g.price_step

@@ -252,6 +252,32 @@ Ambos espelham os 160 inputs do marco (diff só janela/símbolo/report).
   `test_gann_map.py` estabilizado com janela determinística
   (`REFERENCE_END="2026-12-09 21:00:00"`).
 
+### 4.8 Fix cross-symbol (2026-12-28, §4.1 análise em `dica.txt`)
+
+- `VisionMap/python/live_features.py`:
+  - `_base_symbol()` normaliza `XAUUSD`/`XAUUSDm`/`XAUUSDc` → `XAUUSD`
+    via `scoreboard.canonical_symbol` + remoção do sufixo `m/c`.
+  - `Mt5BarsProvider` infere `csv_symbol` do nome do CSV
+    (`XAUUSD_M15.csv` → `XAUUSD`) e **recusa fallback CSV** de outro
+    símbolo (defesa em profundidade, protege também
+    `resolve_outcomes.default_fetch`).
+  - `LiveFeatureService(..., symbol=...)` guarda fail-closed:
+    `score_rows()` devolve `[]` e `r1_signal()` devolve `None` sem
+    tocar no provider quando o símbolo não bate com o do zonemap.
+  - `default_service()` passa `symbol="XAUUSD"` (`zonemap_ref.json`).
+- Testes novos em `VisionMap/python/tests/test_live_features.py` (+3):
+  variantes canônicas permitidas, mismatch fail-closed sem fetch,
+  fallback CSV recusado para outro símbolo.
+- Sondagem HTTP real na API reiniciada (1 uvicorn venv `:8000`,
+  PID 12992): `POST /ai/score` `EURUSDm` → `decisions=0, approve=False,
+  signal=None`; `XAUUSDm` e `XAUUSDc` → `decisions=1, approve=True`
+  (zero regressão).
+- **1b permanece INVÁLIDA / adiada**: sem zonemap EURUSD não há o que
+  avaliar; re-rodar agora só repetiria 0 trades pela via correta.
+  Pré-requisito para reabrir 1b = zonemap + dataset EURUSD (produto/dados).
+- Suítes: `VisionMap/python/tests` **407 passed**,
+  `PythonAI/tests` **375 passed, 1 skipped**.
+
 ---
 
 ## 5. Working tree no STOP (não commitar; stage seletivo só com pedido)

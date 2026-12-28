@@ -12,6 +12,7 @@ import pytest
 from VisionMap.python.feature_builder import FEATURE_COLUMNS
 from VisionMap.python.live_features import (
     LiveFeatureService,
+    Mt5BarsProvider,
     StaticBarsProvider,
     drop_forming_bar,
     resolve_closed_index,
@@ -280,9 +281,9 @@ class _CountingProvider:
         return self._inner.m5(symbol, count)
 
 
-def _service_with_counter(env):
+def _service_with_counter(env, **kwargs):
     counting = _CountingProvider(env["provider"])
-    svc = LiveFeatureService(env["zm_path"], counting, max_dist_atr=6.0)
+    svc = LiveFeatureService(env["zm_path"], counting, max_dist_atr=6.0, **kwargs)
     return svc, counting
 
 
@@ -331,3 +332,33 @@ def test_prewarm_bypasses_frame_cache(env):
     assert svc.prewarm(symbol="X")
     assert svc.prewarm(symbol="X")
     assert counting.m15_calls == 2
+
+
+def test_symbol_guard_allows_canonical_variants(env):
+    """XAUUSD/XAUUSDm/XAUUSDc compartilham o mesmo zonemap."""
+    svc = LiveFeatureService(env["zm_path"], env["provider"],
+                             max_dist_atr=6.0, symbol="XAUUSD")
+    bar = env["m15"].index[len(env["m15"]) // 2]
+    for sym in ("XAUUSD", "XAUUSDm", "XAUUSDc"):
+        assert svc.score_rows(symbol=sym, bar_time=bar)
+
+
+def test_symbol_guard_fail_closed_on_mismatch(env):
+    """Simbolo fora do zonemap nunca recebe niveis/precos de outro par."""
+    svc, counting = _service_with_counter(env, symbol="XAUUSD")
+    bar = env["m15"].index[len(env["m15"]) // 2]
+    assert svc.score_rows(symbol="EURUSDm", bar_time=bar) == []
+    assert svc.r1_signal(symbol="EURUSDm", bar_time=bar) is None
+    assert counting.m15_calls == 0
+
+
+def test_mt5_csv_fallback_rejects_other_symbol(tmp_path, monkeypatch):
+    """Fallback CSV so e usado apenas para o simbolo do proprio arquivo."""
+    path = tmp_path / "XAUUSD_M15.csv"
+    _m15().to_csv(path)
+    monkeypatch.setattr(Mt5BarsProvider, "_api",
+                        lambda self: (_ for _ in ()).throw(ConnectionError("no mt5")))
+    provider = Mt5BarsProvider(csv_m15=path)
+    assert len(provider.m15("XAUUSDm", 150)) >= 150
+    with pytest.raises(ConnectionError):
+        provider.m15("EURUSDm", 150)

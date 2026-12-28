@@ -60,6 +60,15 @@ def _naive(ts) -> pd.Timestamp:
     return t.tz_localize(None) if t.tzinfo is not None else t
 
 
+def _base_symbol(raw: str | None) -> str:
+    from VisionMap.python.scoreboard import canonical_symbol
+
+    s = str(canonical_symbol(raw or "")).upper()
+    if len(s) > 3 and s[-1] in ("M", "C"):
+        s = s[:-1]
+    return s
+
+
 def drop_forming_bar(df: pd.DataFrame, *, minutes: int = 15,
                      now: pd.Timestamp | None = None) -> pd.DataFrame:
     """Remove a barra em formação (ainda não fechada)."""
@@ -132,11 +141,15 @@ class Mt5BarsProvider:
     def __init__(self, terminal_path: str | None = None,
                  csv_m15: str | Path | None = None,
                  csv_h1: str | Path | None = None,
-                 csv_m5: str | Path | None = None):
+                 csv_m5: str | Path | None = None,
+                 csv_symbol: str | None = None):
         self._terminal_path = terminal_path
         self._csv_m15 = Path(csv_m15) if csv_m15 else None
         self._csv_h1 = Path(csv_h1) if csv_h1 else None
         self._csv_m5 = Path(csv_m5) if csv_m5 else None
+        if csv_symbol is None and self._csv_m15 is not None:
+            csv_symbol = self._csv_m15.name.split("_")[0]
+        self._csv_symbol = _base_symbol(csv_symbol) if csv_symbol else ""
         self._mt5 = None
 
     def _api(self):
@@ -185,8 +198,12 @@ class Mt5BarsProvider:
                    mt5.TIMEFRAME_M5: 5}.get(timeframe, 15)
         return drop_forming_bar(df, minutes=minutes)
 
-    def _csv(self, path: Path | None, count: int) -> pd.DataFrame | None:
+    def _csv(self, path: Path | None, count: int,
+             symbol: str | None = None) -> pd.DataFrame | None:
         if path is None or not path.is_file():
+            return None
+        if symbol is not None and self._csv_symbol \
+                and _base_symbol(symbol) != self._csv_symbol:
             return None
         from VisionMap.python.market_data import load_mt5_csv
 
@@ -196,7 +213,7 @@ class Mt5BarsProvider:
         try:
             return self._fetch(symbol, self._api().TIMEFRAME_M15, count)
         except Exception:
-            df = self._csv(self._csv_m15, count)
+            df = self._csv(self._csv_m15, count, symbol)
             if df is not None and len(df) >= M15_MIN_BARS:
                 return df
             raise
@@ -205,7 +222,7 @@ class Mt5BarsProvider:
         try:
             return self._fetch(symbol, self._api().TIMEFRAME_H1, count)
         except Exception:
-            df = self._csv(self._csv_h1, count)
+            df = self._csv(self._csv_h1, count, symbol)
             if df is not None and len(df) >= M15_MIN_BARS:
                 return df
             return pd.DataFrame(
@@ -218,7 +235,7 @@ class Mt5BarsProvider:
         try:
             return self._fetch(symbol, self._api().TIMEFRAME_M5, count)
         except Exception:
-            df = self._csv(self._csv_m5, count)
+            df = self._csv(self._csv_m5, count, symbol)
             if df is not None and len(df) > 0:
                 return df
             return pd.DataFrame(
@@ -240,7 +257,9 @@ class LiveFeatureService:
         max_dist_atr: float = MAX_DIST_ATR,
         n_label: int = N_LABEL_BARS,
         dataset_dir: str | Path | None = None,
+        symbol: str | None = None,
     ):
+        self.zonemap_symbol = _base_symbol(symbol) if symbol else ""
         self.zonemap_path = Path(zonemap_path)
         self.m15_count = int(m15_count)
         self.h1_count = int(h1_count)
@@ -341,6 +360,9 @@ class LiveFeatureService:
         except Exception:
             return False
 
+    def _symbol_allowed(self, symbol: str) -> bool:
+        return not self.zonemap_symbol or _base_symbol(symbol) == self.zonemap_symbol
+
     #-- score ------------------------------------------------------------------
     def score_rows(
         self,
@@ -352,8 +374,12 @@ class LiveFeatureService:
     ) -> list[dict] | None:
         """Features das zonas acionáveis na última barra fechada <= bar_time.
 
-        Retorna `None` se o serviço não puder calcular (fallback legado).
+        Retorna `None` se o serviço não puder calcular (fallback legado), ou
+        `[]` fail-closed quando o símbolo não corresponde ao do zonemap
+        (nunca servir níveis de XAUUSD para EURUSD).
         """
+        if not self._symbol_allowed(symbol):
+            return []
         try:
             if not self._refresh(symbol, bar_time):
                 return None
@@ -473,6 +499,8 @@ class LiveFeatureService:
             signal_payload,
         )
 
+        if not self._symbol_allowed(symbol):
+            return None
         try:
             if not self._refresh(symbol, bar_time):
                 return None
@@ -512,6 +540,6 @@ def default_service(root: str | Path | None = None) -> LiveFeatureService | None
     if not path.is_file():
         return None
     try:
-        return LiveFeatureService(path)
+        return LiveFeatureService(path, symbol="XAUUSD")
     except Exception:
         return None

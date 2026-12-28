@@ -322,3 +322,58 @@ lógica para o script estável):
   min, avisar no `dica.txt`.
 - **Reprodutibilidade:** params G3 congelados aqui; se o usuário pedir
   charts de G1/G4, é só trocar o dump (mesmo render).
+
+## 8. OOS dos KEEP sob pedido + cache do `WyckoffCtx` — 2026-12-28
+
+> Executa os pré-requisitos (a) cache ctx e (b) validação OOS de D52
+> (§5.2); veredito dos demais KEEP sob pedido (D44/D49) junto.
+> Análise §4.1 e critério congelado ANTES dos runs em `dica.txt`.
+> Nada promovido a `DEFAULT_HEUR_GATES` (segue `ma_cross,ltf`, D36).
+
+### 8.1 Protocolo OOS (proxy temporal)
+
+- Mesmo harness/simulador/custos (`spread=0.20`), `zonemap_ref.json`
+  (25/11 → 20/12/26), janela completa `dataset/XAUUSD_M15.csv`
+  (33.691 barras, `warmup=850`) com sinais calculados na janela FULL e
+  **fatiados por `entry_bar >= split`** (preserva warmup; etiquetas
+  causais intactas; gated ⊆ pure assegurado por assert).
+- Critério congelado (`sweep_gates.evaluate_gate:72`): `n >= 50`,
+  `netR >= base`, `PF >= base`, `maxDD <= 1.2 × base`.
+- Cortes: `FULL`, `split_1201` (entradas ≥ 01/12), `split_1208`
+  (entradas ≥ 08/12). Limitação honesta: thresholds calibrados no
+  período completo → proxy temporal, não OOS puro (novo zonemap +
+  período fora do mapa necessário para OOS estrito).
+- Log integral: `%TEMP%\opencode\oos_keep\oos_split_full.log`.
+
+| Comparação | FULL | split_1201 | split_1208 |
+|---|---|---|---|
+| `C0 ma_cross,ltf` vs R1 pura | KEEP (209/1.14/+19.46 → 168/1.24/+26.47) | KEEP (172/1.02/+1.92) | KEEP (102/1.05/+3.35) |
+| `wyckoff_accum@G3` vs C0 | **KEEP** 162/1.27/+29.27/19.90 | **KEEP** 137/1.14/+12.70/19.90 | **KEEP** 83/1.04/+2.17/19.90 |
+| `diag_reject@0.95` vs R1 pura | KEEP 216/1.23/+33.76/16.08 | KEEP 179/1.09/+11.42/16.08 | KEEP 109/1.18/+13.30/14.95 |
+| `diag_reject@0.95` empilhado em C0 | DROP 162/1.17/+18.34/21.21 | DROP 137/1.02/+1.77 | DROP 85/0.91/-5.86 |
+| `rsi_div@48` vs R1 pura | KEEP 142/1.29/+27.47/12.53 | KEEP 119/1.26/+20.53 | **DROP** 70/0.97/-1.42 (PF 0.97 < 1.05) |
+| `rsi_div@48` empilhado em C0 | DROP 89/1.08/+4.89/17.14 | DROP 81/0.92/-4.88 | DROP 55/0.73/-11.43 |
+
+**Conclusão:** nenhum dos 3 entra no default. `wyckoff_accum@G3` é o
+único que sobrevive em todas as fatias **sobre C0** (+2,80/+2,80/+5,18
+netR e −4,15 maxDD constantes); segue **utilizável sob pedido** (D52)
+com o pré-requisito de cache agora satisfeito. `diag_reject@0.95`
+confirma D44 vs R1 pura mas é redundante/prejudicial com D36 (coerente
+D47). `rsi_div@48` falha na fatia mais recente e empilhado em C0.
+
+### 8.2 Cache do `WyckoffCtx` (pré-requisito D52(a))
+
+- `heur_gates.build_gate_contexts` ganha `ctx_cache: dict | None = None`:
+  chave = `(len, index[0], index[-1], close[-1])` de m15 e m5 + os 4
+  thresholds `wyckoff_*`; hit reusa o mesmo `WyckoffPhaseCtx` (compartilha
+  `phases`); `None` = comportamento anterior. Sem estado global.
+- `sweep_gates.main` cria `ctx_cache` por run (compartilha entre os runs
+  da grade `--calibrate`). `LiveFeatureService._r1_gate_contexts` já
+  cacheava por `(cache_key, symbol)` — inalterado.
+- Testes novos em `test_wyckoff_gate.py`: reuse (mesmo objeto, 1 chamada,
+  fases idênticas ao `precompute_phases`) e invalidação por params/frame
+  (2/3 chamadas, objetos distintos).
+- **Prova real (33.691 barras, G3):** 1ª chamada **121,88 s**, 2ª
+  **0,008 s**, mesmo objeto, 33.691 fases → viabiliza sweeps de grade
+  completos (antes ~5,5 min por config).
+- Suítes: VisionMap **409 passed**, PythonAI **375 passed / 1 skipped**.

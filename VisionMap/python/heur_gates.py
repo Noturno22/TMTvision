@@ -855,10 +855,11 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         ote_max_retr: float = OTE_MAX_RETR,
                         ote_min_leg_atr: float = OTE_MIN_LEG_ATR,
                         rsi_age_bars: int | None = None,
-                        wyckoff_min_touches: int = 2,
-                        wyckoff_range_atr: float = RANGE_ATR_MULT,
-                        wyckoff_flat_atr: float = SLOPE_FLAT_ATR_MULT,
-                        wyckoff_tol_atr: float = TOUCH_TOL_ATR_MULT) -> dict:
+                         wyckoff_min_touches: int = 2,
+                         wyckoff_range_atr: float = RANGE_ATR_MULT,
+                         wyckoff_flat_atr: float = SLOPE_FLAT_ATR_MULT,
+                         wyckoff_tol_atr: float = TOUCH_TOL_ATR_MULT,
+                         ctx_cache: dict | None = None) -> dict:
     """Constrói os contextos pré-computados dos gates pedidos (1× por run).
 
     `builder`: FeatureBuilder obrigatório para `sr_strength` e
@@ -884,6 +885,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     `wyckoff_tol_atr`: thresholds do detector Wyckoff (defaults = constantes
     de `wyckoff.py`; diagnóstico 2026-12-23 mostrou default nunca confirma
     no dado real — HANDOFF-WYCKOFF §2.1 — grade de calibração via sweep).
+    `ctx_cache`: dicionário opcional (por chamada/run) que compartilha o
+    `WyckoffPhaseCtx` caro entre chamadas com m15/m5 e thresholds iguais
+    (D52 / HANDOFF-WYCKOFF §5.2); None = comportamento anterior.
     """
     ctxs: dict = {}
     for name in gates:
@@ -927,14 +931,34 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
             if m5 is None:
                 raise ValueError(
                     f"gate {name} exige m5=DataFrame (dataset XAUUSD_M5.csv)")
-            # um unico contexto Wyckoff compartilhado (caro: replay sequencial)
             if "_wyckoff" not in ctxs:
-                ctxs["_wyckoff"] = WyckoffPhaseCtx(
-                    m15, m5,
-                    min_touches=wyckoff_min_touches,
-                    range_atr_mult=wyckoff_range_atr,
-                    flat_atr_mult=wyckoff_flat_atr,
-                    tol_atr_mult=wyckoff_tol_atr)
+                wyckoff_ctx = None
+                if ctx_cache is not None:
+                    key = (
+                        len(m15), str(m15.index[0]), str(m15.index[-1]),
+                        float(m15["close"].iloc[-1]),
+                        len(m5), str(m5.index[0]), str(m5.index[-1]),
+                        float(m5["close"].iloc[-1]),
+                        wyckoff_min_touches, wyckoff_range_atr,
+                        wyckoff_flat_atr, wyckoff_tol_atr,
+                    )
+                    wyckoff_ctx = ctx_cache.get(key)
+                    if wyckoff_ctx is None:
+                        wyckoff_ctx = WyckoffPhaseCtx(
+                            m15, m5,
+                            min_touches=wyckoff_min_touches,
+                            range_atr_mult=wyckoff_range_atr,
+                            flat_atr_mult=wyckoff_flat_atr,
+                            tol_atr_mult=wyckoff_tol_atr)
+                        ctx_cache[key] = wyckoff_ctx
+                else:
+                    wyckoff_ctx = WyckoffPhaseCtx(
+                        m15, m5,
+                        min_touches=wyckoff_min_touches,
+                        range_atr_mult=wyckoff_range_atr,
+                        flat_atr_mult=wyckoff_flat_atr,
+                        tol_atr_mult=wyckoff_tol_atr)
+                ctxs["_wyckoff"] = wyckoff_ctx
             ctxs[name] = ctxs["_wyckoff"]
         else:
             raise KeyError(

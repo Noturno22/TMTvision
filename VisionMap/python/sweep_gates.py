@@ -350,10 +350,13 @@ def main(argv=None) -> int:
         pure = filter_source(pure, args.source)
     base_res = simulate(MODE_B_HEUR, pure, m15, **cost)
 
+    ctx_cache: dict = {}
+
     def _gated(window: int, sep: float):
         ctxs = build_gate_contexts(m15, atr, gates,
                                    builder=builder,
                                    m5=m5,
+                                   ctx_cache=ctx_cache,
                                    liq_window=window,
                                    liq_min_sep_atr=sep,
                                    diag_angle_min=args.angle_min,

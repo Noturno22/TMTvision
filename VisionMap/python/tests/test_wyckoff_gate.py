@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from VisionMap.python import heur_gates
 from VisionMap.python.heur_gates import apply_gates, build_gate_contexts
 from VisionMap.python.wyckoff import WyckoffPhase, precompute_phases
 
@@ -119,3 +120,58 @@ def test_wyckoff_thresholds_threaded_and_defaults_preserved():
                                wyckoff_min_touches=99)
     for i in range(len(m15)):
         assert apply_gates(("wyckoff_accum",), ctxs, i, 1) is True
+
+
+def test_ctx_cache_reuses_wyckoff_phase_ctx(monkeypatch):
+    m15 = _accumulation_m15()
+    m5 = _make_m5_from_closes([92.0] * (len(m15) * 3 - 6)
+                              + [95.2, 95.2, 95.2, 95.3, 95.3, 95.3])
+    atr = np.full(len(m15), 1.2)
+    real = heur_gates.WyckoffPhaseCtx
+    calls = []
+
+    def _counted(*args, **kwargs):
+        calls.append((args, kwargs))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(heur_gates, "WyckoffPhaseCtx", _counted)
+    cache = {}
+    kw = dict(m5=m5, wyckoff_min_touches=1, wyckoff_range_atr=1.5,
+              wyckoff_flat_atr=0.20, wyckoff_tol_atr=1.00)
+    a = build_gate_contexts(m15, atr, ("wyckoff_accum",), ctx_cache=cache, **kw)
+    b = build_gate_contexts(m15, atr, ("wyckoff_accum", "wyckoff_range"),
+                            ctx_cache=cache, **kw)
+    assert len(calls) == 1
+    assert a["_wyckoff"] is b["_wyckoff"]
+    assert list(a["_wyckoff"].phases) == [
+        str(p) for p in precompute_phases(m15, m5, min_touches=1,
+                                          range_atr_mult=1.5,
+                                          flat_atr_mult=0.20,
+                                          tol_atr_mult=1.00)]
+
+
+def test_ctx_cache_invalidates_on_params_or_frame_change(monkeypatch):
+    m15 = _accumulation_m15()
+    m5 = _make_m5_from_closes([92.0] * (len(m15) * 3))
+    atr = np.full(len(m15), 1.2)
+    real = heur_gates.WyckoffPhaseCtx
+    calls = []
+
+    def _counted(*args, **kwargs):
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(heur_gates, "WyckoffPhaseCtx", _counted)
+    cache = {}
+    a = build_gate_contexts(m15, atr, ("wyckoff_accum",), m5=m5,
+                            wyckoff_min_touches=1, ctx_cache=cache)
+    b = build_gate_contexts(m15, atr, ("wyckoff_accum",), m5=m5,
+                            wyckoff_min_touches=2, ctx_cache=cache)
+    assert len(calls) == 2
+    assert a["_wyckoff"] is not b["_wyckoff"]
+    m15b = m15.copy()
+    m15b.iloc[-1, m15b.columns.get_loc("close")] += 0.01
+    c = build_gate_contexts(m15b, atr, ("wyckoff_accum",), m5=m5,
+                            wyckoff_min_touches=2, ctx_cache=cache)
+    assert len(calls) == 3
+    assert c["_wyckoff"] is not b["_wyckoff"]

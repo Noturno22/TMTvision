@@ -8,6 +8,30 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-28 (pedido «Resolve» + «Continue» + «Sim faz»): **commits
+  `88c5b89` e `6303b8d` [VISIONMAP] PUSHADOS** (HFT Fase 2 compilada
+  0 erros/0 warnings ex5 `19D656C0`; `test_gann_map` janela
+  determinística 14 passed; OOS StopsGuard 1a válida mas floor=0 não
+  promover; OOS 1b inválida revelou bug cross-symbol → fix fail-closed
+  em `live_features.py` +3 testes, API PID 12992, probe EURUSDm
+  fail-closed / XAUUSD inalterado). **Item 1/guard**: D54 já ACEITOU
+  drift; `retrain_request.json` (untracked) falha em dataset fase5
+  gitignored, limitado por `MAX_REQUEST_ATTEMPTS=3` → fechado como
+  documentado, sem promoção. **Item 2/3**: OOS dos KEEP sob pedido
+  (critério congelado, 3 fatias com warmup preservado) → nenhum entra
+  no default; `wyckoff_accum@G3` KEEP em todas sobre C0 e único com
+  OOS robusto; `diag_reject@0.95` vs R1 pura KEEP mas DROP empilhado
+  em C0 (D47); `rsi_div@48` DROP na fatia recente e em C0.
+  **`time_range/time_scale` já resolvido em HEAD** (8084712 D2,
+  6d7486f, d75619f). **Cache do `WyckoffCtx`** (D52(a)) implementado:
+  `build_gate_contexts(ctx_cache=)` + `sweep_gates.main`, +2 testes,
+  prova real 121,88 s → 0,008 s (33.691 fases); suítes VisionMap
+  **409 passed**, PythonAI **375 passed/1 skipped**. Docs:
+  `HANDOFF-ITEM5 §4.7-§4.8`, `HANDOFF-WYCKOFF §8`, `dica.txt`.
+  **STAGE SELETIVO** (re-ler `git status`): `heur_gates.py`,
+  `sweep_gates.py`, `tests/test_wyckoff_gate.py`,
+  `HANDOFF-WYCKOFF-VISIONMAP-20261223.md`, README, dica (fora:
+  `retrain_request.json` untracked, sujo alheio intacto).
 - 2026-12-27 (retomada: PEDIDO do commit do stage → pendências →
   smoke opcional): **commit `d75619f` [VISIONMAP] PUSHADO** (stage
   seletivo 8 arquivos do §12 = kinds D/H; suítes re-rodadas na hora:

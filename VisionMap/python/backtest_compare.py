@@ -45,7 +45,15 @@ from VisionMap.python.heur_gates import (
     build_gate_contexts,
 )
 from VisionMap.python.diag_confluence import confluence_score
-from VisionMap.python.diag_exit import VARIANT_SPEC, exit_for
+from VisionMap.python import diag_exit as _diag_exit
+from VisionMap.python.diag_exit import (
+    COND_VARIANTS,
+    VALID_EXIT_VARIANTS,
+    VARIANT_SPEC,
+    cond_exit_for,
+    exit_for,
+    kind_alvo_of,
+)
 from VisionMap.python.labels import (
     LABEL_REJECT,
     N_LABEL_BARS,
@@ -62,7 +70,7 @@ MIN_RR = 1.5               # RR minimo da regra atual
 MAX_HOLD_BARS = 96         # time-stop ~24h de M15
 HEUR_MAX_DIST_ATR = 1.0    # zona a no max 1.0*ATR do preco (heuristica R1)
 HEUR_MAX_BARS_SINCE = 12   # toque nas ultimas 12 barras (heuristica R1)
-EXIT_MODES = ("linha", "dist", "hmin", "hdist", "scale")  # saidas da R1 (D37/D38)
+EXIT_MODES = ("linha", "dist", "hmin", "hdist", "scale", "cond")  # saidas R1
 DEFAULT_EXIT_MODE = "hmin"       # D38: hmin/p50 promovido (usuario 2026-12-20)
 DEFAULT_EXIT_VARIANT = "p50"     # variante do modo hibrido/dist (D38)
 DEFAULT_MIN_RISK_USD = 0.0       # D50: piso de risco |entry-sl| (0 = desligado)
@@ -162,7 +170,9 @@ def _tp_beyond(lines: list[float], entry: float, risk: float,
 def _make_signal(i: int, direction: int, level: float, close: float,
                  atr_i: float, lines: list[float], zone_id: str,
                  exit_atr: tuple[float, float] | None = None,
-                 exit_mode: str = "linha") -> Signal | None:
+                 exit_mode: str = "linha", *,
+                 cond_fallback: str = "linha",
+                 fallback_atr: tuple[float, float] | None = None) -> Signal | None:
     """Signal de entrada; SL/TP por linha (default), dist ou hibridos.
 
     `exit_atr = (target_atr, stop_atr)` (D37, `diag_exit`): alvo/stop em
@@ -187,9 +197,19 @@ def _make_signal(i: int, direction: int, level: float, close: float,
     MIN_RR*risk no sentido do trade); senao mantem o TP de linha. A
     populacao e da regra de linha POR CONSTRUCAO: o drop e sempre o de
     linha (n de entradas preservado).
+
+    `cond` (Fase 4, opt-in — fora do default): SL e TP da tabela condicional
+    (`exit_atr = (target_atr, stop_atr)` ja resolvido) em multiplos de ATR
+    a partir do close; exige `target_atr >= MIN_RR*stop_atr` (sem epsilon)
+    e TP/SL do lado certo com guarda MIN_RR. Se nao houver spec ou falhar na
+    guarda, cai em `cond_fallback` (`"linha"` = SL/TP de linha; `"hmin"` =
+    hmin com `fallback_atr`, tipicamente p50, e guarda MIN_RR). O drop
+    previo continua o de linha (populacao de entradas preservada).
     """
     if exit_mode not in EXIT_MODES:
         raise ValueError(f"modo de saida desconhecido: {exit_mode!r}")
+    if cond_fallback not in ("linha", "hmin"):
+        raise ValueError(f"cond_fallback desconhecido: {cond_fallback!r}")
     if exit_mode == "dist" and exit_atr is not None:
         target_atr, stop_atr = exit_atr
         if not (target_atr > 0 and stop_atr > 0):
@@ -217,6 +237,30 @@ def _make_signal(i: int, direction: int, level: float, close: float,
         return None
     if direction < 0 and not (tp < close):
         return None
+    if exit_mode == "cond":
+        if exit_atr is not None:
+            target_atr, stop_atr = float(exit_atr[0]), float(exit_atr[1])
+            if (np.isfinite(target_atr) and np.isfinite(stop_atr)
+                    and target_atr > 0 and stop_atr > 0
+                    and target_atr >= MIN_RR * stop_atr):
+                risk_c = stop_atr * atr_i
+                sl_c = close - direction * risk_c
+                tp_c = close + direction * (target_atr * atr_i)
+                if (direction * (close - sl_c) > 0
+                        and direction * (tp_c - close) >= MIN_RR * risk_c):
+                    return Signal(
+                        entry_bar=i, direction=direction, level=level,
+                        zone_id=zone_id, entry=close, sl=sl_c, tp=tp_c,
+                        tp2=0.0, rr=abs(tp_c - close) / risk_c,
+                    )
+        if cond_fallback == "hmin" and fallback_atr is not None:
+            fb_t = float(fallback_atr[0])
+            if np.isfinite(fb_t) and fb_t > 0:
+                tp_dist = close + direction * fb_t * atr_i
+                tp_h = min(tp, tp_dist) if direction > 0 else max(tp, tp_dist)
+                need = close + direction * MIN_RR * risk
+                if (tp_h >= need) if direction > 0 else (tp_h <= need):
+                    tp = tp_h
     if exit_mode in ("hmin", "hdist") and exit_atr is not None:
         target_atr, _stop_atr = exit_atr
         if target_atr > 0:
@@ -380,12 +424,66 @@ def _dist_exit(exit_variant: str | None, direction: int, zone,
     return (spec.target_atr, spec.stop_atr)
 
 
+def _resolve_exit_atr(
+        exit_variant: str | None, direction: int, zone, zones: list,
+        lines: list[float], i: int, close: float, level: float,
+        atr_i: float, builder: FeatureBuilder, atr: np.ndarray,
+        cscore: int | None = None, cond_table=None
+) -> tuple[float, float] | None:
+    """Resolve `(target_atr, stop_atr)` para `_make_signal` (legado ou Fase 4).
+
+    Variantes fora de `COND_VARIANTS` delegam literalmente a `_dist_exit`
+    (pass-through 100% do comportamento D37/D38). Variantes condicionais
+    (`cond`/`cond_line`) resolvem `(direcao, conf_band, angle_band, kind_alvo)`
+    com `conf_score` da barra `i` (inclusive em horizontais, como na
+    populacao de treino da Fase 4), `angle_deg` da zona tocada, `kind_alvo`
+    da 1a linha do mapa alem de `MIN_RR*risk_linha` e `stp_linha_atr` do SL
+    de linha. `cond_table` pode ser dict, callable `(i) -> dict` (resolver
+    OOF por mes/fold) ou `None` (`EXIT_COND_TABLE` embutida); resolver que
+    devolve `{}`/`None` -> `cond_exit_for` recebe `{}` (nunca cai na tabela
+    full-sample). Retorna `None` se nao houver spec valida ou se
+    `target_atr < MIN_RR*stop_atr` (sem epsilon).
+    """
+    if exit_variant not in COND_VARIANTS:
+        return _dist_exit(exit_variant, direction, zone, cscore)
+    if not (atr_i > 0):
+        return None
+    sl_linha = (level - SL_ATR_MULT * atr_i if direction > 0
+                else level + SL_ATR_MULT * atr_i)
+    risk_linha = close - sl_linha if direction > 0 else sl_linha - close
+    if not (risk_linha > 0):
+        return None
+    if callable(cond_table):
+        tbl = cond_table(i)
+    elif cond_table is None:
+        tbl = _diag_exit.EXIT_COND_TABLE
+    else:
+        tbl = cond_table
+    lines_kind = [(str(getattr(zz, "kind", "")), float(ll))
+                  for zz, ll in zip(zones, lines)]
+    kind_alvo = kind_alvo_of(lines_kind, close, direction, risk_linha,
+                             min_rr=MIN_RR)
+    cs = int(confluence_score(builder, atr, i, direction)["conf_score"])
+    spec = cond_exit_for(
+        "buy" if direction > 0 else "sell", cs,
+        getattr(zone, "angle_deg", None), kind_alvo, exit_variant,
+        stp_linha_atr=risk_linha / atr_i,
+        table={} if tbl is None else tbl)
+    if spec is None:
+        return None
+    if spec.target_atr < MIN_RR * spec.stop_atr:
+        return None
+    return (float(spec.target_atr), float(spec.stop_atr))
+
+
 def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
                        builder: FeatureBuilder, *,
                        gates: tuple[str, ...] = (),
                        gate_ctxs: dict | None = None,
                        exit_variant: str | None = DEFAULT_EXIT_VARIANT,
-                       exit_mode: str = DEFAULT_EXIT_MODE) -> list[Signal]:
+                       exit_mode: str = DEFAULT_EXIT_MODE,
+                       cond_table=None,
+                       cond_fallback: str = "linha") -> list[Signal]:
     """Causal (variante vencedora R1 do sweep 2): zona a <=1.0*ATR com
     toque recente (touch_count_50 >= 1, bars_since_touch <= 12) +
     confirmacao de vela de reacao na linha (`_reaction`).
@@ -407,13 +505,20 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
     linha). Default `hmin` (D38 promovido);
     `exit_mode="linha"` = regra original. So a R1 usa a saida; os demais
     modos continuam na regra de linha.
+
+    `cond` (Fase 4, opt-in): `exit_mode="cond"` com `exit_variant` em
+    `"cond"`/`"cond_line"` usa a tabela condicional (`cond_table` dict ou
+    callable por barra para OOF; `None` = `EXIT_COND_TABLE` embutida) e
+    `cond_fallback` (`"linha"` default ou `"hmin"` com variante D38).
     """
     if gates and gate_ctxs is None:
         gate_ctxs = build_gate_contexts(m15, atr, gates, builder=builder)
     if exit_mode not in EXIT_MODES:
         raise ValueError(f"modo de saida desconhecido: {exit_mode!r}")
-    if exit_variant is not None and exit_variant not in VARIANT_SPEC:
+    if exit_variant is not None and exit_variant not in VALID_EXIT_VARIANTS:
         raise ValueError(f"variante de saida desconhecida: {exit_variant!r}")
+    if cond_fallback not in ("linha", "hmin"):
+        raise ValueError(f"cond_fallback desconhecido: {cond_fallback!r}")
     n = len(m15)
     closes = builder.close
     opens = m15["open"].to_numpy(float)
@@ -460,9 +565,16 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
         if below:
             d, lv, z, _conf, _cs = max(below, key=lambda t: (t[3], t[0]))
             if _reaction(o, h, l, c, lv, +1, tol):
-                sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id,
-                                   exit_atr=_dist_exit(exit_variant, +1, z, _cs),
-                                   exit_mode=exit_mode)
+                sig = _make_signal(
+                    i, +1, lv, close, atr_i, lines, z.id,
+                    exit_atr=_resolve_exit_atr(
+                        exit_variant, +1, z, zones, lines, i, close, lv,
+                        atr_i, builder, atr, cscore=_cs, cond_table=cond_table),
+                    exit_mode=exit_mode, cond_fallback=cond_fallback,
+                    fallback_atr=(
+                        _dist_exit(DEFAULT_EXIT_VARIANT, +1, z, _cs)
+                        if exit_mode == "cond" and cond_fallback == "hmin"
+                        else None))
                 if sig is not None:
                     sig.source = z.source
                     sig_z = z
@@ -471,9 +583,16 @@ def gen_mode_heuristic(m15: pd.DataFrame, source, atr: np.ndarray,
             if above:
                 d, lv, z, _conf, _cs = min(above, key=lambda t: (-t[3], t[0]))
                 if _reaction(o, h, l, c, lv, -1, tol):
-                    sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id,
-                                       exit_atr=_dist_exit(exit_variant, -1, z, _cs),
-                                       exit_mode=exit_mode)
+                    sig = _make_signal(
+                        i, -1, lv, close, atr_i, lines, z.id,
+                        exit_atr=_resolve_exit_atr(
+                            exit_variant, -1, z, zones, lines, i, close, lv,
+                            atr_i, builder, atr, cscore=_cs, cond_table=cond_table),
+                        exit_mode=exit_mode, cond_fallback=cond_fallback,
+                        fallback_atr=(
+                            _dist_exit(DEFAULT_EXIT_VARIANT, -1, z, _cs)
+                            if exit_mode == "cond" and cond_fallback == "hmin"
+                            else None))
                     if sig is not None:
                         sig.source = z.source
                         sig_z = z
@@ -950,6 +1069,14 @@ def render_report(results: list[ModeResult], meta: dict,
             f"alvo da tabela (guarda MIN_RR) e 50% seguem ate o TP2 = "
             f"linha; sem spec/dist >= linha = saida unica de linha "
             f"(populacao = linha). time-stop={MAX_HOLD_BARS} barras.")
+    elif exit_mode == "cond":  # Fase 4 — tabela condicional opt-in
+        saida_txt = (
+            f"> Saida: R1 condicional `--exit cond` variante {exit_variant} "
+            f"(Fase 4, pre-stop MFE/MAE shrinkado): SL/TP em ATR da chave "
+            f"causal (direcao, conf_band, angle_band, kind_alvo) com "
+            f"backoff L3->L2->L1->L0; guarda MIN_RR sem epsilon; fallback "
+            f"conforme --cond-fallback; populacao = linha; "
+            f"time-stop={MAX_HOLD_BARS} barras.")
     else:  # hmin / hdist (D38)
         tp_txt = ("o mais proximo entre a 1a linha alem de MIN_RR e o "
                   "alvo da tabela" if exit_mode == "hmin"
@@ -1023,6 +1150,8 @@ def render_report(results: list[ModeResult], meta: dict,
            f"tabela D37 dist/{exit_variant}" if exit_mode == "dist" else
            f"scale-out 50/50 {exit_variant} (TP1=min(linha,dist) 50%, "
            f"TP2=linha 50%, SL de linha)" if exit_mode == "scale" else
+           f"condicional {exit_variant} (tabela Fase 4, guarda MIN_RR)"
+           if exit_mode == "cond" else
            f"hibrida {exit_mode}/{exit_variant} (SL de linha, TP com "
            f"guarda MIN_RR)"),
     ]
@@ -1154,10 +1283,15 @@ def main(argv=None) -> int:
                          "diagonais); hdist = SL de linha + TP dist com "
                          "guarda MIN_RR (hibridos D38); scale = scale-out "
                          "50/50 (TP1=min(linha,dist) 50% + TP2=linha 50%)")
-    ap.add_argument("--exit-variant", choices=sorted(VARIANT_SPEC),
+    ap.add_argument("--exit-variant", choices=sorted(VALID_EXIT_VARIANTS),
                     default=DEFAULT_EXIT_VARIANT,
-                    help="variante da saida dist: p50 (alvo/stop p50), "
-                         "tgt75 (alvo p75/stop p50), p75 (ambos p75)")
+                    help="variante da saida: p50/tgt75/p75 (D37) ou "
+                         "cond/cond_line (tabela condicional Fase 4 com "
+                         "--exit cond)")
+    ap.add_argument("--cond-fallback", choices=("linha", "hmin"),
+                    default="linha",
+                    help="fallback do modo cond quando a chave nao tem "
+                         "celula ou falha na guarda MIN_RR (default linha)")
     ap.add_argument("--max-open", type=int, default=1,
                     help="portfólio: max posições simultâneas (1=desligado/original)")
     ap.add_argument("--max-trades-per-day", type=int, default=0,
@@ -1219,7 +1353,8 @@ def main(argv=None) -> int:
         MODE_B_HEUR: gen_mode_heuristic(m15, source, atr, builder,
                                         gates=gates, gate_ctxs=gate_ctxs,
                                         exit_variant=exit_variant,
-                                        exit_mode=args.exit),
+                                        exit_mode=args.exit,
+                                        cond_fallback=args.cond_fallback),
     }
     cand_by_bar = None
     if not args.no_model:

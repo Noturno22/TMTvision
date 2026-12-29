@@ -11,7 +11,7 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from VisionMap.python.diag_leg_study import _first_touch, _leg_metrics
+from VisionMap.python.diag_leg_study import _first_touch, _leg_metrics, _next_line
 
 
 def _arrays():
@@ -100,3 +100,27 @@ def test_first_touch_sem_direcao_ou_spec_fica_vazio():
     ft2 = _first_touch(close, high, low, 0, direction=1,
                        target_atr=0.0, stop_atr=2.0, atr_i=1.0)
     assert ft2["outcome_96"] == ""
+
+
+class _Z:
+    def __init__(self, zid, kind, price):
+        self.id = zid; self.kind = kind; self._p = float(price)
+    def price_at(self, i):
+        return self._p
+
+
+def test_next_line_picks_nearest_ahead_by_direction():
+    zones = [_Z("D1", "diagonal", 105.0), _Z("D2", "diagonal", 110.0),
+             _Z("H1", "horizontal", 103.0), _Z("D3", "diagonal", 95.0)]
+    # buy: nearest diagonal above entry=100 is D1 (dist 5)
+    nd = _next_line(zones, i=0, entry=100.0, direction=1, kind="diagonal")
+    assert nd == {"id": "D1", "dist": 5.0, "price": 105.0}
+    # sell: nearest diagonal below entry=100 is D3 (dist 5)
+    nds = _next_line(zones, i=0, entry=100.0, direction=-1, kind="diagonal")
+    assert nds == {"id": "D3", "dist": 5.0, "price": 95.0}
+    # horizontal buy
+    nh = _next_line(zones, i=0, entry=100.0, direction=1, kind="horizontal")
+    assert nh["id"] == "H1" and nh["dist"] == 3.0
+    # no line ahead -> empty
+    none_up = _next_line([_Z("D9","diagonal",90.0)], 0, 100.0, 1, "diagonal")
+    assert none_up["id"] == "" and none_up["dist"] == ""

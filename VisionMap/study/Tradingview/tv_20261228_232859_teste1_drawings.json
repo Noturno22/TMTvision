@@ -1,0 +1,843 @@
+{
+  "ok": true,
+  "symbol": "XAUUSDm",
+  "interval": "120",
+  "drawings": [
+    {
+      "id": "CTldRd",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 0,
+          "price": 4700.609814489351,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "V5iBRP",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 5,
+          "price": 3427.5020947426992,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "05JwDC",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 4700.599606352573,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "1D"
+        },
+        {
+          "index": 2967,
+          "price": 3429.0642886326204,
+          "time_utc": "2027-02-11T10:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "y7vpjX",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 3427.5152274996026,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "1D"
+        },
+        {
+          "index": 2965,
+          "price": 4700.629220525772,
+          "time_utc": "2027-02-11T06:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "R4gh0N",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 4631.923750430782,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "240"
+        }
+      ]
+    },
+    {
+      "id": "4V24xJ",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(242, 54, 69, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 3757.1250055159794,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "3ML2DC",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2966,
+          "price": 3778.99571997487,
+          "time_utc": "2027-02-11T08:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "ali0cW",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(242, 54, 69, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1348,
+          "price": 4064.9056945769507,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "COrnk6",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 4700.599606352573,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2168,
+          "price": 3427.505069961537,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "1cGW5U",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 3427.5050699615376,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2965,
+          "price": 4700.629220525772,
+          "time_utc": "2027-02-11T06:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "uSYyYb",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 4700.599606352573,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2966,
+          "price": 4065.565163221414,
+          "time_utc": "2027-02-11T08:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "jQSMe4",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 4700.599874652361,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2965,
+          "price": 4065.8754805069048,
+          "time_utc": "2027-02-11T06:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "U6XOSH",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 4700.622217310832,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2967,
+          "price": 3431.1916884398806,
+          "time_utc": "2027-02-11T10:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "KD2HIT",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2966,
+          "price": 4700.1451250861355,
+          "time_utc": "2027-02-11T08:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 1370,
+          "price": 4065.0213029268407,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "rAnqte",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 4064.9263251328875,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2967,
+          "price": 3431.1916884398806,
+          "time_utc": "2027-02-11T10:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "3VRyAB",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 4700.611045981596,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 1370,
+          "price": 4064.9263251328875,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "2oHhIR",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 4700.599874652361,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 1370,
+          "price": 3427.5625277273093,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "6a6Wuv",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 3427.5152274996026,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2966,
+          "price": 4065.2548459359236,
+          "time_utc": "2027-02-11T08:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "pWYACp",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1370,
+          "price": 4064.9263251328875,
+          "time_utc": "2026-08-25T00:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2168,
+          "price": 3427.5137387688374,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "uF8seW",
+      "tool": "LineToolTrendLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2168,
+          "price": 3427.5137387688374,
+          "time_utc": "2026-11-25T14:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2966,
+          "price": 4065.565163221414,
+          "time_utc": "2027-02-11T08:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "LxuMgI",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1072,
+          "price": 4382.409334564998,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "N07mhQ",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1084,
+          "price": 3747.5289860425637,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "FJfRY9",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1768,
+          "price": 4493.447213965991,
+          "time_utc": "2026-10-09T06:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "VWY7xN",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2566,
+          "price": 4493.447213965991,
+          "time_utc": "2027-01-09T00:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "KpFsqq",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1455,
+          "price": 3585.7913825340056,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "xNYlIA",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1547,
+          "price": 4541.435332812344,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "DVdIAN",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1437,
+          "price": 4276.0134529597135,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "fCSj4K",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1424,
+          "price": 3852.3772936780815,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "p6ZCJY",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1463,
+          "price": 3642.13656850528,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "UhshE2",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1676,
+          "price": 3937.7193661928964,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "PykL2w",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 4,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1605,
+          "price": 4191.439931268009,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "kwXwHX",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1531,
+          "price": 4489.07367106766,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "1Uc7U2",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2436,
+          "price": 4397.051692190496,
+          "time_utc": "2026-12-29T04:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "NJfM50",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2700,
+          "price": 4652.871691913793,
+          "time_utc": "2027-01-20T04:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "255Hwx",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1568,
+          "price": 3538.230859611513,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "JvaHDp",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2830,
+          "price": 3590.924084168316,
+          "time_utc": "2027-01-31T00:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "Vovqr7",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2008,
+          "price": 4212.4309711806345,
+          "time_utc": "2026-11-06T06:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "IhVGez",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2328,
+          "price": 4201.1093856968155,
+          "time_utc": "2026-12-15T02:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "kednU9",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 1,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1201,
+          "price": 3812.4016174190156,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "ABAzBA",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 1,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1698,
+          "price": 3486.591546273545,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "ZiN1la",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 1,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1712,
+          "price": 4591.075107917263,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "YjE4Pa",
+      "tool": "LineToolHorzLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 1,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1691,
+          "price": 4646.425081393714,
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "EmQlvn",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1568,
+          "price": 4665.294390533413,
+          "time_utc": "2026-09-16T14:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "hv1dKq",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1509,
+          "price": 4725.67617978045,
+          "time_utc": "2026-09-09T16:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "fWjNoJ",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 1638,
+          "price": 4808.701139995126,
+          "time_utc": "2026-09-24T10:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "InSFtU",
+      "tool": "LineToolVertLine",
+      "visible": true,
+      "color": "rgba(0, 0, 0, 1)",
+      "linewidth": 1,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2803,
+          "price": 4371.806670095302,
+          "time_utc": "2027-01-28T18:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "UITiZY",
+      "tool": "LineToolRectangle",
+      "visible": true,
+      "linewidth": 2,
+      "linestyle": 0,
+      "points": [
+        {
+          "index": 2007,
+          "price": 4196.888409866831,
+          "time_utc": "2026-11-06T04:00:00.000Z",
+          "interval": "120"
+        },
+        {
+          "index": 2331,
+          "price": 3940.501370901813,
+          "time_utc": "2026-12-15T08:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    },
+    {
+      "id": "zjc5iz",
+      "tool": "LineToolText",
+      "visible": true,
+      "points": [
+        {
+          "index": 2080,
+          "price": 4127.400333885658,
+          "time_utc": "2026-11-16T06:00:00.000Z",
+          "interval": "120"
+        }
+      ]
+    }
+  ]
+}

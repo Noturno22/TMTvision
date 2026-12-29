@@ -1964,3 +1964,38 @@ manifest `datasets/fase5/dataset_manifest.json` (415.931 rows, 17
 fontes); logs `%TEMP%\opencode\{walker_bg,retrain_20261227}.*`;
 `merge_mt5.py` (merge read-only). Nada de MQL5/Config/Dashboard/magic
 tocado; sujo alheio intacto.
+
+## D55 - Padrao visual de PNG de teste (com tracado ate a saida) + direcao LTA/LTB e filtro RSI/POC (2026-12-28)
+
+Decisoes do usuario (28/12), a partir do estudo reacao 23-24/12:
+
+1. **Padrao dos PNGs de teste: sempre com tracado da trade** — formato de
+   `trade_overlay.write_trades_overlay`: marcador na entrada + **linha fina
+   ate a saida** (alvo/stop ou fim do horizonte), cor = resultado (verde win,
+   vermelho loss), legenda com n/win/loss/netR. Nao entregar mais overlay
+   de teste so com pontos de toque.
+2. **Diagonais nao sao simetricas (direcao)** — a `direcao` mecanica de
+   `touch_audit` (REJECT/BREAK x `lado`) depende de `label` (lookahead: so
+   existe apos a janela) e ignora inclinacao. Regra do usuario:
+   - **BUY**: LTA (`price_rising=True`) + mercado vindo de cima (`lado=acima`).
+   - **SELL**: LTB (`price_rising=False`) + mercado vindo de baixo
+     (`lado=abaixo`).
+   - **Rompimento**: so a favor de **RSI e POC** — operacionalizado no teste
+     como RSI momentum a favor (`rsi14>=50` buy / `<=50` sell) e POC atras do
+     preco (POC abaixo p/ buy = suporte; POC acima p/ sell = resistencia).
+3. **Validacao inicial (simetrica alvo=stop, sem `label`, 169 toques de 2
+   mapas M15 — `estudo_reacao` n=26 e `minmap_m15big` n=143; janela curta,
+   nao substitui retreino/gates formais)**:
+   - Quadrante preferencial LTA/LTB (entrada direta, fora = skip): acerto
+     direcional **65.7% (65/99)** vs **56.2%** da aproximacao pura (buy se
+     `acima`, sell se `abaixo`); no `minmap` sozinho **63.5% vs 51.7%**.
+   - Rompimento (close alem da linha) com **RSI a favor + POC atras** vs sem
+     filtro: combinado **71.6% (n=74) vs 56.2% (n=169)** a 2 ATR e **77.0%
+     vs 58.9%** a 3 ATR; no `minmap` sozinho **69.2% vs 51.7%** (2 ATR).
+   - Regra causal combinada (quadrante preferencial + rompimento filtrado):
+     direcao **78.9%** (19 entradas) no `estudo` e **62.6%** (99 entradas)
+     no `minmap`; saida D37 p50 **+77.69R** com 99 trades vs **+65.88R** com
+     141 da aproximacao pura (mean +0.80R vs +0.47R por trade).
+   - Cautela: `minmap` foi janela de queda forte (SELL geral 74.1% a 2 ATR),
+     por isso aproximacao pura de BUY sofreu; confirmar em amostra maior
+     (walk-forward multi-mes) antes de virar feature/gate no walker.

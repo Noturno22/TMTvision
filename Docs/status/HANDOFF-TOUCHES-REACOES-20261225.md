@@ -750,3 +750,63 @@ aceitar **horizontais** alÃ©m das diagonais, com toggle no Dashboard â€”
   de sessÃ£o no EA (MQL5 stream pausada). PendÃªncia **FECHADA** como
   documentada; Â§8.13/(i)-(ii) ficam como futuro se o 10018 voltar
   a aparecer.
+
+### 12.7 Diagnostico 0 toques no Dashboard + plano B+C aprovado (STOP 27/12)
+
+> STATUS: **DIAGNOSTICO COMPLETO, PLANO APROVADO PELO USUARIO
+> (question: "B+C estrutural"), NADA IMPLEMENTADO, NADA COMMITADO.**
+
+- **Sintoma:** usuario subiu XAUUSD_M15_17.12_TO_25.12.2026 no
+  Dashboard (job 8cb7d21d06ff, 20:41) -> extract OK -> auto
+  POST /touches = 200 mas **0 toques** (tabela vazia, overlay sem
+  marcadores). Reproduzido: POST /touches {jobId} = counts todos 0,
+  fit vazio, warning `fit indisponivel - fallback de relogio`.
+- **Causa (caso degradado do smoke1 §11.3, agora com a causa
+  exata quantificada):**
+  1. default m15 = dataset/XAUUSD_M15.csv = 33691 barras
+     **2025-07-18 04:45 -> 2026-12-20 23:00**; o mapa cobre
+     **17->25/12** -> so **1 ancora** (18/12 16:15) dentro do CSV ->
+     `fit None` -> mapeamento wall-clock atravessa o fim de semana
+     = slope das diagonais distorcido = **0 intersecoes**;
+  2. cut default = `time_range.start` cru = **18/12 14:05Z**
+     (wall-clock §8.8, +21.5h do verdadeiro 17/12 16:37).
+- **Prova (mesmo job, CSV da janela `%TEMP%\opencode\
+  XAUUSD_M15_window.csv` 20/11->24/12):** `since=2026-12-18` ->
+  **138 toques, fit OK, warning null**; `since=2026-12-21` -> 122;
+  `since=2026-12-17` -> 143 (= smoke2 §11.4). Dado fresco resolve.
+- **Plano APROVADO (question do usuario):**
+
+  **(B) fetch MT5 na rota:** quando `req.m15 is None` (default) e o
+  CSV nao cobre `time_range.end`, buscar M15 do terminal via
+  `Mt5BarsProvider.m15_range` (`live_features.py:363`; `_api` =
+  MetaTrader5 + `api.mt5_client.TERMINAL_PATH`; o retrain ja roda
+  `m15:live` dentro do processo API = infra viva). Symbol
+  **XAUUSDm** (precedente `fetch_m15_window.py`). Range
+  `from = raw_start - 2d`, `to = now + 1d`. Se fetch falhar ->
+  manter CSV + warning `terminal indisponivel - toques podem
+  faltar`. Helper `_fetch_touches_m15` **monkeypatchavel** (nunca
+  `mt5.initialize` em teste: fixtures de teste usam auto zonemap
+  01-10/12 = cobertos pelo CSV -> nao disparam o fetch).
+
+  **(C) cut corrigido:** `since=None` -> cut = **t0 D2-corrigido**
+  via probe `build_source(zonemap_path, m15).t0`
+  (`zone_sources.py:137` corrige t0 com anchors+roi; sem anchors ->
+  fallback `time_range.start` cru = comportamento atual). `since`
+  explicito = inalterado. Probe = 2o build so no path default (ms).
+
+- **Codigo alvo:** `PythonAI/api/routes/zonemap.py` `_run_touches`
+  (559-654) + `post_touches` (657-667, passar
+  `default_csv = req.m15 is None`) + `_resolve_m15` (282, sem
+  mudanca). Testes novos em `PythonAI/tests/test_zonemap_routes.py`:
+  (1) gap do CSV -> fetch chamado (monkeypatch) e toques aparecem;
+  (2) fetch falha -> warning de cobertura, comportamento antigo;
+  (3) cut default usa t0 corrigido (anchors + time_range.start errado
+  -> recorte no t0 real).
+- **Pos-implementacao:** suites PythonAI (373 + 2 pre-existentes
+  `test_gann_map`) -> **restart uvicorn :8000 (PEDIDO)** -> probe
+  `POST /touches {jobId: 8cb7d21d06ff}` = esperado ~138 toques ->
+  docs + **stage p/ PEDIDO** (zonemap.py, test_zonemap_routes.py,
+  handoff, README, dica). Commit so com PEDIDO.
+- **Estado:** API :8000 viva (PID 7444, nao matar); job
+  `8cb7d21d06ff` em memoria; nenhum teste pesado; sujo alheio
+  intacto.

@@ -1,0 +1,1371 @@
+{
+  "cookies": [
+    {
+      "name": "jwt_refresh",
+      "value": "CcvAZh7hocNFCNWHKClG4+mIj0qhFJ8wx73cWt1wsdI=",
+      "domain": "my.exness.com",
+      "path": "/v4/sso-bff/web/refresh_token",
+      "expires": 1807134506.00778,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "jwt_refresh",
+      "value": "CcvAZh7hocNFCNWHKClG4+mIj0qhFJ8wx73cWt1wsdI=",
+      "domain": "my.exness.com",
+      "path": "/v4/wta-api/refresh_token",
+      "expires": 1807134506.007866,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_GRECAPTCHA",
+      "value": "09AKhCRwjqwRlb8DmQu5bYZ0pGDvpJ6LEspCBNTg07XjLeXs2cMdy90mhLQrEsSRE-aylzbReXwhG8GWIyhl-zTkY",
+      "domain": "www.recaptcha.net",
+      "path": "/recaptcha",
+      "expires": 1814046506.503818,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "language",
+      "value": "pt",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1833057270.279533,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "fp",
+      "value": "450cd9e763c978c784508efc44977bc2",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1807120117,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_gcl_au",
+      "value": "1.1.1586833968.1798453215",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1806229215,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPID",
+      "value": "FPID2.2.COLei8hE9Kohp2vlO3vTNKkB3HKX1VGJDQpHpcAK7Bs%3D.1798453218",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1833057278.760527,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPLC",
+      "value": "7VT7EopVtWjU7xJALRMdEtnS1gzAubwPJ309uIDLVIFhaDgLctQ3Ovalgc3WQ1z%2B7HrN%2FGY47b2XqlfKkoduFHAvD91NQYp%2BLYM42MXzi2adf0TAAbPo6ulJZfKxxQ%3D%3D",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798525218.547151,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPAU",
+      "value": "1.1.1586833968.1798453215",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1806229214.760688,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ua",
+      "value": "Mozilla%2F5.0%20(Windows%20NT%2010.0%3B%20Win64%3B%20x64)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20Chrome%2F159.0.0.0%20Safari%2F537.36",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1801072157,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_fbp",
+      "value": "fb.1.1798453228963.120297515925877776",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1806273276,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "fr",
+      "value": "0ZORY2IVutKS3g9G4..BrMjfu...1.0.BrMjfu.AWdmyq-xowh5pqSPd5UMCDdHQcY",
+      "domain": ".facebook.com",
+      "path": "/",
+      "expires": 1806229231.177565,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "OTZ",
+      "value": "8935822_52_52__52_",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1801045318,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-ENID",
+      "value": "CowCCAISvgEBFX-eQFevUMIFv05lR9WtlSV5wSSkqctUMvJ7f8Kwpx0lcx0ZMY7KC_7a10PkdNlMZ1XCtgMILUylMREd72fj4mn40yV6CL1bZE1snD1VjcCBu4bN0FMJ3YyqaHVLpCXI52DqOfx67WS3LZqjGBphTGezpbJ9QGpDLliRJzP5q70zJ2DhHrMScfn1Oi3O3JUPUTOeXe1e4jH6xoofThqQYz1IZiyL_osYyzjE-xVSTXk0IY8KSwTNUo0uTuyZKAIyRQFeZ-tXpNYhUuFikDvs9ZIM2gnUfgDxzhn-ppLvoiIBT5Vcd_bXWEGw3V2MguMUHsoQOMj2RmCdvTcgvHCw1K_x2Q3dCQ",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1832653531.86556,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "country",
+      "value": "AO",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1801122520.452947,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ip",
+      "value": "105.168.170.133",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1801072157,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "IDE",
+      "value": "AHWqTUlH450SjoUuwPZ-OKpnIV6llE8LGW7hw8r7GQCYOc64Nw7cO7CruzuLOrusWFk",
+      "domain": ".doubleclick.net",
+      "path": "/",
+      "expires": 1833040167.697265,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "ACCOUNT_CHOOSER",
+      "value": "AFx_qI6p0Q3_lH8GTV89PsozsE2SAWNn4oKe3gAnDwk5HJ-VQPHZ4B9pEyThcrqRKU4GNNiVIXMD8A-IJdN3ic7CYd6GeASC_N47lZ0Vog4Hmd-I9YnMomD-3j-9v65RiEHKfqQmzGCnLS4Se2NHL3xaBjFgK0kluK1jejZJmF1N8fKDssTEnuk",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833040720.422004,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-GAPS",
+      "value": "1:oAT2AhUP9RDnh6q1wcw0ny05qiwLMeMZCAApPKPwX2ZbNcQ6Fqduu8Ch-jC9zt4dp9LKzOr_RDyw4QRHoj1uW7OOK1siYAancX4PuE32GHTRs9Y0m88V7O5_C77GaUYuNm4V8V-0RmWv4ubxWzLKr-W0fMp507qp2aOaYPUcga60xRoh1hum_F9fw33fGpYnw2sPnf7nGjDrTwJfyRz-ud5YiMjf4rfgrw:n3B9rzMEBxzmjPSB",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833040731.416372,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-GAPSTS",
+      "value": "gapsts-Ci0Bko3iHoMIJ2tjGJRlmH594PGLkUM7vLb6SPcD_85tv-KlP9ZFh33nRxXN5NkQAQ==",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833051711.548629,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "NID",
+      "value": "Cu8CCAESoQIBktb8T5TWM591PTLH50ubn4H9uyVlQkXbqpCeQ3XetuX0n-7XPPPIHl-_CdqnAW7efOnRccbAXi3rVuKC2u94x2cCLPgAlhR6x9nNQusvOm3qrPxeuFCVVVgJvHTXlUddjHeLHPOwCXUTwao9DZyHZNquVClOcs8aX0Kb9cfdMpmOwUYm3loAFMoQiMTG1HphIqlMWhNBxI8wZLBCh1hcBQxxhkZGcPXoD6_fvU8F8p0v11JcSyu2guZCuIwabHLnhAxGvZ-kn7QnqmWEUHFuzW9YMzyp3y_6PaCZxJ3Mhp1odhgj3quOf6y8Ny1Q8BdEHQl_H7aikCzNJ2AEWmcoWK0yR1hPPUEA54AWs0TCwlmsQjHec89nNMbOCgvNj5fyKAEyRQFG1o4ftNtOER2Qc-37C9cqZAFdynUMDwbTg-v_WNz-PwF059EhWwB2JPub3l6itSyUbF3Ec_IXUxJoC4QuTMtOzjtLAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1814264519.7392,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "HSID",
+      "value": "A5xZ7kTpalkddHTMJ",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740294,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SSID",
+      "value": "AaROuCLOfhjpdw12J",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740384,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "APISID",
+      "value": "xiLL1HzI-toF34Lh/A1itbEsh4mANX5rez",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740497,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740634,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740744,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740856,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SMSV",
+      "value": "ADHTe-Drkl_G-RUK3RUFPW1Wpqqlb8nPkwnsrYEM0QDakptmx-83tYzbRyVJ5GNetqMphEXbHr5eFqh2cM8WfiWxqBpArAWI7Nw01FfKdwy8_jkp0I5Y1_Y",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053614.740963,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gFGSmHmHgafMR1mp7BnRyMAACgYKAUUSARISFQHGX2Mi_6C4fNqAVeP93OfXJJkzbBoVAUF8yKocYJNwE9Jsy1DD0_3wi6_00076",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053615.995516,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gvQ7_h65HatslAAEykiAO7wACgYKAfESARISFQHGX2MiCHET3z8QMbYuWzjvsll6dhoVAUF8yKogKV5Pnb5BW4pN4c50Wl2d0076",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053615.995743,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gh3rag9or2-P6tctpPlVifQACgYKAa4SARISFQHGX2MiFpL369s5IntUAKb74KVdGhoVAUF8yKohVnBNo_qpGOOBj2yn4D900076",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053615.99611,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "LSID",
+      "value": "s.AO:g.a000GQkeWI-P5LvB8NjyUHmF8eQzroJVXBg9VKGDDu1B0Xd8qYlP9ZkZD1K2nF7ObP-U0uSybgACgYKATISARISFQHGX2MiHMjDqI5Re8IycZl5zxl3-hoVAUF8yKpgFe4xLBvhAs9bxSBaJiKW0076",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053616.808465,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-1PLSID",
+      "value": "s.AO:g.a000GQkeWI-P5LvB8NjyUHmF8eQzroJVXBg9VKGDDu1B0Xd8qYlP1u-w_16wBBV6wwQ_KRRqdgACgYKAfsSARISFQHGX2Mi6hlGKCCDtEdRWFnXBpfp-xoVAUF8yKolYxss_wgd9qAr6CVL7BV00076",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053616.808683,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-3PLSID",
+      "value": "s.AO:g.a000GQkeWI-P5LvB8NjyUHmF8eQzroJVXBg9VKGDDu1B0Xd8qYlP0w88shDtTEtrmEHO1ohmPwACgYKATcSARISFQHGX2MinEhMmMjcp-FudGS3ezYnAxoVAUF8yKqooWYtUyiC3uvzBXvpqnra0076",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053616.808848,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "HSID",
+      "value": "Aax62g_zyF6BLyPVu",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771691,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SSID",
+      "value": "AtkbXJ_jWH2xaTOtu",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771834,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "APISID",
+      "value": "xiLL1HzI-toF34Lh/A1itbEsh4mANX5rez",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771913,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771989,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772065,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772142,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "NID",
+      "value": "CusBCAESnQEBktb8T9AeqM0DZ0gjVONGf9d2yVvQLyktK5dlQfSMwNHvWZTj6K4AX1eJY1ry0K9kBWLW7sIMmZJ_Tu2_9qz07rqKncUq8Q6R9TOkqR2xuSk5bjgxr86Z3nsDMyiaUFJy2_2sdqUAjDHYT3fRKAa9xY7_sWLc0wGBcgmWxAV1ErxUSeTChMHz8ld9V4dqcdtXbGmk6CcWd3ek77OtKAEyRQFG1o4fAa7M7IJP-wIlUjbscjI-mISohdbpNFPqa8ed50kkHQ0aP0WRZNNjOjZxOGP7g1glXibYPH---dKc_UmtMyajDQ",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1814304817.772218,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gFGSmHmHgafMR1mp7BnRyMAACgYKAUUSARISFQHGX2Mi_6C4fNqAVeP93OfXJJkzbBoVAUF8yKocYJNwE9Jsy1DD0_3wi6_00076",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772305,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gvQ7_h65HatslAAEykiAO7wACgYKAfESARISFQHGX2MiCHET3z8QMbYuWzjvsll6dhoVAUF8yKogKV5Pnb5BW4pN4c50Wl2d0076",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772382,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gh3rag9or2-P6tctpPlVifQACgYKAa4SARISFQHGX2MiFpL369s5IntUAKb74KVdGhoVAUF8yKohVnBNo_qpGOOBj2yn4D900076",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772462,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_cfuvid",
+      "value": "COhhgq.kxAPb5tQ2FW5egrXgDn1GDTWFHskkNAej5rg-1798494489.8218226-1.0.1.1-ilMAC1uyVgspV8eC1.uu5wNAhnuAjVGWb6g2qELhLO0",
+      "domain": ".my.exness.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "JWT",
+      "value": "eyJhbGciOiJSUzI1NiIsImtpZCI6InVzZXIiLCJ0eXAiOiJKV1QifQ.eyJhZGRpdGlvbmFsX3BhcmFtcyI6eyJ3bF9pZCI6Ijg3MTFiOGFhLWNjNjgtNDEzYS04MDM0LWMyNzE2YTJjZTE0YSJ9LCJhdWQiOlsid2ViIl0sImV4cCI6MTc5ODUxNjEwNiwiaWF0IjoxNzk4NDk0NTA2LCJpc3MiOiJBdXRoZW50aWNhdGlvbiIsImp0aSI6ImM4MjA3MjdkMWI5OTQ1YWQ4NTFmNjBjMWFlOTk2MmY5Iiwic2lkIjoiMzk2NTVjYmNhNDE2Y2IxYTZlOTQ5ODYwN2NhZmEwMTk5ODA0MjAyMjkyNDQ0NzQ5YzhhM2VlNzgxNjRiODQyOCIsInN1YiI6IjdkMzYxMGFjNTA3OTQ5ZTI5YzU2MjZiYTYyMTFiOWYwIn0.aHCSJwdxkJvJHb3FkidUdp-Jt2Da4q25TuTXYkMZzJ0AmstD2-dOfCl6RZkyax7TZeLciqsN78cf8Mw4dO8CT0s1Zlho2_ikwEi7gSiF5fFJ1ibbtiXBG1uMno7e6gob4puBfxCDldNgEx2ab9cgd4AYTAHlOPT7vE5f_Wo-D-Y72xpO0CEvpt_8T7PfDNy2IOEXwnCqr1qlhIXazfQYlIi2g4tOWBRniheBVHUyKdKys9dNuFPxvaBFohmXhs_zqW83pQGEwFnc-DqBTUrFtxqK7611EVppF7xpQVfLiPHO2-HEIPNVFIKWkWASVa-mB-k57QNUKIzkedaXY05MYOkXgz0R2Ju4jroL5haGqM1VcuaEb_F4krj-TmduzFDF-4WAVwGucqZc-PAvtLMI16R_1WX1VnpCoAWh7SJSXaDU7zKeUDgZllPt793WN6pMmGGXROLkWFrVgKzNL3uCr20eIu_nOBi7g9mWyef-i48SHZ6O1kpKvjW_VpPnEqSXHhNMiFkEnC-3JhCZTR6a4k9fStH3g9j7G6BoIKKh2JOiarcr7z8GSgWZK5bPbEiDxdIyPeEtEE2F5k-Do_Qo8Pc6UwvgMHFu57C6ABfLMEKUdEg6cB9qeeCjGHKPUxxfps9he1kQAl8NE9Gxj6df_JXYtfCV3wvhtBgbRBTo6gg",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1807134518,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_iidt",
+      "value": "y/6998lpS+b7w9HzR2ypRCCEI7vUGg1czBpCyH5vAdTI0Qo1dD5x0VK2WdWJHfirowZGqBBE9txUkA==",
+      "domain": ".exnessstats.com",
+      "path": "/",
+      "expires": 1830030518.685807,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_vid_t",
+      "value": "NFyNvd1lx8tNERtw4si2gaaOg7u9qUHLC3V8eqqc4qLakpSn+F67nNF4m9AJTunQkncxVIg4yL9MRg==",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830030518,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "x-amplitude-session-id",
+      "value": "1798494487634",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "cf_clearance",
+      "value": "ChsU6EGgXhtqTRm1m14c9NBVPd5ZOYFFFxMFk--5kn7lFNnJkzPW4eVuiZbZlrfivhiqNku5MN6TrbZCqNSfKG2TM8c2uu_7z7m_DRawq9-3qOTwogw2fbNlrA5Pd2610vVtI8O2rd9xs_mz54fYrikRo8OI-J-7Z5JucBXjmjaMJ6xaPBNZd3iFxzOi87oTSeDf8zXu5SnzVAuAOHXzS7iJmkCDiZfJ72ZGgoZYr_Usly6AHjgnvAQtWvEzYKQfHoemVQqnCiU88C9LJrOa4a9uB8wbEoEAE9_vRXgxkj1Tfty-LImB2gPLqVjAW6Pvtn5TcLLxH5x12u_rSr1LtEj_nCZlViR-EYAlqffLBd6MaXCktn5Fw1N25nCEh2p5VToxOJIsGLVI4anwYY7BIUDtmstcrObL31KRYwgEff_2bs1AIOC4GjxoFc0OD7PLxEGw0pOcK7V8Uu0svOtXZu_M04-Ez8X1lNtehQu1b07ut9udi2_xtPOSAWExLVN4At4d3yp0eGOktl9nJiSlUdfbWxIzzPeN9AWJD9Ravq3MnksY2-yIUUnnPQdb-Pr9mId3CZZIf7dwZAdMDraIBDJaALTGbQC6kwYjnC8wR6V7NRtTOJfz5qqgT6_RkTDTyGrjaJzd_YIU6MR6AsuRzUVHGJ_wc6lXbSwj56pq18_jPy7fWUCTaUXavpbnhAL4iNj6XZ_wizXUYFjvAlGJZWfb-yhMlhx3ws-fnvhzCBIxA5wS4hr-kbrnTCuGX8GdkXuis-x2Qyvt8KRMNOgYOvtQ4HydZiO2gJjlxpfqxPmV-ppyQ786Y0GVFomYfzI6GC_bv0mmPpYhzWX77XRhODkbUG035rGLiupxu_I25TJAo9jEmeYmL0y_TdVSaynSXLQ",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830030566.601062,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": false
+    },
+    {
+      "name": "MUID",
+      "value": "122BED1AD46E6C4712D8F527D5F06D66",
+      "domain": ".bing.com",
+      "path": "/",
+      "expires": 1832190575.106037,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "receive-cookie-deprecation",
+      "value": "1",
+      "domain": ".d.adroll.com",
+      "path": "/",
+      "expires": 1832625278.913483,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "receive-cookie-deprecation",
+      "value": "1",
+      "domain": ".adroll.com",
+      "path": "/",
+      "expires": 1832625278.91363,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__adroll_fpc",
+      "value": "d884b89d8b4243d948d20a651f57f117-1798494577464",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830054876,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "CMID",
+      "value": "azLZolVbLyQAJ2aKBAJTUgAA",
+      "domain": ".casalemedia.com",
+      "path": "/",
+      "expires": 1830033279.215129,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "CMPS",
+      "value": "665",
+      "domain": ".casalemedia.com",
+      "path": "/",
+      "expires": 1806270628.48896,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "CMPRO",
+      "value": "665",
+      "domain": ".casalemedia.com",
+      "path": "/",
+      "expires": 1806273279.215293,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TapAd_TS",
+      "value": "1798494630165",
+      "domain": ".tapad.com",
+      "path": "/",
+      "expires": 1803681279.329224,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TapAd_DID",
+      "value": "89966d4d-76ea-4488-a928-e3d8a47c6171",
+      "domain": ".tapad.com",
+      "path": "/",
+      "expires": 1803681279.329431,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "XANDR_PANID",
+      "value": "q2uqEhBAmc0jlN4v-J0ZRT-ZG_FVvgL8z1tym2ln-1WWMDQp1gE2jthJ6WSIYhQaaw_wwmcZuCOx6_2EKyXYcIIYdl6ntQY2PMAr0NKCLfM.",
+      "domain": ".adnxs.com",
+      "path": "/",
+      "expires": 1806273280.420905,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "uuid2",
+      "value": "8157493640336764067",
+      "domain": ".adnxs.com",
+      "path": "/",
+      "expires": 1806273280.421302,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "tluid",
+      "value": "278294168941382552763",
+      "domain": ".3lift.com",
+      "path": "/",
+      "expires": 1806273280.039045,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "KRTBCOOKIE_10",
+      "value": "22808-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ&KRTB&22883-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ&KRTB&23504-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ&KRTB&23680-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ",
+      "domain": ".pubmatic.com",
+      "path": "/",
+      "expires": 1806273279.983063,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TapAd_3WAY_SYNCS",
+      "value": "",
+      "domain": ".tapad.com",
+      "path": "/",
+      "expires": 1803681279.329547,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__adroll",
+      "value": "89548833fd4d1a45322771420879e4d4-g_1798494646-a_1798494577",
+      "domain": ".d.adroll.com",
+      "path": "/",
+      "expires": 1832625278.913225,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__adroll_shared",
+      "value": "89548833fd4d1a45322771420879e4d4-g_1798494646-a_1798494577",
+      "domain": ".adroll.com",
+      "path": "/",
+      "expires": 1832625278.913749,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "did",
+      "value": "BEkPq8o621yQwzd8",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1830030649.831205,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "didts",
+      "value": "1798494649",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1830030649.831343,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "nnls",
+      "value": "",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1803678649.831421,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "pxrc",
+      "value": "CAA=",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1803678649.831467,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_gid",
+      "value": "GA1.2.526164561.1798494912",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798583671,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "exterm_web_cid",
+      "value": "exterm_web_f611d6c1-e76e-4807-bdeb-ccdf6b3bb7b2",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1833054913.827358,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "i",
+      "value": "1225b8a6-a563-4453-926d-fd10fab1dcee|1798494948",
+      "domain": ".openx.net",
+      "path": "/",
+      "expires": 1830030949.811514,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__cf_bm",
+      "value": "lmCLRRlCTcsCxTjX6JGGx9XZnaajpUz6R.7TIoKUzBI-1798496763.8741894-1.0.1.1-CqF3qzCgHf.rGI9s2FDsMOrLK72HygdZknrBXA5i6TVSeNIk5tUKKiafUyw_mifYw5Zo9s3ZAQf1iwFc0Y31uXG00YTx2xEp_oZB._MCZWgBnZmFG0n1nBnwyRWAO9oA",
+      "domain": ".rtapi-jb.fognetgapoatseadaymagqak.com",
+      "path": "/",
+      "expires": 1798498563.651471,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__Secure-1PSIDTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.481277,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSIDRTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1798497427.481502,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSIDTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.481643,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__Secure-3PSIDRTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1798497427.481776,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SIDCC",
+      "value": "APD_SKFMWu0_zJizpt7GuYjYUYspjUsZDdyCmzsZ2aYLRMS5f83LMXb9PYrCz0b-W7DO8p1tIQ",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830033269.049499,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSIDCC",
+      "value": "APD_SKEbkvg9V1oIZ_TjGyg1YaJj1H0R00P7mNhoHzxvxBTr3FlyXKbI9v4giPajZfEd5pKo",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830033269.049647,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_uetsid",
+      "value": "91ade0a0030811f29a14f30cb8d06c33",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798583675,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_uetvid",
+      "value": "91ae2090030811f2bc3d5dda2a180f3f",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1832193275,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__cf_bm",
+      "value": "jxwdpxBulcdKSXAYXrG1lcSsmOGhJ6DqMpayFKtUqF8-1798497275.943148-1.0.1.1-izByZbVI63sFAcNX7ygl6FIiM6uA56vQKVJNm1kBJSw_nePwK7Vd0CLeEP14grJ2V04G0u4y3vMh6Vcg6sw8tUg0YkH8cj1QiqMExa5_8ZWZFWWGtXfYlp.Y7hUEJZ6vUK1MFbFPVUD.UvsfRStrVg",
+      "domain": ".my.exness.com",
+      "path": "/",
+      "expires": 1798499075.772383,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": false
+    },
+    {
+      "name": "_ga_M71C3QBXSG",
+      "value": "GS2.1.s1798497276$o4$g0$t1798497276$j60$l1$h1820651138",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1833057276.615211,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "GA1.1.748001089.1798453218",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1833057276.618511,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__ar_v4",
+      "value": "LMUMCC7PTRFJRF2A2KV2XX%3A20270027%3A4%7C3DSRULWJBNFXVMGKE4UUTP%3A20270027%3A4%7CIARUIVFHSFHWPCNLGWBGT7%3A20270027%3A4",
+      "domain": ".my.exness.com",
+      "path": "/",
+      "expires": 1830033278,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPGSID",
+      "value": "1.1798497279.1798497279.G-M71C3QBXSG.Re2jg23_0M7qJSNBEh_Qsw",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798499079.097076,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Strict"
+    },
+    {
+      "name": "SERVERID",
+      "value": "17516~DM",
+      "domain": ".eyeota.net",
+      "path": "/",
+      "expires": 1798497879.813987,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "pxrc",
+      "value": "CKyzy9kGEgUI6AcQABIFCOhHEAASBwi66gEQuwQSBwjC6gEQ0xQSBwi46wEQtwI=",
+      "domain": ".rlcdn.com",
+      "path": "/",
+      "expires": 1803681282.209414,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__Secure-3PSIDCC",
+      "value": "APD_SKEKOYYjtzD9O3L57ByWpBY3Gk3HUJZSFRfHWhfWvfXm_q20CryzxzxuQiXtANKfeRSM",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830033280.891986,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "PugT",
+      "value": "1798497280",
+      "domain": ".pubmatic.com",
+      "path": "/",
+      "expires": 1801089279.983389,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "anj",
+      "value": "dTM7k!M4/rD>6NRF']wIg2E?`kxO$>!]taR)?kc4`Fjk'd)IY:ZA!e:H@Y2KH[7rcUU/%!ToOJ]GBbtkBRv[FH![+VAV$1:H]<KiG*XNB1-zvrtQ'7QP(hw9P-HC_#tzc#+aR/R",
+      "domain": ".adnxs.com",
+      "path": "/",
+      "expires": 1806273280.421144,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "AMP_2b790405f1",
+      "value": "JTdCJTIyZGV2aWNlSWQlMjIlM0ElMjI0OTBmMDQyMi0wYjc1LTQ5YjQtOWY2Yy00MGM1NDlmNThmNGUlMjIlMkMlMjJ1c2VySWQlMjIlM0ElMjI3ZDM2MTBhYy01MDc5LTQ5ZTItOWM1Ni0yNmJhNjIxMWI5ZjAlMjIlMkMlMjJzZXNzaW9uSWQlMjIlM0ExNzk4NDk0NDg3NjM0JTJDJTIyb3B0T3V0JTIyJTNBZmFsc2UlMkMlMjJsYXN0RXZlbnRUaW1lJTIyJTNBMTc5ODQ5NzI4MDcxMCUyQyUyMmxhc3RFdmVudElkJTIyJTNBMzMwJTJDJTIycGFnZUNvdW50ZXIlMjIlM0EwJTdE",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830033280,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "TDID",
+      "value": "cebf9b71-aec5-4311-8246-82132c496c82",
+      "domain": ".adsrvr.org",
+      "path": "/",
+      "expires": 1830033281.519552,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TDCPM",
+      "value": "CAESFwoIbGl2ZXJhbXASCwiW_9TBmc_yPxAFGAUgASgCMgsImoz96q_P8j8QBTgB",
+      "domain": ".adsrvr.org",
+      "path": "/",
+      "expires": 1830033281.519728,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "rlas3",
+      "value": "JVkz89Wgj5QcOtX/PliWqmJKNP7pPvXecyLJYXkeMyQ=",
+      "domain": ".rlcdn.com",
+      "path": "/",
+      "expires": 1830033282.209026,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://my.exness.com",
+      "localStorage": [
+        {
+          "name": "loglevel:BootTimeline",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:AmplitudeExperiments",
+          "value": "ERROR"
+        },
+        {
+          "name": "performanceReactRenderTime",
+          "value": "2733"
+        },
+        {
+          "name": "loglevel:CustomIndicatorsRpc",
+          "value": "ERROR"
+        },
+        {
+          "name": "chart.favoriteDrawingsPosition",
+          "value": "{\"left\":704,\"top\":47}"
+        },
+        {
+          "name": "_gcl_ls",
+          "value": "{\"schema\":\"gcl\",\"version\":1,\"gcl_ctr\":{\"value\":{\"value\":0,\"timeouts\":0,\"errors\":0,\"eopCount\":0,\"creationTimeMs\":1798453214653},\"expires\":1806229214653},\"gsid_dc\":{\"value\":{\"joinId\":\"nPysCbljqn5xwKl0fIIWR8siqo3e8wB1kg\",\"lastJoinedTimeMs\":1798497272125},\"expires\":1798497572125},\"gtg_load_status\":{\"status\":2,\"expires\":1798539616568}}"
+        },
+        {
+          "name": "_grecaptcha",
+          "value": "09AKhCRwhS19PjYdcHC518X-o2wQYAsRqX62ddCdzDDgRdte4kyAEwUviFxOx5lpiWMZm-t1rcKi_kmTWTgZYcfQjr4hbP3-S4lpEBIf4JH7QRs3NbTQe0BuNT1P0LmihQ"
+        },
+        {
+          "name": "loglevel",
+          "value": "DEBUG"
+        },
+        {
+          "name": "loglevel:use-chart-share-button",
+          "value": "ERROR"
+        },
+        {
+          "name": "texDgaSeed",
+          "value": "{\"seed\":{\"q\":2,\"s\":\"14839507284612957643\",\"y\":2026},\"savedAt\":1798497272608}"
+        },
+        {
+          "name": "texPortfolioIsOpen",
+          "value": "false"
+        },
+        {
+          "name": "EXP_unsent_$default_instance",
+          "value": "[]"
+        },
+        {
+          "name": "telegraf_queue_622759640989674",
+          "value": "[]"
+        },
+        {
+          "name": "loglevel:new-version-notice",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:urlGenerator",
+          "value": "ERROR"
+        },
+        {
+          "name": "texEvioUrl",
+          "value": "https://api.evio-edc.com/2/httpapi"
+        },
+        {
+          "name": "loglevel:ROOT",
+          "value": "DEBUG"
+        },
+        {
+          "name": "_uetvid",
+          "value": "91ae2090030811f2bc3d5dda2a180f3f"
+        },
+        {
+          "name": "lastExternalReferrer",
+          "value": "empty"
+        },
+        {
+          "name": "loglevel:analytics",
+          "value": "ERROR"
+        },
+        {
+          "name": "experimentsAmplitude",
+          "value": "{\"aaa_test_exp_lib\":{\"value\":\"CONTROL\"},\"ab-activation-flow-web\":{\"value\":\"TEST\"},\"ab-activationflow-contactsharing\":{\"value\":\"TEST\"},\"ab-custom-indicators\":{\"value\":\"TEST\",\"payload\":{\"regDate\":\"2026-05-18\"}},\"ab-exot2dot0-exot-or-mt-selector\":{\"value\":\"OFF\"},\"ab-nocountry-reg-3\":{\"value\":\"OFF\"},\"ab-onboarding-questionnaire\":{\"value\":\"OFF\"},\"ab-onbording-questionnaire-v2\":{\"value\":\"OFF\"},\"ab-rename-st-to-ct\":{\"value\":\"ON\"},\"ab_termination_kyc_phase\":{\"value\":\"OFF\"},\"ab_wtaf-2034\":{\"value\":\"B\"},\"ab_wtaf-2143\":{\"value\":\"B\"},\"ab_wtaf-2895\":{\"value\":\"A1\"},\"ab_wtaf-3429\":{\"value\":\"ON\"},\"analytics-adapter\":{\"value\":\"OFF\"},\"api-keys-management\":{\"value\":\"TEST\"},\"bento-hide-public-site\":{\"value\":\"ON\"},\"bootcamp_flag_test\":{\"value\":\"OFF\"},\"cia-2040-ff-backend-error-banner\":{\"value\":\"ON\"},\"cip-amplitude-mode\":{\"value\":\"OFF\"},\"cip-in-app-call-enable\":{\"value\":\"ON\"},\"cip-in-app-csat-enable\":{\"value\":\"ON\"},\"cip_microphone_permission_dialog\":{\"value\":\"OFF\"},\"close-only-assets\":{\"value\":\"OFF\"},\"cpd-agent-profile\":{\"value\":\"OFF\"},\"cpd-agent-profile-guide\":{\"value\":\"ON\"},\"cpd-in-app-call\":{\"value\":\"ON\"},\"cpd-survey-case-resolution\":{\"value\":\"ON\"},\"cpd-survey-relationship-manager\":{\"value\":\"2026-Q4\"},\"crypto-feature-flag-wtaf-3710\":{\"value\":\"ON\",\"payload\":{\"useInProduction\":true,\"useInTest\":true}},\"crypto-wallet-page-feature-flag-wtaf-3710\":{\"value\":\"TREATMENT\",\"payload\":\"ON\"},\"disable_touchscreen_autofocus\":{\"value\":\"OFF\"},\"enable-new-salesforce-chat\":{\"value\":\"ON\",\"payload\":{\"availableСountries\":[\"AD\",\"AE\",\"AF\",\"AG\",\"AI\",\"AL\",\"AM\",\"AR\",\"AS\",\"AT\",\"AU\",\"AW\",\"AX\",\"AZ\",\"BA\",\"BB\",\"BD\",\"BE\",\"BF\",\"BG\",\"BH\",\"BI\",\"BJ\",\"BL\",\"BM\",\"BN\",\"BO\",\"BQ\",\"BR\",\"BS\",\"BV\",\"BW\",\"BY\",\"BZ\",\"CA\",\"CD\",\"CF\",\"CG\",\"CH\",\"CI\",\"CK\",\"CM\",\"CN\",\"CO\",\"CR\",\"CU\",\"CW\",\"CY\",\"CZ\",\"DE\",\"DJ\",\"DK\",\"DM\",\"DO\",\"DZ\",\"EC\",\"EE\",\"EG\",\"EH\",\"ER\",\"ES\",\"ET\",\"FI\",\"FJ\",\"FK\",\"FM\",\"FR\",\"GA\",\"GB\",\"GD\",\"GE\",\"GF\",\"GG\",\"GH\",\"GI\",\"GL\",\"GM\",\"GN\",\"GP\",\"GQ\",\"GR\",\"GT\",\"GU\",\"GY\",\"HM\",\"HN\",\"HR\",\"HT\",\"HU\",\"ID\",\"IE\",\"IL\",\"IM\",\"IN\",\"IO\",\"IQ\",\"IR\",\"IT\",\"JE\",\"JM\",\"JO\",\"JP\",\"KE\",\"KG\",\"KH\",\"KI\",\"KM\",\"KN\",\"KR\",\"KW\",\"KY\",\"KZ\",\"LB\",\"LC\",\"LI\",\"LR\",\"LS\",\"LT\",\"LU\",\"LV\",\"LY\",\"MA\",\"MC\",\"MD\",\"ME\",\"MF\",\"MG\",\"MH\",\"MK\",\"ML\",\"MM\",\"MN\",\"MP\",\"MQ\",\"MR\",\"MS\",\"MT\",\"MW\",\"MX\",\"MY\",\"NC\",\"NE\",\"NG\",\"NI\",\"NL\",\"NO\",\"NR\",\"NU\",\"NZ\",\"OM\",\"PA\",\"PE\",\"PF\",\"PH\",\"PK\",\"PL\",\"PM\",\"PN\",\"PR\",\"PS\",\"PT\",\"PW\",\"PY\",\"QA\",\"RE\",\"RO\",\"RS\",\"RU\",\"RW\",\"SA\",\"SB\",\"SC\",\"SD\",\"SE\",\"SG\",\"SH\",\"SJ\",\"SK\",\"SL\",\"SM\",\"SN\",\"SR\",\"SS\",\"ST\",\"SV\",\"SX\",\"SY\",\"TC\",\"TD\",\"TG\",\"TH\",\"TJ\",\"TK\",\"TL\",\"TN\",\"TO\",\"TR\",\"TT\",\"TV\",\"TZ\",\"UA\",\"UG\",\"UM\",\"UY\",\"UZ\",\"VA\",\"VC\",\"VE\",\"VG\",\"VI\",\"VN\",\"VU\",\"WF\",\"WS\",\"YE\",\"YT\",\"ZA\",\"ZM\",\"ZW\"],\"availableСountriesForTest\":[\"CN\",\"IN\",\"SG\",\"AU\",\"AZ\",\"AX\",\"AL\",\"AS\",\"AD\",\"AM\",\"AT\",\"BY\",\"BW\",\"BN\",\"BI\",\"BA\",\"BV\",\"IO\",\"BG\",\"KH\",\"CY\",\"CK\",\"HR\",\"CZ\",\"DK\",\"EE\",\"ET\",\"ER\",\"FJ\",\"FI\",\"FK\",\"FM\",\"GE\",\"DE\",\"GH\",\"GR\",\"GI\",\"GL\",\"GG\",\"HM\",\"VA\",\"HU\",\"IE\",\"IT\",\"IM\",\"JE\",\"KI\",\"LV\",\"LS\",\"LR\",\"LI\",\"LT\",\"LU\",\"MK\",\"MG\",\"MW\",\"MY\",\"MT\",\"MN\",\"MM\",\"MH\",\"YT\",\"UM\",\"MD\",\"ME\",\"NL\",\"NZ\",\"NG\",\"NR\",\"NU\",\"MP\",\"NO\",\"PH\",\"PW\",\"PL\",\"PN\",\"RO\",\"RW\",\"RS\",\"SC\",\"SK\",\"ZA\",\"SS\",\"SE\",\"CH\",\"WS\",\"SM\",\"SB\",\"SJ\",\"TJ\",\"TK\",\"TO\",\"TV\",\"UG\",\"UA\",\"GB\",\"VU\",\"ZM\",\"ZW\",\"BJ\",\"BF\",\"BE\",\"CM\",\"CF\",\"TD\",\"CD\",\"DJ\",\"GQ\",\"GA\",\"GM\",\"FR\",\"PF\",\"CI\",\"GN\",\"ML\",\"MC\",\"NE\",\"NC\",\"CG\",\"SN\",\"SL\",\"TG\",\"WF\",\"KE\",\"TZ\",\"KZ\",\"KG\",\"RU\",\"UZ\",\"PK\",\"TH\",\"BD\"],\"useCommonSnippetInProduction\":true}},\"evio-switcher\":{\"value\":\"ON\",\"payload\":{\"url\":\"https://api.evio-edc.com/2/httpapi\"}},\"evio_domain\":{\"value\":\"ON\",\"payload\":{\"evio_url\":\"https://api.evio-edc.com/2/httpapi\"}},\"feature-accounts-statements\":{\"value\":\"ON\"},\"feature-assistant-chat\":{\"value\":\"ON\"},\"feature-autofill-tpsl\":{\"value\":\"ON\"},\"feature-automations-api\":{\"value\":\"ON\",\"payload\":{\"server\":[\"mt5_vc_trial5\",\"mt5_vc_real5\",\"mt5_vc_real23\",\"mt5_vc_real9\",\"mt5_vc_real10\",\"mt5_vc_real21\",\"mt5_vc_real27\",\"mt5_vc_real30\",\"mt5_vc_trial9\",\"mt5_vc_trial10\",\"mt5_vc_trial15\",\"mt5_vc_trial16\",\"mt5_vc_real32\",\"mt5_vc_real33\",\"mt5_vc_real34\",\"mt5_vc_real35\",\"mt5_vc_trial\",\"mt5_vc_trial2\",\"mt5_vc_trial3\",\"mt5_vc_trial4\",\"mt5_vc_real\",\"mt5_vc_real2\",\"mt5_vc_real3\",\"mt5_vc_real4\",\"mt5_vc_real14\",\"mt5_vc_real19\",\"mt5_vc_real31\",\"mt5_trial5\",\"mt5_real5\",\"mt5_real23\",\"mt5_real9\",\"mt5_real10\",\"mt5_real21\",\"mt5_real27\",\"mt5_real30\",\"mt5_trial9\",\"mt5_trial10\",\"mt5_trial15\",\"mt5_trial16\",\"mt5_real32\",\"mt5_real33\",\"mt5_real34\",\"mt5_real35\",\"mt5_trial\",\"mt5_trial2\",\"mt5_trial3\",\"mt5_trial4\",\"mt5_real\",\"mt5_real2\",\"mt5_real3\",\"mt5_real4\",\"mt5_real14\",\"mt5_real19\",\"mt5_real31\",\"exot_vc_trial\",\"exot_vc_real\",\"exot_vc_real8\",\"exot_vc_real5\",\"exot_vc_trial5\",\"exot_vc_real10\",\"exot_vc_real9\",\"exot_vc_trial6\",\"exot_vc_real6\",\"exot_trial\",\"exot_real\",\"exot_real8\",\"exot_real5\",\"exot_trial5\",\"exot_real10\",\"exot_real9\",\"exot_trial6\",\"exot_real6\"]}},\"feature-calendar\":{\"value\":\"ON\"},\"feature-chart-overlay\":{\"value\":\"ON\"},\"feature-closing-reason\":{\"value\":\"ON\"},\"feature-dividend-report\":{\"value\":\"ON\"},\"feature-equity-and-margin-level\":{\"value\":\"ON\"},\"feature-exd-activation-popup\":{\"value\":\"ON\"},\"feature-exd-after-allocation-info\":{\"value\":\"ON\"},\"feature-exd-birthday-gifts-survey\":{\"value\":\"ON\"},\"feature-exd-first-cashback-banner\":{\"value\":\"ON\"},\"feature-exd-first-cashback-popup\":{\"value\":\"OFF\"},\"feature-exd-in-order-history\":{\"value\":\"OFF\"},\"feature-exd-pilot-2-available-banner\":{\"value\":\"ON\"},\"feature-exd-pilot-2-exd-available-popup\":{\"value\":\"ON\"},\"feature-exd-popup-communications\":{\"value\":\"OFF\"},\"feature-exd-rewards-strategist-session-request\":{\"value\":\"ON\"},\"feature-exd-show-value\":{\"value\":\"ON\"},\"feature-exd-upcoming-cashback\":{\"value\":\"ON\"},\"feature-exd_onboarding_v2\":{\"value\":\"ON\"},\"feature-execution-type-pro-mt4\":{\"value\":\"ON\"},\"feature-execution-type-pro-mt5\":{\"value\":\"ON\"},\"feature-exot-acc\":{\"value\":\"OFF\"},\"feature-exot-acc-availability\":{\"value\":\"ON\",\"payload\":{\"demo\":true,\"real\":true}},\"feature-funding-in-terminal\":{\"value\":\"ON\"},\"feature-hmr-on-chart\":{\"value\":\"ON\"},\"feature-indicators-modal\":{\"value\":\"ON\"},\"feature-lot-size-form\":{\"value\":\"ON\"},\"feature-otp-push\":{\"value\":\"ON\"},\"feature-performance-benefits-ext\":{\"value\":\"OFF\"},\"feature-performance-summary-ext\":{\"value\":\"OFF\"},\"feature-premier-hide-account-manager\":{\"value\":\"OFF\"},\"feature-premier-hide-customer-support\":{\"value\":\"OFF\"},\"feature-premier-hide-educational-content\":{\"value\":\"OFF\"},\"feature-premier-hide-lifestyle-benefits\":{\"value\":\"OFF\"},\"feature-premier-hide-promotions-rewards\":{\"value\":\"OFF\"},\"feature-premier-hide-trading-analytics\":{\"value\":\"OFF\"},\"feature-premier-hide-unique-experiences\":{\"value\":\"OFF\"},\"feature-premier-program-hide\":{\"value\":\"OFF\"},\"feature-reinstall-vps-fozzy\":{\"value\":\"ON\"},\"feature-signals\":{\"value\":\"ON\"},\"feature-split-platforms\":{\"value\":\"OFF\"},\"feature-st-private-strategy-banner\":{\"value\":\"ON\"},\"feature-stop-out-explained\":{\"value\":\"ON\"},\"feature-stopout-details\":{\"value\":\"OFF\"},\"feature-terminal-transfers\":{\"value\":\"ON\"},\"feature-termination\":{\"value\":\"ON\"},\"feature-trading-conditions-status\":{\"value\":\"ON\",\"payload\":{\"gap_level_protection\":false,\"min_lot_size\":false,\"negative_balance_protection\":true,\"stop_out_protection\":true,\"swap_free_level\":true,\"zero_stop_levels\":true}},\"feature-trading-savings\":{\"value\":\"ON\"},\"feature-tv-indicators\":{\"value\":\"OFF\"},\"feature-vps-ordering\":{\"value\":\"ON\"},\"feature_terminate_all_sessions\":{\"value\":\"ON\"},\"features-release-dates\":{\"value\":\"ON\",\"payload\":{\"asideSettings\":\"2000-01-01\",\"askBidOnChart\":\"2026-12-31\",\"askCharts\":\"2000-07-01\",\"chartOverlay\":\"2000-09-30\",\"customIntervals\":\"2000-01-01\",\"eventCalendarInstrumentsFilter\":\"2000-07-15\",\"flexibleHMR\":\"2026-12-31\",\"multiChartingPromo\":\"2000-05-15\",\"priceAlertsViaAutomationsApi\":\"2000-03-25\",\"riskCalculator\":\"2000-03-31\",\"secondsCandles\":\"2000-11-13\",\"timeframes\":\"2000-01-25\",\"timezones\":\"2000-01-01\"}},\"flag-use-dms-service\":{\"value\":\"ON\"},\"google-oauth-ret-27\":{\"value\":\"ON\",\"payload\":{\"domains\":[\"my.exness.market\",\"my.ex-markets.pro\",\"my.ex-markets.com\",\"my.exness.global\",\"my.extrading.digital\",\"my.exness.trade\",\"my.exmarkets.direct\",\"my.exness-trade.pro\",\"my.extrade.asia\",\"my.exness.com\",\"my.extraders.asia\",\"my.exmarkets.expert\",\"my.extrading.direct\",\"my.extraders.asia\",\"my.exness.direct\",\"my.exness.asia\",\"my.exness.ke\",\"my.exness.pro\",\"my.extrading.pro\",\"my.exness.expert\",\"my.exness-trading.market\",\"my.extraders.direct\",\"my.exmarkets.digital\",\"my.excentre.blog\",\"my.exmarkets.market\",\"my.ex-markets.direct\",\"my.exnesscns.com\",\"my.extrade.trade\",\"my.exness-trading.info\",\"my.exmarkets.asia\",\"my.exness-trading.vn\",\"my.excentre.site\",\"my.excentre.page\",\"my.vipexness.com\",\"my.excentre.tech\",\"my.exness-trader.market\",\"my.cn-exness.net\",\"my.exnesstrading.info\",\"my.ex-markets.asia\",\"my.exmarkets.global\",\"my.extrading.expert\"]}},\"gradual-sms-deprecation-tfb-686\":{\"value\":\"TREATMENT\"},\"growthbook-enabled\":{\"value\":\"ON\"},\"investment-wallet\":{\"value\":\"ON\"},\"kyc-feature-termination\":{\"value\":\"OFF\"},\"leverage_rules\":{\"value\":\"ON\",\"payload\":[{\"equity_from\":0,\"equity_to\":4999.99,\"leverage\":2000000000},{\"equity_from\":5000,\"equity_to\":29999.99,\"leverage\":2000},{\"equity_from\":30000,\"equity_to\":99999.99,\"leverage\":1000},{\"equity_from\":100000,\"leverage\":500}]},\"manual_chat_termination\":{\"value\":\"B\"},\"mt-accounts-creation-disabled\":{\"value\":\"OFF\"},\"pa_securitywidget_popup_limitedwithdrawal_202604\":{\"value\":\"TREATMENT\"},\"pp_test_2\":{\"value\":\"OFF\"},\"react_native_manager_widgets\":{\"value\":\"ON\",\"payload\":[{\"id\":\"notification_widget\",\"mapVersions\":{\"android\":{\"3.68.0\":\"0.0.28-dp-fix\",\"3.68.1\":\"0.0.28-dp-fix\",\"3.68.2\":\"0.0.28-dp-fix\",\"3.69.0\":\"0.0.28-dp-fix\",\"3.69.1\":\"0.0.28-dp-fix\",\"3.69.2\":\"0.0.28-dp-fix\",\"3.69.3\":\"0.0.28-dp-fix\",\"3.69.4\":\"0.0.28-dp-fix\",\"3.69.5\":\"0.0.28-dp-fix\",\"3.69.6\":\"0.0.28-dp-fix\",\"3.70.0\":\"0.0.28-dp-fix\",\"3.70.1\":\"0.0.28-dp-fix\",\"3.70.2\":\"0.0.28-dp-fix\",\"3.70.3\":\"0.0.28-dp-fix\",\"3.70.4\":\"0.0.28-dp-fix\",\"3.70.5\":\"0.0.28-dp-fix\",\"3.70.6\":\"0.0.28-dp-fix\",\"3.70.7\":\"0.0.28-dp-fix\",\"3.70.8\":\"0.0.28-dp-fix\",\"3.70.9\":\"0.0.28-dp-fix\"},\"ios\":{\"4.95\":\"0.0.28-dp-fix\",\"4.96\":\"0.0.28-dp-fix\",\"4.96.1\":\"0.0.28-dp-fix\",\"4.97\":\"0.0.28-dp-fix\",\"4.97.1\":\"0.0.28-dp-fix\",\"4.97.2\":\"0.0.28-dp-fix\",\"4.98\":\"0.0.28-dp-fix\",\"4.98.1\":\"0.0.28-dp-fix\"}},\"slugs\":[\"Notifications\",\"Bell\",\"NotificationDetail\"],\"testVersion\":\"0.0.28\",\"version\":\"1.0.0-dp-fix\"},{\"id\":\"rn_exd\",\"mapVersions\":{\"android\":{},\"ios\":{}},\"slugs\":[\"ExdCommunicationPopupWidget\",\"ExdSummaryContentWidget\"],\"testVersion\":\"ce-3309-fixes-5667326\",\"version\":\"0.0.3\"},{\"id\":\"exot_mt_splitter\",\"mapVersions\":{\"android\":{},\"ios\":{}},\"slugs\":[\"ExotMtSplitter\"],\"testVersion\":\"0.0.1\",\"version\":\"0.0.1\"}]},\"sentry-filter-errors-list\":{\"value\":\"OFF\"},\"show_banners_widget\":{\"value\":\"ON\"},\"test-delete\":{\"value\":\"OFF\"},\"test-isl-experiment\":{\"value\":\"A1\"},\"test-mz\":{\"value\":\"CTRL\"},\"totalbalance\":{\"value\":\"ON\"},\"totp_disable\":{\"value\":\"OFF\"},\"upcoming-cashback-test\":{\"value\":\"OFF\"},\"use-sumsub-v2\":{\"value\":\"OFF\"},\"want-to-trade-web\":{\"value\":\"ON\",\"payload\":{\"q\":2,\"s\":\"14839507284612957643\",\"y\":2026}},\"webterminal-config\":{\"value\":\"ON\",\"payload\":{\"tvStateSaveDebounce\":10}},\"wta-support-way\":{\"value\":\"ON\",\"payload\":{\"activeInProd\":true,\"activeInTest\":true,\"availableCountries\":[\"ZA\",\"KN\",\"ID\",\"AR\",\"PE\",\"CO\",\"MX\",\"PY\",\"CL\",\"BO\",\"BR\",\"EC\",\"VE\",\"HN\",\"GT\",\"PA\",\"CR\",\"NI\",\"CU\",\"HT\",\"CM\",\"KE\",\"UG\",\"TZ\",\"RW\",\"KH\",\"NA\",\"ET\",\"JP\",\"KR\",\"TH\",\"BD\",\"BZ\",\"DO\",\"SV\",\"DM\",\"GD\",\"JM\",\"LC\",\"KW\",\"LY\",\"MR\",\"OM\",\"QA\",\"TN\",\"TR\",\"CN\",\"KH\",\"PH\",\"LA\",\"VN\",\"BN\",\"PK\",\"LK\",\"MV\",\"NP\",\"GH\",\"ZM\",\"SN\",\"BF\",\"BW\",\"AG\",\"AO\",\"AW\",\"BI\",\"BJ\",\"CG\",\"CI\",\"CV\",\"MA\",\"SA\",\"EG\",\"KW\",\"AE\",\"BH\",\"DZ\",\"JO\",\"VN\",\"DJ\",\"ER\",\"GA\",\"GD\",\"GM\",\"GN\",\"GQ\",\"GW\",\"GY\",\"JM\",\"KM\",\"LC\",\"LR\",\"LS\",\"MG\",\"MW\",\"MZ\",\"NE\",\"SL\",\"SR\",\"ST\",\"SZ\",\"TD\",\"TG\",\"TT\",\"ZW\",\"IN\",\"BZ\"]}},\"wtaf-4096\":{\"value\":\"ON\"},\"wtaf-4214_mobile_push_banner\":{\"value\":\"ON\",\"payload\":{\"a\":\"test\"}},\"wtaf-4245-payments-flow-update\":{\"value\":\"ON\"},\"wtaf-4260-trustpilot\":{\"value\":\"ON\"},\"wtaf-4764_theme_mode_picker\":{\"value\":\"ON\"},\"wtaf-5040\":{\"value\":\"ON\"},\"wtaf-5062_exclude_from_reactivation\":{\"value\":\"DISABLED\"},\"wtaf-5113_hide_pm\":{\"value\":\"ON\"},\"wtaf-5267-test-flag\":{\"value\":\"OFF\"},\"wtaf-5306-disable-skip-email\":{\"value\":\"A\"},\"wtaf-5339-show-pass-key\":{\"value\":\"C\"},\"wtaf-5400-popup-totp-flow\":{\"value\":\"TREATMENT\"},\"wtaf-5494-turn-on-new-captcha-flow-ff\":{\"value\":\"TREATMENT\"},\"wtaf-5556-navigation-menu\":{\"value\":\"TREATMENT\"},\"wtaf-5715-navigation-onboarding\":{\"value\":\"OFF\"},\"wtaf-5881-detailed-message-description\":{\"value\":\"ON\"}}"
+        },
+        {
+          "name": "__COLLAPSED_ACCOUNTS__",
+          "value": "\"161803943\""
+        },
+        {
+          "name": "AMP_SR_START_2b790405f1_1798494487634",
+          "value": "1798494525835"
+        },
+        {
+          "name": "DATA_LAYER",
+          "value": "{\"7d3610ac507949e29c5626ba6211b9f0\":{\"Uid\":\"7d3610ac-5079-49e2-9c56-26ba6211b9f0\",\"uid_hashed\":\"028936c52d1d84e8f79742f523376d66904167f17cc3182ba0aa2126b34e6c5b\",\"Country\":\"AO\",\"Fake-email\":\"j****8@gmail.com\",\"email_hashed\":\"e2d778089bff22f9673cae5b7556e4be3b79714fe75c37762f43d8bc42688d9f\",\"registration_date\":1684801639589,\"platform\":\"desktop\"}}"
+        },
+        {
+          "name": "__COLLAPSED_ACCOUNTS_USERID__",
+          "value": "\"7d3610ac-5079-49e2-9c56-26ba6211b9f0\""
+        },
+        {
+          "name": "loglevel:TabLayoutStorage",
+          "value": "ERROR"
+        },
+        {
+          "name": "_uetsid",
+          "value": "91ade0a0030811f29a14f30cb8d06c33"
+        },
+        {
+          "name": "texAsideDesktopParams",
+          "value": "{\"asideWidth\":2,\"closedAsideWidth\":380,\"asideContent\":\"watchlist\",\"isAsideVisible\":false}"
+        },
+        {
+          "name": "texOrderPanelShownState",
+          "value": "false"
+        },
+        {
+          "name": "amp-exp-$default_instance-HWRJGt",
+          "value": "{\"aaa_test_exp_lib\":{\"key\":\"control\",\"value\":\"control\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"ab-activation-flow-web\":{\"key\":\"test\",\"value\":\"test\",\"expKey\":\"exp-3\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-3\",\"segmentName\":\"Segment 1\"}},\"ab-activationflow-contactsharing\":{\"key\":\"test\",\"value\":\"test\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"Segment 1\"}},\"ab-custom-indicators\":{\"key\":\"test\",\"value\":\"test\",\"payload\":{\"regDate\":\"2026-05-18\"},\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"ab-exot2dot0-exot-or-mt-selector\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"ab-nocountry-reg-3\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"ab-onboarding-questionnaire\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"ab-onbording-questionnaire-v2\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"ab-rename-st-to-ct\":{\"key\":\"on\",\"value\":\"on\",\"expKey\":\"exp-2\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-2\",\"segmentName\":\"All Other Users\"}},\"ab_termination_kyc_phase\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"ab_wtaf-2034\":{\"key\":\"b\",\"value\":\"b\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"ab_wtaf-2143\":{\"key\":\"b\",\"value\":\"b\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"ab_wtaf-2895\":{\"key\":\"a1\",\"value\":\"a1\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"ab_wtaf-3429\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"analytics-adapter\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"api-keys-management\":{\"key\":\"test\",\"value\":\"test\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"bento-hide-public-site\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"bootcamp_flag_test\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cia-2040-ff-backend-error-banner\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cip-amplitude-mode\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cip-in-app-call-enable\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cip-in-app-csat-enable\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cip_microphone_permission_dialog\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"close-only-assets\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"cpd-agent-profile\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cpd-agent-profile-guide\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cpd-in-app-call\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"cpd-survey-case-resolution\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Pilot (SSA)\"}},\"cpd-survey-relationship-manager\":{\"key\":\"2026-q4\",\"value\":\"2026-q4\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"crypto-feature-flag-wtaf-3710\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"useInProduction\":true,\"useInTest\":true},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"crypto-wallet-page-feature-flag-wtaf-3710\":{\"key\":\"treatment\",\"value\":\"treatment\",\"payload\":\"ON\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"disable_touchscreen_autofocus\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"enable-new-salesforce-chat\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"availableСountries\":[\"AD\",\"AE\",\"AF\",\"AG\",\"AI\",\"AL\",\"AM\",\"AR\",\"AS\",\"AT\",\"AU\",\"AW\",\"AX\",\"AZ\",\"BA\",\"BB\",\"BD\",\"BE\",\"BF\",\"BG\",\"BH\",\"BI\",\"BJ\",\"BL\",\"BM\",\"BN\",\"BO\",\"BQ\",\"BR\",\"BS\",\"BV\",\"BW\",\"BY\",\"BZ\",\"CA\",\"CD\",\"CF\",\"CG\",\"CH\",\"CI\",\"CK\",\"CM\",\"CN\",\"CO\",\"CR\",\"CU\",\"CW\",\"CY\",\"CZ\",\"DE\",\"DJ\",\"DK\",\"DM\",\"DO\",\"DZ\",\"EC\",\"EE\",\"EG\",\"EH\",\"ER\",\"ES\",\"ET\",\"FI\",\"FJ\",\"FK\",\"FM\",\"FR\",\"GA\",\"GB\",\"GD\",\"GE\",\"GF\",\"GG\",\"GH\",\"GI\",\"GL\",\"GM\",\"GN\",\"GP\",\"GQ\",\"GR\",\"GT\",\"GU\",\"GY\",\"HM\",\"HN\",\"HR\",\"HT\",\"HU\",\"ID\",\"IE\",\"IL\",\"IM\",\"IN\",\"IO\",\"IQ\",\"IR\",\"IT\",\"JE\",\"JM\",\"JO\",\"JP\",\"KE\",\"KG\",\"KH\",\"KI\",\"KM\",\"KN\",\"KR\",\"KW\",\"KY\",\"KZ\",\"LB\",\"LC\",\"LI\",\"LR\",\"LS\",\"LT\",\"LU\",\"LV\",\"LY\",\"MA\",\"MC\",\"MD\",\"ME\",\"MF\",\"MG\",\"MH\",\"MK\",\"ML\",\"MM\",\"MN\",\"MP\",\"MQ\",\"MR\",\"MS\",\"MT\",\"MW\",\"MX\",\"MY\",\"NC\",\"NE\",\"NG\",\"NI\",\"NL\",\"NO\",\"NR\",\"NU\",\"NZ\",\"OM\",\"PA\",\"PE\",\"PF\",\"PH\",\"PK\",\"PL\",\"PM\",\"PN\",\"PR\",\"PS\",\"PT\",\"PW\",\"PY\",\"QA\",\"RE\",\"RO\",\"RS\",\"RU\",\"RW\",\"SA\",\"SB\",\"SC\",\"SD\",\"SE\",\"SG\",\"SH\",\"SJ\",\"SK\",\"SL\",\"SM\",\"SN\",\"SR\",\"SS\",\"ST\",\"SV\",\"SX\",\"SY\",\"TC\",\"TD\",\"TG\",\"TH\",\"TJ\",\"TK\",\"TL\",\"TN\",\"TO\",\"TR\",\"TT\",\"TV\",\"TZ\",\"UA\",\"UG\",\"UM\",\"UY\",\"UZ\",\"VA\",\"VC\",\"VE\",\"VG\",\"VI\",\"VN\",\"VU\",\"WF\",\"WS\",\"YE\",\"YT\",\"ZA\",\"ZM\",\"ZW\"],\"availableСountriesForTest\":[\"CN\",\"IN\",\"SG\",\"AU\",\"AZ\",\"AX\",\"AL\",\"AS\",\"AD\",\"AM\",\"AT\",\"BY\",\"BW\",\"BN\",\"BI\",\"BA\",\"BV\",\"IO\",\"BG\",\"KH\",\"CY\",\"CK\",\"HR\",\"CZ\",\"DK\",\"EE\",\"ET\",\"ER\",\"FJ\",\"FI\",\"FK\",\"FM\",\"GE\",\"DE\",\"GH\",\"GR\",\"GI\",\"GL\",\"GG\",\"HM\",\"VA\",\"HU\",\"IE\",\"IT\",\"IM\",\"JE\",\"KI\",\"LV\",\"LS\",\"LR\",\"LI\",\"LT\",\"LU\",\"MK\",\"MG\",\"MW\",\"MY\",\"MT\",\"MN\",\"MM\",\"MH\",\"YT\",\"UM\",\"MD\",\"ME\",\"NL\",\"NZ\",\"NG\",\"NR\",\"NU\",\"MP\",\"NO\",\"PH\",\"PW\",\"PL\",\"PN\",\"RO\",\"RW\",\"RS\",\"SC\",\"SK\",\"ZA\",\"SS\",\"SE\",\"CH\",\"WS\",\"SM\",\"SB\",\"SJ\",\"TJ\",\"TK\",\"TO\",\"TV\",\"UG\",\"UA\",\"GB\",\"VU\",\"ZM\",\"ZW\",\"BJ\",\"BF\",\"BE\",\"CM\",\"CF\",\"TD\",\"CD\",\"DJ\",\"GQ\",\"GA\",\"GM\",\"FR\",\"PF\",\"CI\",\"GN\",\"ML\",\"MC\",\"NE\",\"NC\",\"CG\",\"SN\",\"SL\",\"TG\",\"WF\",\"KE\",\"TZ\",\"KZ\",\"KG\",\"RU\",\"UZ\",\"PK\",\"TH\",\"BD\"],\"useCommonSnippetInProduction\":true},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"evio-switcher\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"url\":\"https://api.evio-edc.com/2/httpapi\"},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"evio_domain\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"evio_url\":\"https://api.evio-edc.com/2/httpapi\"},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-accounts-statements\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-assistant-chat\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Segment 2\"}},\"feature-autofill-tpsl\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-automations-api\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"server\":[\"mt5_vc_trial5\",\"mt5_vc_real5\",\"mt5_vc_real23\",\"mt5_vc_real9\",\"mt5_vc_real10\",\"mt5_vc_real21\",\"mt5_vc_real27\",\"mt5_vc_real30\",\"mt5_vc_trial9\",\"mt5_vc_trial10\",\"mt5_vc_trial15\",\"mt5_vc_trial16\",\"mt5_vc_real32\",\"mt5_vc_real33\",\"mt5_vc_real34\",\"mt5_vc_real35\",\"mt5_vc_trial\",\"mt5_vc_trial2\",\"mt5_vc_trial3\",\"mt5_vc_trial4\",\"mt5_vc_real\",\"mt5_vc_real2\",\"mt5_vc_real3\",\"mt5_vc_real4\",\"mt5_vc_real14\",\"mt5_vc_real19\",\"mt5_vc_real31\",\"mt5_trial5\",\"mt5_real5\",\"mt5_real23\",\"mt5_real9\",\"mt5_real10\",\"mt5_real21\",\"mt5_real27\",\"mt5_real30\",\"mt5_trial9\",\"mt5_trial10\",\"mt5_trial15\",\"mt5_trial16\",\"mt5_real32\",\"mt5_real33\",\"mt5_real34\",\"mt5_real35\",\"mt5_trial\",\"mt5_trial2\",\"mt5_trial3\",\"mt5_trial4\",\"mt5_real\",\"mt5_real2\",\"mt5_real3\",\"mt5_real4\",\"mt5_real14\",\"mt5_real19\",\"mt5_real31\",\"exot_vc_trial\",\"exot_vc_real\",\"exot_vc_real8\",\"exot_vc_real5\",\"exot_vc_trial5\",\"exot_vc_real10\",\"exot_vc_real9\",\"exot_vc_trial6\",\"exot_vc_real6\",\"exot_trial\",\"exot_real\",\"exot_real8\",\"exot_real5\",\"exot_trial5\",\"exot_real10\",\"exot_real9\",\"exot_trial6\",\"exot_real6\"]},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-calendar\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-chart-overlay\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-closing-reason\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-dividend-report\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-equity-and-margin-level\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-activation-popup\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-after-allocation-info\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-birthday-gifts-survey\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-first-cashback-banner\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-first-cashback-popup\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-in-order-history\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-pilot-2-available-banner\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-pilot-2-exd-available-popup\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-popup-communications\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-rewards-strategist-session-request\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-show-value\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exd-upcoming-cashback\":{\"key\":\"on\",\"value\":\"on\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"feature-exd_onboarding_v2\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-execution-type-pro-mt4\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Segment 1\"}},\"feature-execution-type-pro-mt5\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exot-acc\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-exot-acc-availability\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"demo\":true,\"real\":true},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Segment 1\"}},\"feature-funding-in-terminal\":{\"key\":\"on\",\"value\":\"on\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"feature-hmr-on-chart\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-indicators-modal\":{\"key\":\"on\",\"value\":\"on\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"sticky-bucketing\"}},\"feature-lot-size-form\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-otp-push\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"all users\"}},\"feature-performance-benefits-ext\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-performance-summary-ext\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-account-manager\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-customer-support\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-educational-content\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-lifestyle-benefits\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-promotions-rewards\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-trading-analytics\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-hide-unique-experiences\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-premier-program-hide\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-reinstall-vps-fozzy\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-signals\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-split-platforms\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-st-private-strategy-banner\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"not in NOT_for_ST_private_mode_banner cohort\"}},\"feature-stop-out-explained\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"sticky-bucketing\"}},\"feature-stopout-details\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-terminal-transfers\":{\"key\":\"on\",\"value\":\"on\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"feature-termination\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-trading-conditions-status\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"gap_level_protection\":false,\"min_lot_size\":false,\"negative_balance_protection\":true,\"stop_out_protection\":true,\"swap_free_level\":true,\"zero_stop_levels\":true},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"feature-trading-savings\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"\"}},\"feature-tv-indicators\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"feature-vps-ordering\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Segment 1\"}},\"feature_terminate_all_sessions\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Segment 1\"}},\"features-release-dates\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"asideSettings\":\"2000-01-01\",\"askBidOnChart\":\"2026-12-31\",\"askCharts\":\"2000-07-01\",\"chartOverlay\":\"2000-09-30\",\"customIntervals\":\"2000-01-01\",\"eventCalendarInstrumentsFilter\":\"2000-07-15\",\"flexibleHMR\":\"2026-12-31\",\"multiChartingPromo\":\"2000-05-15\",\"priceAlertsViaAutomationsApi\":\"2000-03-25\",\"riskCalculator\":\"2000-03-31\",\"secondsCandles\":\"2000-11-13\",\"timeframes\":\"2000-01-25\",\"timezones\":\"2000-01-01\"},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"flag-use-dms-service\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"google-oauth-ret-27\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"domains\":[\"my.exness.market\",\"my.ex-markets.pro\",\"my.ex-markets.com\",\"my.exness.global\",\"my.extrading.digital\",\"my.exness.trade\",\"my.exmarkets.direct\",\"my.exness-trade.pro\",\"my.extrade.asia\",\"my.exness.com\",\"my.extraders.asia\",\"my.exmarkets.expert\",\"my.extrading.direct\",\"my.extraders.asia\",\"my.exness.direct\",\"my.exness.asia\",\"my.exness.ke\",\"my.exness.pro\",\"my.extrading.pro\",\"my.exness.expert\",\"my.exness-trading.market\",\"my.extraders.direct\",\"my.exmarkets.digital\",\"my.excentre.blog\",\"my.exmarkets.market\",\"my.ex-markets.direct\",\"my.exnesscns.com\",\"my.extrade.trade\",\"my.exness-trading.info\",\"my.exmarkets.asia\",\"my.exness-trading.vn\",\"my.excentre.site\",\"my.excentre.page\",\"my.vipexness.com\",\"my.excentre.tech\",\"my.exness-trader.market\",\"my.cn-exness.net\",\"my.exnesstrading.info\",\"my.ex-markets.asia\",\"my.exmarkets.global\",\"my.extrading.expert\"]},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"my.exness.market, my.ex-markets.pro\"}},\"gradual-sms-deprecation-tfb-686\":{\"key\":\"treatment\",\"value\":\"treatment\",\"expKey\":\"exp-2\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-2\",\"segmentName\":\"All Other Users\"}},\"growthbook-enabled\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"investment-wallet\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"kyc-feature-termination\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"leverage_rules\":{\"key\":\"on\",\"value\":\"on\",\"payload\":[{\"equity_from\":0,\"equity_to\":4999.99,\"leverage\":2000000000},{\"equity_from\":5000,\"equity_to\":29999.99,\"leverage\":2000},{\"equity_from\":30000,\"equity_to\":99999.99,\"leverage\":1000},{\"equity_from\":100000,\"leverage\":500}],\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"manual_chat_termination\":{\"key\":\"b\",\"value\":\"b\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"mt-accounts-creation-disabled\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"pa_securitywidget_popup_limitedwithdrawal_202604\":{\"key\":\"treatment\",\"value\":\"treatment\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"pp_test_2\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"react_native_manager_widgets\":{\"key\":\"on\",\"value\":\"on\",\"payload\":[{\"id\":\"notification_widget\",\"mapVersions\":{\"android\":{\"3.68.0\":\"0.0.28-dp-fix\",\"3.68.1\":\"0.0.28-dp-fix\",\"3.68.2\":\"0.0.28-dp-fix\",\"3.69.0\":\"0.0.28-dp-fix\",\"3.69.1\":\"0.0.28-dp-fix\",\"3.69.2\":\"0.0.28-dp-fix\",\"3.69.3\":\"0.0.28-dp-fix\",\"3.69.4\":\"0.0.28-dp-fix\",\"3.69.5\":\"0.0.28-dp-fix\",\"3.69.6\":\"0.0.28-dp-fix\",\"3.70.0\":\"0.0.28-dp-fix\",\"3.70.1\":\"0.0.28-dp-fix\",\"3.70.2\":\"0.0.28-dp-fix\",\"3.70.3\":\"0.0.28-dp-fix\",\"3.70.4\":\"0.0.28-dp-fix\",\"3.70.5\":\"0.0.28-dp-fix\",\"3.70.6\":\"0.0.28-dp-fix\",\"3.70.7\":\"0.0.28-dp-fix\",\"3.70.8\":\"0.0.28-dp-fix\",\"3.70.9\":\"0.0.28-dp-fix\"},\"ios\":{\"4.95\":\"0.0.28-dp-fix\",\"4.96\":\"0.0.28-dp-fix\",\"4.96.1\":\"0.0.28-dp-fix\",\"4.97\":\"0.0.28-dp-fix\",\"4.97.1\":\"0.0.28-dp-fix\",\"4.97.2\":\"0.0.28-dp-fix\",\"4.98\":\"0.0.28-dp-fix\",\"4.98.1\":\"0.0.28-dp-fix\"}},\"slugs\":[\"Notifications\",\"Bell\",\"NotificationDetail\"],\"testVersion\":\"0.0.28\",\"version\":\"1.0.0-dp-fix\"},{\"id\":\"rn_exd\",\"mapVersions\":{\"android\":{},\"ios\":{}},\"slugs\":[\"ExdCommunicationPopupWidget\",\"ExdSummaryContentWidget\"],\"testVersion\":\"ce-3309-fixes-5667326\",\"version\":\"0.0.3\"},{\"id\":\"exot_mt_splitter\",\"mapVersions\":{\"android\":{},\"ios\":{}},\"slugs\":[\"ExotMtSplitter\"],\"testVersion\":\"0.0.1\",\"version\":\"0.0.1\"}],\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"sentry-filter-errors-list\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"show_banners_widget\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"test-delete\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"test-isl-experiment\":{\"key\":\"a1\",\"value\":\"a1\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"test-mz\":{\"key\":\"ctrl\",\"value\":\"ctrl\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"totalbalance\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"totp_disable\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"upcoming-cashback-test\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"use-sumsub-v2\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"want-to-trade-web\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"q\":2,\"s\":\"14839507284612957643\",\"y\":2026},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"webterminal-config\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"tvStateSaveDebounce\":10},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wta-support-way\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"activeInProd\":true,\"activeInTest\":true,\"availableCountries\":[\"ZA\",\"KN\",\"ID\",\"AR\",\"PE\",\"CO\",\"MX\",\"PY\",\"CL\",\"BO\",\"BR\",\"EC\",\"VE\",\"HN\",\"GT\",\"PA\",\"CR\",\"NI\",\"CU\",\"HT\",\"CM\",\"KE\",\"UG\",\"TZ\",\"RW\",\"KH\",\"NA\",\"ET\",\"JP\",\"KR\",\"TH\",\"BD\",\"BZ\",\"DO\",\"SV\",\"DM\",\"GD\",\"JM\",\"LC\",\"KW\",\"LY\",\"MR\",\"OM\",\"QA\",\"TN\",\"TR\",\"CN\",\"KH\",\"PH\",\"LA\",\"VN\",\"BN\",\"PK\",\"LK\",\"MV\",\"NP\",\"GH\",\"ZM\",\"SN\",\"BF\",\"BW\",\"AG\",\"AO\",\"AW\",\"BI\",\"BJ\",\"CG\",\"CI\",\"CV\",\"MA\",\"SA\",\"EG\",\"KW\",\"AE\",\"BH\",\"DZ\",\"JO\",\"VN\",\"DJ\",\"ER\",\"GA\",\"GD\",\"GM\",\"GN\",\"GQ\",\"GW\",\"GY\",\"JM\",\"KM\",\"LC\",\"LR\",\"LS\",\"MG\",\"MW\",\"MZ\",\"NE\",\"SL\",\"SR\",\"ST\",\"SZ\",\"TD\",\"TG\",\"TT\",\"ZW\",\"IN\",\"BZ\"]},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"WTAF-4334\"}},\"wtaf-4096\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-4214_mobile_push_banner\":{\"key\":\"on\",\"value\":\"on\",\"payload\":{\"a\":\"test\"},\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Segment 1\"}},\"wtaf-4245-payments-flow-update\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Stage 6\"}},\"wtaf-4260-trustpilot\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-4764_theme_mode_picker\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-5040\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-5062_exclude_from_reactivation\":{\"key\":\"disabled\",\"value\":\"disabled\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-5113_hide_pm\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-5267-test-flag\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"All Other Users\"}},\"wtaf-5306-disable-skip-email\":{\"key\":\"a\",\"value\":\"a\",\"expKey\":\"exp-4\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-4\",\"segmentName\":\"All Other Users\"}},\"wtaf-5339-show-pass-key\":{\"key\":\"c\",\"value\":\"c\",\"expKey\":\"exp-3\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-3\",\"segmentName\":\"All Other Users\"}},\"wtaf-5400-popup-totp-flow\":{\"key\":\"treatment\",\"value\":\"treatment\",\"expKey\":\"exp-3\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-3\",\"segmentName\":\"All Other Users\"}},\"wtaf-5494-turn-on-new-captcha-flow-ff\":{\"key\":\"treatment\",\"value\":\"treatment\",\"expKey\":\"exp-1\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-1\",\"segmentName\":\"All Other Users\"}},\"wtaf-5556-navigation-menu\":{\"key\":\"treatment\",\"value\":\"treatment\",\"expKey\":\"exp-3\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"experimentKey\":\"exp-3\",\"segmentName\":\"All Other Users\"}},\"wtaf-5715-navigation-onboarding\":{\"key\":\"off\",\"metadata\":{\"default\":true,\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"default\",\"testInstrumentation\":true}},\"wtaf-5881-detailed-message-description\":{\"key\":\"on\",\"value\":\"on\",\"metadata\":{\"evaluationId\":\"645625009767_1798497272559_1807811084\",\"segmentName\":\"Default\"}}}"
+        },
+        {
+          "name": "texWatchlistActiveGroup",
+          "value": "favorites"
+        },
+        {
+          "name": "growthbook-sdk:assignments",
+          "value": "{\"entries\":{\"feature-new-version-notice\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"dg-ff-2\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"test-targeting-feature-by-user-id\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"synthetic_server_side_evaluation\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"kyc-new-onboarding-preset\":{\"assignedAt\":1798494527849,\"experimentKey\":\"payments-kyc-new-onboarding-preset-global\",\"source\":\"experiment\",\"value\":false,\"variantName\":\"Control\",\"variationId\":\"0\"},\"CRS__test_project_trx_my_2026\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"rn-sso-widget-switcher\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"feature-termination\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"payments_3rd_party_notice\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"payments_deposit_chips_flag\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"test-1-flag\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"feature-close-all-close-by-exot-real\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"ab-activation-flow-2.0\":{\"assignedAt\":1798494527849,\"experimentKey\":\"activation-flow-web\",\"source\":\"experiment\",\"value\":\"test\",\"variantName\":\"test\",\"variationId\":\"1\"},\"feature-tsl\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":{},\"variationId\":\"\"},\"TEST_FEATURE_28_08\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"test-menu-feature-11-06\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"Control_default_test\",\"variationId\":\"\"},\"ab-auth-rn-widget-mobile\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"feature-indicator-assistant\":{\"assignedAt\":1798494527849,\"experimentKey\":\"feature-indicator-assistant\",\"source\":\"experiment\",\"value\":\"ctrl\",\"variantName\":\"ctrl\",\"variationId\":\"0\"},\"test_cohort_3_h_last\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"control\",\"variationId\":\"\"},\"dg-1\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"my_partner_menu_show\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"feature_tpsl_one_click_mobile\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"off\",\"variationId\":\"\"},\"feature-seconds-candles\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":{\"payload\":{\"server\":[\"all\"]},\"variant\":\"test\"},\"variationId\":\"\"},\"wtaf-5715-navigation-onboarding\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"new_payments_flow\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"my-feature\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"ab_demo_to_real_trade_feature\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"ctrl\",\"variationId\":\"\"},\"personalarea__menu_collapsed\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"ab-accounts-tab-skeleton\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"28_07_2026_feature\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"partnership__integration_test\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"PA_PaymentsIframe_MenuItem_TransferPage_202604\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"cia_oss_model\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"feature-indicator-assistant-switcher\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"ctrl\",\"variationId\":\"\"},\"order-form-update\":{\"assignedAt\":1798494527849,\"experimentKey\":\"order-form-update\",\"source\":\"experiment\",\"value\":\"test\",\"variantName\":\"Variation 1\",\"variationId\":\"1\"},\"feature-stopout-line\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"release_cohort_feature_15_07\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"Control\",\"variationId\":\"\"},\"ab-exot-acc-v3\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":{\"variant\":\"off\"},\"variationId\":\"\"},\"PA_SecurityWidget_Popup_LimitedWithdrawal_202603\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"feature-part-23-09-2026\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"case-sen-test\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"web-features-release-dates\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":{\"asideSettings\":\"2000-01-01\",\"askCharts\":\"2000-07-01\",\"chartOverlay\":\"2000-09-30\",\"customIntervals\":\"2000-01-01\",\"eventCalendarInstrumentsFilter\":\"2026-07-15\",\"flexibleHMR\":\"2026-12-31\",\"multiChartingLayouts\":\"2000-05-15\",\"multiChartingPromo\":\"2000-05-15\",\"priceAlertsViaAutomationsApi\":\"2026-03-25\",\"riskCalculator\":\"2000-03-31\",\"secondsCandles\":\"2026-06-01\",\"terminalTransfers\":\"2000-03-16\",\"timeframes\":\"2000-01-25\",\"timezones\":\"2000-01-01\"},\"variationId\":\"\"},\"wtaf-7000-restricted-email-domain-error\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"feature-screenshot-sharing\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":\"test\",\"variationId\":\"\"},\"feature_partner_link\":{\"assignedAt\":1798494527849,\"experimentKey\":\"ab-partner-link-access\",\"source\":\"experiment\",\"value\":\"test\",\"variantName\":\"test\",\"variationId\":\"1\"},\"iOS_test_feature_27_08\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"tfb-1156-sse\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"pa_performance_trading_costs\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"new-liveness-flow\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"WTAF-6594-new-total-balance\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"feature-async-close-all\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"PA_PartnershipWidget_TextChange_ConversionToPartner_202602\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"payments_pep_survey\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"feature-indicators-sharing\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":\"test\",\"variationId\":\"\"},\"publicweb__afi_registration_widget\":{\"assignedAt\":1798494527849,\"experimentKey\":\"publicweb__afi_registration_widget\",\"source\":\"experiment\",\"value\":false,\"variantName\":\"Control\",\"variationId\":\"0\"},\"18_feature_test\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":{\"value\":false},\"variationId\":\"\"},\"partner-area-sso-bff-google-auth\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"pa_rateus_v2\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"pro-mode-for-mobile\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"off\",\"variationId\":\"\"},\"feature-overview-widget\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"OFF\",\"variationId\":\"\"},\"my-feature-new-one\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"ab_demo_to_real_trade\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":\"ctrl\",\"variationId\":\"\"},\"lightweight_pins_mobile\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"WTAF-7037-hide-crypto-for-uae\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"us_stock_disclaimer\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"booster-short-trade\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"ab-exot-acc-v2\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"ab_exot2dot0_exot_or_mt_selector_v2\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":{\"payload\":[\"AO\",\"BJ\",\"BW\",\"BF\",\"BI\",\"CM\",\"CV\",\"CF\",\"KM\",\"CG\",\"CI\",\"CD\",\"DJ\",\"GQ\",\"ET\",\"GA\",\"GM\",\"GN\",\"GW\",\"LS\",\"LR\",\"MG\",\"MW\",\"YT\",\"MZ\",\"NA\",\"RE\",\"RW\",\"SH\",\"ST\",\"SN\",\"SL\",\"SO\",\"SZ\",\"TZ\",\"TG\",\"UG\",\"ZM\",\"ZW\",\"ZA\",\"NG\",\"KE\",\"AG\",\"AI\",\"AR\",\"AW\",\"BB\",\"BM\",\"BO\",\"BR\",\"BZ\",\"CL\",\"CO\",\"CR\",\"CU\",\"DM\",\"EC\",\"FK\",\"GD\",\"GF\",\"GP\",\"GT\",\"GY\",\"HN\",\"HT\",\"JM\",\"KN\",\"KY\",\"LC\",\"MF\",\"MS\",\"MX\",\"NI\",\"PA\",\"PE\",\"PY\",\"SR\",\"SV\",\"TC\",\"TT\",\"UY\",\"VE\",\"VG\",\"DO\",\"CN\",\"HK\",\"JP\",\"MO\",\"NP\",\"SG\",\"TW\",\"AF\",\"DZ\",\"AM\",\"AZ\",\"BH\",\"BY\",\"EG\",\"GE\",\"IQ\",\"KZ\",\"KG\",\"LB\",\"LY\",\"MD\",\"MA\",\"OM\",\"PK\",\"PS\",\"QA\",\"SA\",\"SY\",\"SD\",\"TJ\",\"TN\",\"TR\",\"TM\",\"AE\",\"UZ\",\"YE\",\"IN\",\"JO\",\"KW\",\"AS\",\"AU\",\"BD\",\"BN\",\"BT\",\"CC\",\"CK\",\"CX\",\"FJ\",\"FM\",\"GU\",\"ID\",\"IO\",\"KH\",\"KI\",\"KP\",\"KR\",\"LA\",\"LK\",\"MH\",\"MM\",\"MP\",\"MV\",\"NC\",\"NF\",\"NR\",\"NU\",\"NZ\",\"PF\",\"PG\",\"PH\",\"PN\",\"PW\",\"SB\",\"TH\",\"TK\",\"TL\",\"TO\",\"TV\",\"UM\",\"VN\",\"VU\",\"WF\",\"WS\",\"GH\",\"AW\"],\"variant\":\"test\"},\"variationId\":\"\"},\"pre-stratification-feature-after-release-06-10\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"feature_instant_transfer\":{\"assignedAt\":1798494527849,\"experimentKey\":\"ab-instant-transfer\",\"source\":\"experiment\",\"value\":\"test1\",\"variantName\":\"test1\",\"variationId\":\"2\"},\"my-kl-ff-trx-2026\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"force\",\"value\":true,\"variationId\":\"\"},\"booster-loyal-client\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"release_test_15_07\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"WTAF-6997-hide-partnership-for-uae\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":true,\"variationId\":\"\"},\"open-account-rn-mobile\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"new-toasts-for-mobile\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"},\"device_id_feature\":{\"assignedAt\":1798494527849,\"experimentKey\":null,\"source\":\"defaultValue\",\"value\":false,\"variationId\":\"\"}},\"launchKey\":\"[\\\"user:string:7d3610ac-5079-49e2-9c56-26ba6211b9f0\\\",[]]\",\"savedAt\":1798494527853,\"version\":1}"
+        },
+        {
+          "name": "loglevel:TradingEnginePublisher",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:use-share-screenshot",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:Socket",
+          "value": "ERROR"
+        },
+        {
+          "name": "texTVDrawingTemplatesCache",
+          "value": "[{\"id\":724369,\"name\":\"$$$\",\"timestamp\":1796128845,\"toolName\":\"LineToolTrendLine\"},{\"id\":724388,\"name\":\"FVG\",\"timestamp\":1796128946,\"toolName\":\"LineToolRectangle\"}]"
+        },
+        {
+          "name": "texActiveAccountNumber",
+          "value": "409944772"
+        },
+        {
+          "name": "loglevel:account",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:apiClient",
+          "value": "DEBUG"
+        },
+        {
+          "name": "lastExternalReferrerTime",
+          "value": "1798497276142"
+        },
+        {
+          "name": "telegraf_queue_282330387028638",
+          "value": "[]"
+        },
+        {
+          "name": "__COLLAPSED_ACCOUNTS_STATE__",
+          "value": "{\"real\":true}"
+        },
+        {
+          "name": "_uetsid_exp",
+          "value": "Tue, 29 Dec 2026 22:34:35 GMT"
+        },
+        {
+          "name": "loglevel:CustomIndicatorsWidget",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:MarginCallDebug",
+          "value": "ERROR"
+        },
+        {
+          "name": "texTVChartTemplatesCache",
+          "value": "[{\"id\":14390,\"timestamp\":1772821710,\"name\":\"dark\"},{\"id\":13275,\"timestamp\":1772821689,\"name\":\"PRIMIUM\"},{\"id\":123978,\"timestamp\":1798496366,\"name\":\"TMT\",\"content\":{\"chartProperties\":{\"inactivityGaps\":false,\"paneProperties\":{\"backgroundType\":\"solid\",\"gridLinesMode\":\"none\",\"vertGridProperties\":{\"color\":\"rgba(184, 184, 184, 1)\"},\"horzGridProperties\":{\"color\":\"rgba(219, 219, 219, 1)\"},\"crossHairProperties\":{\"style\":2,\"transparency\":0,\"width\":1,\"color\":\"rgba(0, 0, 0, 1)\"},\"axisProperties\":{\"autoScale\":true,\"autoScaleDisabled\":false,\"lockScale\":false,\"percentage\":false,\"percentageDisabled\":false,\"indexedTo100\":false,\"log\":false,\"logDisabled\":false,\"alignLabels\":true,\"isInverted\":false},\"legendProperties\":{\"showStudyArguments\":true,\"showStudyTitles\":true,\"showStudyValues\":true,\"showSeriesTitle\":true,\"showSeriesOHLC\":true,\"showLegend\":true,\"showLastDayChange\":false,\"showBarChange\":true,\"showVolume\":false,\"showBackground\":true,\"showPriceSource\":true,\"backgroundTransparency\":50,\"showLogo\":true,\"showTradingButtons\":true,\"showTradingButtonsMobile\":true,\"showSeriesLegendCloseOnMobile\":true,\"barChangeUpColor\":\"#089981\",\"barChangeDownColor\":\"#F23645\",\"useBarChangeCustomColors\":false},\"separatorColor\":\"#2E2E2E\",\"background\":\"rgba(255, 255, 255, 1)\",\"backgroundGradientStartColor\":\"#1F1F1F\",\"backgroundGradientEndColor\":\"#0F0F0F\"},\"scalesProperties\":{\"fontSize\":12,\"scaleSeriesOnly\":false,\"showSeriesLastValue\":true,\"seriesLastValueMode\":1,\"showSeriesPrevCloseValue\":true,\"showStudyLastValue\":true,\"showSymbolLabels\":false,\"showStudyPlotLabels\":false,\"showBidAskLabels\":false,\"showPrePostMarketPriceLabel\":true,\"showFundamentalNameLabel\":false,\"showFundamentalLastValue\":true,\"barSpacing\":6,\"axisHighlightColor\":\"rgba(41, 98, 255, 0.25)\",\"axisLineToolLabelBackgroundColorCommon\":\"#2962FF\",\"axisLineToolLabelBackgroundColorActive\":\"#143EB2\",\"showPriceScaleCrosshairLabel\":true,\"showTimeScaleCrosshairLabel\":true,\"crosshairLabelBgColorLight\":\"#0F0F0F\",\"crosshairLabelBgColorDark\":\"#3D3D3D\",\"saveLeftEdge\":false,\"textColor\":\"rgba(0, 0, 0, 1)\",\"lineColor\":\"rgba(242, 242, 242, 0)\",\"backgroundColor\":\"#141d22\"}},\"sessions\":{\"sessionHighlight\":{\"backgrounds\":{\"preMarket\":{\"color\":\"#FF9800\",\"transparency\":92},\"postMarket\":{\"color\":\"#2962FF\",\"transparency\":92},\"electronic\":{\"color\":\"#2962FF\",\"transparency\":92},\"outOfSession\":{\"color\":\"#2962FF\",\"transparency\":92,\"visible\":true,\"available\":false}},\"vertlines\":{\"sessBreaks\":{\"color\":\"#4985e7\",\"style\":2,\"visible\":false,\"width\":1,\"available\":true}}}},\"mainSourceProperties\":{\"style\":1,\"esdShowDividends\":true,\"esdShowSplits\":true,\"esdShowEarnings\":true,\"esdShowBreaks\":false,\"showContinuousContractSwitches\":true,\"showContinuousContractSwitchesBreaks\":false,\"showFuturesContractExpiration\":true,\"showLastNews\":true,\"showCountdown\":false,\"showPriceLine\":false,\"priceLineWidth\":1,\"showPrevClosePriceLine\":true,\"prevClosePriceLineWidth\":1,\"minTick\":\"default\",\"dividendsAdjustment\":{},\"backAdjustment\":false,\"settlementAsClose\":true,\"bidAsk\":{\"visible\":true,\"lineStyle\":1,\"lineWidth\":1,\"bidLineColor\":\"#eb483f\",\"askLineColor\":\"#158bf9\"},\"prePostMarket\":{\"visible\":true,\"lineStyle\":1,\"lineWidth\":1,\"preMarketColor\":\"#FB8C00\",\"postMarketColor\":\"#2962FF\"},\"highLowAvgPrice\":{\"highLowPriceLinesVisible\":false,\"highLowPriceLabelsVisible\":false,\"averageClosePriceLineVisible\":false,\"averageClosePriceLabelVisible\":false,\"highLowPriceLinesWidth\":1,\"averagePriceLineWidth\":1,\"highLowPriceLinesColor\":\"\",\"averagePriceLineColor\":\"\"},\"statusViewStyle\":{\"fontSize\":16,\"showExchange\":true,\"showInterval\":true,\"symbolTextSource\":\"description\"},\"lineStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"colorType\":\"gradient\",\"color\":\"#ffe535\",\"gradientStartColor\":\"#D500F9\",\"gradientEndColor\":\"#00BCE5\"},\"lineWithMarkersStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"colorType\":\"gradient\",\"color\":\"#2962FF\",\"gradientStartColor\":\"#D500F9\",\"gradientEndColor\":\"#00BCE5\"},\"steplineStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"colorType\":\"gradient\",\"color\":\"#ffe535\",\"gradientStartColor\":\"#D500F9\",\"gradientEndColor\":\"#00BCE5\"},\"baselineStyle\":{\"topLineWidth\":2,\"bottomLineWidth\":2,\"topLineStyle\":0,\"bottomLineStyle\":0,\"priceSource\":\"close\",\"transparency\":50,\"baseLevelPercentage\":50,\"baselineColor\":\"#758696\",\"topFillColor1\":\"#1172cc\",\"topFillColor2\":\"#44a2fa\",\"bottomFillColor1\":\"#ef6d65\",\"bottomFillColor2\":\"#c13b34\",\"topLineColor\":\"#158bf9\",\"bottomLineColor\":\"#eb483f\"},\"areaStyle\":{\"linestyle\":0,\"linewidth\":2,\"priceSource\":\"close\",\"transparency\":100,\"color1\":\"#d1b500\",\"color2\":\"#ffde02\",\"linecolor\":\"#ffe535\"},\"hlcAreaStyle\":{\"highLineVisible\":true,\"highLineStyle\":0,\"highLineWidth\":2,\"lowLineVisible\":true,\"lowLineStyle\":0,\"lowLineWidth\":2,\"closeLineStyle\":0,\"closeLineWidth\":2,\"highLineColor\":\"#158bf9\",\"lowLineColor\":\"#eb483f\",\"closeLineColor\":\"#ffe535\",\"highCloseFillColor\":\"rgba(21, 139, 249, 0.16)\",\"closeLowFillColor\":\"rgba(235, 72, 63, 0.16)\"},\"barStyle\":{\"barColorsOnPrevClose\":false,\"dontDrawOpen\":false,\"thinBars\":true,\"downColor\":\"#eb483f\",\"upColor\":\"#158bf9\"},\"hlcBarsStyle\":{\"thinBars\":true,\"color\":\"#2962FF\"},\"candleStyle\":{\"drawWick\":true,\"drawBorder\":true,\"barColorsOnPrevClose\":false,\"drawBody\":true,\"borderColor\":\"#378658\",\"upColor\":\"rgba(255, 255, 255, 1)\",\"wickColor\":\"#737375\",\"wickUpColor\":\"rgba(0, 0, 0, 1)\",\"wickDownColor\":\"rgba(0, 0, 0, 1)\",\"downColor\":\"rgba(0, 0, 0, 1)\",\"borderUpColor\":\"rgba(0, 0, 0, 1)\",\"borderDownColor\":\"rgba(0, 0, 0, 1)\"},\"volCandlesStyle\":{\"drawWick\":true,\"drawBorder\":true,\"barColorsOnPrevClose\":false,\"drawBody\":true,\"borderColor\":\"#378658\",\"upColor\":\"#158bf9\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#158bf9\",\"wickDownColor\":\"#eb483f\",\"downColor\":\"#eb483f\",\"borderUpColor\":\"#158bf9\",\"borderDownColor\":\"#eb483f\"},\"hollowCandleStyle\":{\"drawWick\":true,\"drawBorder\":true,\"drawBody\":true,\"upColor\":\"#ffe535\",\"downColor\":\"#ffe535\",\"borderColor\":\"#ffe535\",\"borderUpColor\":\"#ffe535\",\"borderDownColor\":\"#ffe535\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#ffe535\",\"wickDownColor\":\"#ffe535\"},\"haStyle\":{\"drawWick\":true,\"drawBorder\":true,\"showRealLastPrice\":false,\"barColorsOnPrevClose\":false,\"inputs\":{},\"inputInfo\":{},\"drawBody\":true,\"borderColor\":\"#378658\",\"upColor\":\"#158bf9\",\"wickColor\":\"#737375\",\"wickUpColor\":\"#158bf9\",\"wickDownColor\":\"#eb483f\",\"downColor\":\"#eb483f\",\"borderUpColor\":\"#158bf9\",\"borderDownColor\":\"#eb483f\"},\"hiloStyle\":{\"showBorders\":true,\"showLabels\":true,\"drawBody\":true,\"color\":\"#158bf9\",\"borderColor\":\"#158bf9\",\"labelColor\":\"#158bf9\"},\"columnStyle\":{\"barColorsOnPrevClose\":true,\"priceSource\":\"close\",\"baselinePosition\":\"bottom\",\"upColor\":\"#158bf9\",\"downColor\":\"#eb483f\"},\"renkoStyle\":{\"inputs\":{\"source\":\"close\",\"sources\":\"Close\",\"boxSize\":3,\"style\":\"ATR\",\"atrLength\":14,\"percentageLTP\":1,\"wicks\":true},\"inputInfo\":{\"source\":{\"name\":\"Source\"},\"sources\":{\"name\":\"Source\"},\"boxSize\":{\"name\":\"Box size\"},\"style\":{\"name\":\"Style\"},\"atrLength\":{\"name\":\"ATR length\"},\"percentageLTP\":{\"name\":\"Percentage\"},\"wicks\":{\"name\":\"Wicks\"}},\"upColor\":\"#158bf9\",\"downColor\":\"#eb483f\",\"borderUpColor\":\"#158bf9\",\"borderDownColor\":\"#eb483f\",\"upColorProjection\":\"rgba(21, 139, 249, 0.16)\",\"downColorProjection\":\"rgba(235, 72, 63, 0.16)\",\"borderUpColorProjection\":\"#158bf9\",\"borderDownColorProjection\":\"#eb483f\",\"wickUpColor\":\"#089981\",\"wickDownColor\":\"#F23645\"},\"pbStyle\":{\"inputs\":{\"lb\":3},\"inputInfo\":{\"lb\":{\"name\":\"Number of line\"}},\"upColor\":\"#158bf9\",\"downColor\":\"#eb483f\",\"borderUpColor\":\"#158bf9\",\"borderDownColor\":\"#eb483f\",\"upColorProjection\":\"rgba(21, 139, 249, 0.16)\",\"downColorProjection\":\"rgba(235, 72, 63, 0.16)\",\"borderUpColorProjection\":\"#158bf9\",\"borderDownColorProjection\":\"#eb483f\"},\"kagiStyle\":{\"inputs\":{\"style\":\"ATR\",\"atrLength\":14,\"percentageLTP\":1,\"reversalAmount\":1},\"inputInfo\":{\"style\":{\"name\":\"Style\"},\"atrLength\":{\"name\":\"ATR length\"},\"percentageLTP\":{\"name\":\"Percentage\"},\"reversalAmount\":{\"name\":\"Reversal amount\"}},\"downColor\":\"#eb483f\",\"upColor\":\"#158bf9\",\"upColorProjection\":\"rgba(21, 139, 249, 0.16)\",\"downColorProjection\":\"rgba(235, 72, 63, 0.16)\"},\"pnfStyle\":{\"inputs\":{\"sources\":\"Close\",\"reversalAmount\":3,\"boxSize\":1,\"style\":\"ATR\",\"atrLength\":14,\"percentageLTP\":1,\"oneStepBackBuilding\":false},\"inputInfo\":{\"sources\":{\"name\":\"Source\"},\"boxSize\":{\"name\":\"Box size\"},\"reversalAmount\":{\"name\":\"Reversal amount\"},\"style\":{\"name\":\"Style\"},\"atrLength\":{\"name\":\"ATR length\"},\"percentageLTP\":{\"name\":\"Percentage\"},\"oneStepBackBuilding\":{\"name\":\"One step back building\"}},\"downColor\":\"#eb483f\",\"upColor\":\"#158bf9\",\"upColorProjection\":\"rgba(21, 139, 249, 0.16)\",\"downColorProjection\":\"rgba(235, 72, 63, 0.16)\"},\"rangeStyle\":{\"barStyle\":0,\"thinBars\":true,\"inputs\":{\"range\":10,\"phantomBars\":false},\"inputInfo\":{\"range\":{\"name\":\"Range\"},\"phantomBars\":{\"name\":\"Phantom bars\"}},\"upColor\":\"#089981\",\"downColor\":\"#F23645\",\"upColorProjection\":\"#336854\",\"downColorProjection\":\"#7f323f\",\"candlesUpColor\":\"#089981\",\"candlesDownColor\":\"#F23645\",\"candlesBorderUpColor\":\"#089981\",\"candlesBorderDownColor\":\"#F23645\",\"candlesWickUpColor\":\"#089981\",\"candlesWickDownColor\":\"#F23645\"},\"tpoStyle\":{},\"svpStyle\":{},\"volFootprintStyle\":{},\"baseLineColor\":\"#636363\",\"prevClosePriceLineColor\":\"rgba(0, 0, 0, 1)\",\"priceLineColor\":\"#eb483f\",\"priceAxisProperties\":{\"autoScale\":false,\"autoScaleDisabled\":false,\"lockScale\":false,\"percentage\":false,\"percentageDisabled\":false,\"log\":false,\"logDisabled\":false,\"alignLabels\":true,\"isInverted\":false,\"indexedTo100\":false}},\"version\":3}}]"
+        },
+        {
+          "name": "texTradingLogSendOwner",
+          "value": "{\"id\":\"my7uu6zu-d0gksg\",\"at\":1798497280702}"
+        },
+        {
+          "name": "texTvSettings",
+          "value": "{\"toggle_delete_locked_linetools\":\"false\",\"savedwatch.FpELEYtjwUCS\":\"{\\\"symbols\\\":[],\\\"title\\\":\\\"Lista\\\"}\",\"widgetbar.widget.watchlistterminal\":\"FpELEYtjwUCS\",\"BarsMarksContainer.visibile\":\"true\",\"current_theme.name\":\"dark\",\"chartproperties\":\"{\\\"timezone\\\":\\\"Europe/Lisbon\\\",\\\"priceScaleSelectionStrategyName\\\":\\\"auto\\\",\\\"inactivityGaps\\\":false,\\\"paneProperties\\\":{\\\"backgroundType\\\":\\\"solid\\\",\\\"gridLinesMode\\\":\\\"none\\\",\\\"vertGridProperties\\\":{\\\"style\\\":0,\\\"color\\\":\\\"rgba(184, 184, 184, 1)\\\"},\\\"horzGridProperties\\\":{\\\"style\\\":0,\\\"color\\\":\\\"rgba(219, 219, 219, 1)\\\"},\\\"crossHairProperties\\\":{\\\"style\\\":2,\\\"transparency\\\":0,\\\"width\\\":1,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\"},\\\"topMargin\\\":10,\\\"bottomMargin\\\":8,\\\"axisProperties\\\":{\\\"autoScale\\\":true,\\\"autoScaleDisabled\\\":false,\\\"lockScale\\\":false,\\\"percentage\\\":false,\\\"percentageDisabled\\\":false,\\\"indexedTo100\\\":false,\\\"log\\\":false,\\\"logDisabled\\\":false,\\\"alignLabels\\\":true,\\\"isInverted\\\":false},\\\"legendProperties\\\":{\\\"showStudyArguments\\\":true,\\\"showStudyTitles\\\":true,\\\"showStudyValues\\\":true,\\\"showSeriesTitle\\\":true,\\\"showSeriesOHLC\\\":true,\\\"showLegend\\\":true,\\\"showLastDayChange\\\":false,\\\"showBarChange\\\":true,\\\"showVolume\\\":false,\\\"showBackground\\\":true,\\\"showPriceSource\\\":true,\\\"backgroundTransparency\\\":50,\\\"showLogo\\\":true,\\\"showTradingButtons\\\":true,\\\"showTradingButtonsMobile\\\":true,\\\"showSeriesLegendCloseOnMobile\\\":true,\\\"barChangeUpColor\\\":\\\"#089981\\\",\\\"barChangeDownColor\\\":\\\"#F23645\\\",\\\"useBarChangeCustomColors\\\":false},\\\"separatorColor\\\":\\\"#2E2E2E\\\",\\\"background\\\":\\\"rgba(255, 255, 255, 1)\\\",\\\"backgroundGradientStartColor\\\":\\\"#1F1F1F\\\",\\\"backgroundGradientEndColor\\\":\\\"#0F0F0F\\\"},\\\"scalesProperties\\\":{\\\"fontSize\\\":12,\\\"scaleSeriesOnly\\\":false,\\\"showSeriesLastValue\\\":true,\\\"seriesLastValueMode\\\":1,\\\"showSeriesPrevCloseValue\\\":true,\\\"showStudyLastValue\\\":true,\\\"showSymbolLabels\\\":false,\\\"showStudyPlotLabels\\\":false,\\\"showBidAskLabels\\\":false,\\\"showPrePostMarketPriceLabel\\\":true,\\\"showFundamentalNameLabel\\\":false,\\\"showFundamentalLastValue\\\":true,\\\"barSpacing\\\":6,\\\"saveLeftEdge\\\":false,\\\"textColor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"lineColor\\\":\\\"rgba(242, 242, 242, 0)\\\",\\\"backgroundColor\\\":\\\"#141d22\\\"},\\\"chartEventsSourceProperties\\\":{\\\"visible\\\":true,\\\"futureOnly\\\":true,\\\"breaks\\\":{\\\"color\\\":\\\"#555555\\\",\\\"visible\\\":false,\\\"style\\\":2,\\\"width\\\":1}},\\\"tradingProperties\\\":{\\\"showPositions\\\":true,\\\"positionPL\\\":{\\\"visibility\\\":true,\\\"display\\\":0},\\\"bracketsPL\\\":{\\\"visibility\\\":true,\\\"display\\\":0},\\\"positionAndBracketsPL\\\":true,\\\"showProjectMarketOrder\\\":false,\\\"showOrders\\\":true,\\\"showExecutions\\\":false,\\\"showExecutionsLabels\\\":false,\\\"showReverse\\\":false,\\\"horizontalAlignment\\\":2,\\\"extendLeft\\\":true,\\\"lineLength\\\":100,\\\"lineWidth\\\":1,\\\"lineStyle\\\":0},\\\"volumePaneSize\\\":\\\"large\\\"}\",\"chartproperties.mainSeriesProperties\":\"{\\\"style\\\":1,\\\"esdShowDividends\\\":true,\\\"esdShowSplits\\\":true,\\\"esdShowEarnings\\\":true,\\\"esdShowBreaks\\\":false,\\\"showContinuousContractSwitches\\\":true,\\\"showContinuousContractSwitchesBreaks\\\":false,\\\"showFuturesContractExpiration\\\":true,\\\"showLastNews\\\":true,\\\"showCountdown\\\":false,\\\"showPriceLine\\\":false,\\\"priceLineWidth\\\":1,\\\"showPrevClosePriceLine\\\":true,\\\"prevClosePriceLineWidth\\\":1,\\\"minTick\\\":\\\"default\\\",\\\"dividendsAdjustment\\\":{},\\\"backAdjustment\\\":false,\\\"settlementAsClose\\\":true,\\\"sessionId\\\":\\\"regular\\\",\\\"bidAsk\\\":{\\\"visible\\\":true,\\\"lineStyle\\\":1,\\\"lineWidth\\\":1,\\\"bidLineColor\\\":\\\"#eb483f\\\",\\\"askLineColor\\\":\\\"#158bf9\\\"},\\\"prePostMarket\\\":{\\\"visible\\\":true,\\\"lineStyle\\\":1,\\\"lineWidth\\\":1,\\\"preMarketColor\\\":\\\"#FB8C00\\\",\\\"postMarketColor\\\":\\\"#2962FF\\\"},\\\"highLowAvgPrice\\\":{\\\"highLowPriceLinesVisible\\\":false,\\\"highLowPriceLabelsVisible\\\":false,\\\"averageClosePriceLineVisible\\\":false,\\\"averageClosePriceLabelVisible\\\":false,\\\"highLowPriceLinesWidth\\\":1,\\\"averagePriceLineWidth\\\":1,\\\"highLowPriceLinesColor\\\":\\\"\\\",\\\"averagePriceLineColor\\\":\\\"\\\"},\\\"statusViewStyle\\\":{\\\"fontSize\\\":16,\\\"showExchange\\\":true,\\\"showInterval\\\":true,\\\"symbolTextSource\\\":\\\"description\\\"},\\\"lineStyle\\\":{\\\"linestyle\\\":0,\\\"linewidth\\\":2,\\\"priceSource\\\":\\\"close\\\",\\\"colorType\\\":\\\"gradient\\\",\\\"color\\\":\\\"#ffe535\\\",\\\"gradientStartColor\\\":\\\"#D500F9\\\",\\\"gradientEndColor\\\":\\\"#00BCE5\\\"},\\\"lineWithMarkersStyle\\\":{\\\"linestyle\\\":0,\\\"linewidth\\\":2,\\\"priceSource\\\":\\\"close\\\",\\\"colorType\\\":\\\"gradient\\\",\\\"color\\\":\\\"#2962FF\\\",\\\"gradientStartColor\\\":\\\"#D500F9\\\",\\\"gradientEndColor\\\":\\\"#00BCE5\\\"},\\\"steplineStyle\\\":{\\\"linestyle\\\":0,\\\"linewidth\\\":2,\\\"priceSource\\\":\\\"close\\\",\\\"colorType\\\":\\\"gradient\\\",\\\"color\\\":\\\"#ffe535\\\",\\\"gradientStartColor\\\":\\\"#D500F9\\\",\\\"gradientEndColor\\\":\\\"#00BCE5\\\"},\\\"baselineStyle\\\":{\\\"topLineWidth\\\":2,\\\"bottomLineWidth\\\":2,\\\"topLineStyle\\\":0,\\\"bottomLineStyle\\\":0,\\\"priceSource\\\":\\\"close\\\",\\\"transparency\\\":50,\\\"baseLevelPercentage\\\":50,\\\"baselineColor\\\":\\\"#758696\\\",\\\"topFillColor1\\\":\\\"#1172cc\\\",\\\"topFillColor2\\\":\\\"#44a2fa\\\",\\\"bottomFillColor1\\\":\\\"#ef6d65\\\",\\\"bottomFillColor2\\\":\\\"#c13b34\\\",\\\"topLineColor\\\":\\\"#158bf9\\\",\\\"bottomLineColor\\\":\\\"#eb483f\\\"},\\\"areaStyle\\\":{\\\"linestyle\\\":0,\\\"linewidth\\\":2,\\\"priceSource\\\":\\\"close\\\",\\\"transparency\\\":100,\\\"color1\\\":\\\"#d1b500\\\",\\\"color2\\\":\\\"#ffde02\\\",\\\"linecolor\\\":\\\"#ffe535\\\"},\\\"hlcAreaStyle\\\":{\\\"highLineVisible\\\":true,\\\"highLineStyle\\\":0,\\\"highLineWidth\\\":2,\\\"lowLineVisible\\\":true,\\\"lowLineStyle\\\":0,\\\"lowLineWidth\\\":2,\\\"closeLineStyle\\\":0,\\\"closeLineWidth\\\":2,\\\"highLineColor\\\":\\\"#158bf9\\\",\\\"lowLineColor\\\":\\\"#eb483f\\\",\\\"closeLineColor\\\":\\\"#ffe535\\\",\\\"highCloseFillColor\\\":\\\"rgba(21, 139, 249, 0.16)\\\",\\\"closeLowFillColor\\\":\\\"rgba(235, 72, 63, 0.16)\\\"},\\\"barStyle\\\":{\\\"barColorsOnPrevClose\\\":false,\\\"dontDrawOpen\\\":false,\\\"thinBars\\\":true,\\\"downColor\\\":\\\"#eb483f\\\",\\\"upColor\\\":\\\"#158bf9\\\"},\\\"hlcBarsStyle\\\":{\\\"thinBars\\\":true,\\\"color\\\":\\\"#2962FF\\\"},\\\"candleStyle\\\":{\\\"drawWick\\\":true,\\\"drawBorder\\\":true,\\\"barColorsOnPrevClose\\\":false,\\\"drawBody\\\":true,\\\"borderColor\\\":\\\"#378658\\\",\\\"upColor\\\":\\\"rgba(255, 255, 255, 1)\\\",\\\"wickColor\\\":\\\"#737375\\\",\\\"wickUpColor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"wickDownColor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"downColor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"borderUpColor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"borderDownColor\\\":\\\"rgba(0, 0, 0, 1)\\\"},\\\"volCandlesStyle\\\":{\\\"drawWick\\\":true,\\\"drawBorder\\\":true,\\\"barColorsOnPrevClose\\\":false,\\\"drawBody\\\":true,\\\"borderColor\\\":\\\"#378658\\\",\\\"upColor\\\":\\\"#158bf9\\\",\\\"wickColor\\\":\\\"#737375\\\",\\\"wickUpColor\\\":\\\"#158bf9\\\",\\\"wickDownColor\\\":\\\"#eb483f\\\",\\\"downColor\\\":\\\"#eb483f\\\",\\\"borderUpColor\\\":\\\"#158bf9\\\",\\\"borderDownColor\\\":\\\"#eb483f\\\"},\\\"hollowCandleStyle\\\":{\\\"drawWick\\\":true,\\\"drawBorder\\\":true,\\\"drawBody\\\":true,\\\"upColor\\\":\\\"#ffe535\\\",\\\"downColor\\\":\\\"#ffe535\\\",\\\"borderColor\\\":\\\"#ffe535\\\",\\\"borderUpColor\\\":\\\"#ffe535\\\",\\\"borderDownColor\\\":\\\"#ffe535\\\",\\\"wickColor\\\":\\\"#737375\\\",\\\"wickUpColor\\\":\\\"#ffe535\\\",\\\"wickDownColor\\\":\\\"#ffe535\\\"},\\\"haStyle\\\":{\\\"drawWick\\\":true,\\\"drawBorder\\\":true,\\\"showRealLastPrice\\\":false,\\\"barColorsOnPrevClose\\\":false,\\\"inputs\\\":{},\\\"inputInfo\\\":{},\\\"drawBody\\\":true,\\\"borderColor\\\":\\\"#378658\\\",\\\"upColor\\\":\\\"#158bf9\\\",\\\"wickColor\\\":\\\"#737375\\\",\\\"wickUpColor\\\":\\\"#158bf9\\\",\\\"wickDownColor\\\":\\\"#eb483f\\\",\\\"downColor\\\":\\\"#eb483f\\\",\\\"borderUpColor\\\":\\\"#158bf9\\\",\\\"borderDownColor\\\":\\\"#eb483f\\\"},\\\"hiloStyle\\\":{\\\"showBorders\\\":true,\\\"showLabels\\\":true,\\\"drawBody\\\":true,\\\"color\\\":\\\"#158bf9\\\",\\\"borderColor\\\":\\\"#158bf9\\\",\\\"labelColor\\\":\\\"#158bf9\\\"},\\\"columnStyle\\\":{\\\"barColorsOnPrevClose\\\":true,\\\"priceSource\\\":\\\"close\\\",\\\"baselinePosition\\\":\\\"bottom\\\",\\\"upColor\\\":\\\"#158bf9\\\",\\\"downColor\\\":\\\"#eb483f\\\"},\\\"renkoStyle\\\":{\\\"inputs\\\":{\\\"source\\\":\\\"close\\\",\\\"sources\\\":\\\"Close\\\",\\\"boxSize\\\":3,\\\"style\\\":\\\"ATR\\\",\\\"atrLength\\\":14,\\\"percentageLTP\\\":1,\\\"wicks\\\":true},\\\"inputInfo\\\":{\\\"source\\\":{\\\"name\\\":\\\"Source\\\"},\\\"sources\\\":{\\\"name\\\":\\\"Source\\\"},\\\"boxSize\\\":{\\\"name\\\":\\\"Box size\\\"},\\\"style\\\":{\\\"name\\\":\\\"Style\\\"},\\\"atrLength\\\":{\\\"name\\\":\\\"ATR length\\\"},\\\"percentageLTP\\\":{\\\"name\\\":\\\"Percentage\\\"},\\\"wicks\\\":{\\\"name\\\":\\\"Wicks\\\"}},\\\"upColor\\\":\\\"#158bf9\\\",\\\"downColor\\\":\\\"#eb483f\\\",\\\"borderUpColor\\\":\\\"#158bf9\\\",\\\"borderDownColor\\\":\\\"#eb483f\\\",\\\"upColorProjection\\\":\\\"rgba(21, 139, 249, 0.16)\\\",\\\"downColorProjection\\\":\\\"rgba(235, 72, 63, 0.16)\\\",\\\"borderUpColorProjection\\\":\\\"#158bf9\\\",\\\"borderDownColorProjection\\\":\\\"#eb483f\\\",\\\"wickUpColor\\\":\\\"#089981\\\",\\\"wickDownColor\\\":\\\"#F23645\\\"},\\\"pbStyle\\\":{\\\"inputs\\\":{\\\"lb\\\":3},\\\"inputInfo\\\":{\\\"lb\\\":{\\\"name\\\":\\\"Number of line\\\"}},\\\"upColor\\\":\\\"#158bf9\\\",\\\"downColor\\\":\\\"#eb483f\\\",\\\"borderUpColor\\\":\\\"#158bf9\\\",\\\"borderDownColor\\\":\\\"#eb483f\\\",\\\"upColorProjection\\\":\\\"rgba(21, 139, 249, 0.16)\\\",\\\"downColorProjection\\\":\\\"rgba(235, 72, 63, 0.16)\\\",\\\"borderUpColorProjection\\\":\\\"#158bf9\\\",\\\"borderDownColorProjection\\\":\\\"#eb483f\\\"},\\\"kagiStyle\\\":{\\\"inputs\\\":{\\\"style\\\":\\\"ATR\\\",\\\"atrLength\\\":14,\\\"percentageLTP\\\":1,\\\"reversalAmount\\\":1},\\\"inputInfo\\\":{\\\"style\\\":{\\\"name\\\":\\\"Style\\\"},\\\"atrLength\\\":{\\\"name\\\":\\\"ATR length\\\"},\\\"percentageLTP\\\":{\\\"name\\\":\\\"Percentage\\\"},\\\"reversalAmount\\\":{\\\"name\\\":\\\"Reversal amount\\\"}},\\\"downColor\\\":\\\"#eb483f\\\",\\\"upColor\\\":\\\"#158bf9\\\",\\\"upColorProjection\\\":\\\"rgba(21, 139, 249, 0.16)\\\",\\\"downColorProjection\\\":\\\"rgba(235, 72, 63, 0.16)\\\"},\\\"pnfStyle\\\":{\\\"inputs\\\":{\\\"sources\\\":\\\"Close\\\",\\\"reversalAmount\\\":3,\\\"boxSize\\\":1,\\\"style\\\":\\\"ATR\\\",\\\"atrLength\\\":14,\\\"percentageLTP\\\":1,\\\"oneStepBackBuilding\\\":false},\\\"inputInfo\\\":{\\\"sources\\\":{\\\"name\\\":\\\"Source\\\"},\\\"boxSize\\\":{\\\"name\\\":\\\"Box size\\\"},\\\"reversalAmount\\\":{\\\"name\\\":\\\"Reversal amount\\\"},\\\"style\\\":{\\\"name\\\":\\\"Style\\\"},\\\"atrLength\\\":{\\\"name\\\":\\\"ATR length\\\"},\\\"percentageLTP\\\":{\\\"name\\\":\\\"Percentage\\\"},\\\"oneStepBackBuilding\\\":{\\\"name\\\":\\\"One step back building\\\"}},\\\"downColor\\\":\\\"#eb483f\\\",\\\"upColor\\\":\\\"#158bf9\\\",\\\"upColorProjection\\\":\\\"rgba(21, 139, 249, 0.16)\\\",\\\"downColorProjection\\\":\\\"rgba(235, 72, 63, 0.16)\\\"},\\\"rangeStyle\\\":{\\\"barStyle\\\":0,\\\"thinBars\\\":true,\\\"inputs\\\":{\\\"range\\\":10,\\\"phantomBars\\\":false},\\\"inputInfo\\\":{\\\"range\\\":{\\\"name\\\":\\\"Range\\\"},\\\"phantomBars\\\":{\\\"name\\\":\\\"Phantom bars\\\"}},\\\"upColor\\\":\\\"#089981\\\",\\\"downColor\\\":\\\"#F23645\\\",\\\"upColorProjection\\\":\\\"#336854\\\",\\\"downColorProjection\\\":\\\"#7f323f\\\",\\\"candlesUpColor\\\":\\\"#089981\\\",\\\"candlesDownColor\\\":\\\"#F23645\\\",\\\"candlesBorderUpColor\\\":\\\"#089981\\\",\\\"candlesBorderDownColor\\\":\\\"#F23645\\\",\\\"candlesWickUpColor\\\":\\\"#089981\\\",\\\"candlesWickDownColor\\\":\\\"#F23645\\\"},\\\"tpoStyle\\\":{},\\\"svpStyle\\\":{},\\\"volFootprintStyle\\\":{},\\\"baseLineColor\\\":\\\"#636363\\\",\\\"prevClosePriceLineColor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"priceLineColor\\\":\\\"#eb483f\\\",\\\"timeframe\\\":\\\"\\\",\\\"shortName\\\":\\\"XAU/USD\\\",\\\"unitId\\\":null,\\\"metricId\\\":null,\\\"symbol\\\":\\\"XAUUSDm\\\",\\\"interval\\\":\\\"120\\\",\\\"showSessions\\\":false,\\\"priceAxisProperties\\\":{\\\"autoScale\\\":false,\\\"autoScaleDisabled\\\":false,\\\"lockScale\\\":false,\\\"percentage\\\":false,\\\"percentageDisabled\\\":false,\\\"log\\\":false,\\\"logDisabled\\\":false,\\\"alignLabels\\\":true,\\\"isInverted\\\":false,\\\"indexedTo100\\\":false}}\",\"sessions\":\"{\\\"sessionHighlight\\\":{\\\"backgrounds\\\":{\\\"preMarket\\\":{\\\"color\\\":\\\"#FF9800\\\",\\\"transparency\\\":92},\\\"postMarket\\\":{\\\"color\\\":\\\"#2962FF\\\",\\\"transparency\\\":92},\\\"electronic\\\":{\\\"color\\\":\\\"#2962FF\\\",\\\"transparency\\\":92},\\\"outOfSession\\\":{\\\"color\\\":\\\"#2962FF\\\",\\\"transparency\\\":92,\\\"visible\\\":true,\\\"available\\\":false}},\\\"vertlines\\\":{\\\"sessBreaks\\\":{\\\"color\\\":\\\"#4985e7\\\",\\\"style\\\":2,\\\"visible\\\":false,\\\"width\\\":1,\\\"available\\\":true}}}}\",\"trading.Broker\":\"{\\\"qty\\\":{\\\"XAUUSDm\\\":0.01}}\",\"chart.lastUsedTimeBasedResolution\":\"120\",\"trading.orderWidgetMode.\":\"popup\",\"hint.chartFloatingTooltipActivationHint\":\"false\",\"linetoolfibtimezone\":\"{\\\"horzLabelsAlign\\\":\\\"right\\\",\\\"vertLabelsAlign\\\":\\\"bottom\\\",\\\"showLabels\\\":true,\\\"fillBackground\\\":false,\\\"transparency\\\":80,\\\"trendline\\\":{\\\"visible\\\":true,\\\"color\\\":\\\"#808080\\\",\\\"linewidth\\\":1,\\\"linestyle\\\":2},\\\"level1\\\":{\\\"coeff\\\":0,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":true,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level2\\\":{\\\"coeff\\\":1,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":true,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level3\\\":{\\\"coeff\\\":2,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":true,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level4\\\":{\\\"coeff\\\":3,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level5\\\":{\\\"coeff\\\":5,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level6\\\":{\\\"coeff\\\":8,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level7\\\":{\\\"coeff\\\":13,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level8\\\":{\\\"coeff\\\":21,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level9\\\":{\\\"coeff\\\":34,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level10\\\":{\\\"coeff\\\":55,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"level11\\\":{\\\"coeff\\\":89,\\\"color\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"visible\\\":false,\\\"linestyle\\\":0,\\\"linewidth\\\":2},\\\"adjustedToSplitTime\\\":null,\\\"intervalsVisibilities\\\":{\\\"ticks\\\":true,\\\"seconds\\\":true,\\\"secondsFrom\\\":1,\\\"secondsTo\\\":59,\\\"minutes\\\":true,\\\"minutesFrom\\\":1,\\\"minutesTo\\\":59,\\\"hours\\\":true,\\\"hoursFrom\\\":1,\\\"hoursTo\\\":24,\\\"days\\\":true,\\\"daysFrom\\\":1,\\\"daysTo\\\":366,\\\"weeks\\\":true,\\\"weeksFrom\\\":1,\\\"weeksTo\\\":52,\\\"months\\\":true,\\\"monthsFrom\\\":1,\\\"monthsTo\\\":12,\\\"ranges\\\":true}}\",\"linetoolvertline\":\"{\\\"linewidth\\\":1,\\\"linecolor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"textcolor\\\":\\\"#2962FF\\\"}\",\"trading.orderPanelSettingsBroker\":\"{\\\"showRelativePriceControl\\\":true,\\\"showOrderPreview\\\":true,\\\"enableQuantityInRiskV2\\\":false}\",\"linetooltrendline\":\"{\\\"linecolor\\\":\\\"rgba(0, 0, 0, 1)\\\",\\\"textcolor\\\":\\\"#2962FF\\\"}\",\"linetoolhorzline\":\"{\\\"linecolor\\\":\\\"rgba(242, 54, 69, 1)\\\",\\\"linewidth\\\":4,\\\"linestyle\\\":0,\\\"showPrice\\\":true,\\\"textcolor\\\":\\\"#2962FF\\\",\\\"fontsize\\\":12,\\\"bold\\\":false,\\\"italic\\\":false,\\\"horzLabelsAlign\\\":\\\"center\\\",\\\"vertLabelsAlign\\\":\\\"middle\\\",\\\"adjustedToSplitTime\\\":null,\\\"intervalsVisibilities\\\":{\\\"ticks\\\":true,\\\"seconds\\\":true,\\\"secondsFrom\\\":1,\\\"secondsTo\\\":59,\\\"minutes\\\":true,\\\"minutesFrom\\\":1,\\\"minutesTo\\\":59,\\\"hours\\\":true,\\\"hoursFrom\\\":1,\\\"hoursTo\\\":24,\\\"days\\\":true,\\\"daysFrom\\\":1,\\\"daysTo\\\":366,\\\"weeks\\\":true,\\\"weeksFrom\\\":1,\\\"weeksTo\\\":52,\\\"months\\\":true,\\\"monthsFrom\\\":1,\\\"monthsTo\\\":12,\\\"ranges\\\":true}}\",\"properties_dialog.last_page_id\":\"canvas\",\"linetoolrectangle\":\"{\\\"backgroundColor\\\":\\\"rgba(242, 54, 69, 0.6943)\\\"}\",\"linetooltext\":\"{\\\"fontsize\\\":40,\\\"color\\\":\\\"rgba(46, 46, 46, 1)\\\",\\\"backgroundColor\\\":\\\"rgba(41, 98, 255, 0.25)\\\",\\\"borderColor\\\":\\\"#707070\\\",\\\"backgroundTransparency\\\":70}\"}"
+        },
+        {
+          "name": "texTradingLastGoodDomain",
+          "value": "{\"domain\":\"fognetgapoatseadaymagqak.com\",\"savedAt\":1798497274293}"
+        },
+        {
+          "name": "tvlocalstorage.available",
+          "value": "true"
+        },
+        {
+          "name": "_uetvid_exp",
+          "value": "Sat, 22 Jan 2028 22:34:35 GMT"
+        },
+        {
+          "name": "exterm_web_cid",
+          "value": "exterm_web_f611d6c1-e76e-4807-bdeb-ccdf6b3bb7b2"
+        },
+        {
+          "name": "loglevel:WidgetLoadRetry",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:MFPProvider",
+          "value": "ERROR"
+        },
+        {
+          "name": "AMP_remote_config_2b790405f1",
+          "value": "{\"remoteConfig\":{\"configs\":{\"diagnostics\":{\"browserSDK\":{\"sampleRate\":0.02}},\"sessionReplay\":{\"sr_interaction_config\":{\"batch\":false,\"enabled\":true},\"sr_privacy_config\":{\"maskSelector\":[],\"blockSelector\":[],\"unmaskSelector\":[],\"defaultMaskLevel\":\"light\"},\"sr_sampling_config\":{\"sample_rate\":0.0037,\"capture_enabled\":true}},\"analyticsSDK\":{}}},\"lastFetch\":\"2026-12-28T22:34:31.190Z\"}"
+        },
+        {
+          "name": "PROMO_BANNER_POSITION",
+          "value": "1"
+        },
+        {
+          "name": "texTVIndicatorTemplatesCache",
+          "value": "[]"
+        },
+        {
+          "name": "loglevel:adopt-engine-host-rotation",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:tradingViewSagas",
+          "value": "ERROR"
+        },
+        {
+          "name": "loginHasHappened",
+          "value": "true"
+        },
+        {
+          "name": "telegraf_queue_8440324043208842",
+          "value": "[]"
+        },
+        {
+          "name": "loglevel:TelegrafClientMock",
+          "value": "ERROR"
+        },
+        {
+          "name": "texTpslInfo",
+          "value": "{\"409944772\":{\"undefined\":{\"defaultPriceTP\":null,\"changedByChartTP\":false,\"defaultPriceSL\":null,\"changedByChartSL\":false},\"XAUUSDm\":{\"defaultPriceTP\":null,\"changedByChartTP\":false,\"defaultPriceSL\":null,\"changedByChartSL\":false}}}"
+        },
+        {
+          "name": "texDataLayer",
+          "value": "{\"7d3610ac507949e29c5626ba6211b9f0\":{\"language\":\"pt\",\"Uid\":\"7d3610ac-5079-49e2-9c56-26ba6211b9f0\",\"uid_hashed\":\"028936c52d1d84e8f79742f523376d66904167f17cc3182ba0aa2126b34e6c5b\",\"Country\":\"AO\",\"Fake-email\":\"e2d778089bff22f9673cae5b7556e4be3b79714fe75c37762f43d8bc42688d9f\",\"email_hashed\":\"e2d778089bff22f9673cae5b7556e4be3b79714fe75c37762f43d8bc42688d9f\",\"registration_date\":1684801639589,\"platform\":\"desktop\"}}"
+        },
+        {
+          "name": "loglevel:TradingEngineWidget",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:compose-screenshot-with-footer",
+          "value": "ERROR"
+        },
+        {
+          "name": "AMP_unsent_2b790405f1",
+          "value": "[]"
+        },
+        {
+          "name": "texLastActiveTabId",
+          "value": "bae23199-432d-4a3a-8dca-a01cd71c83c6"
+        },
+        {
+          "name": "loglevel:chart-price-source-button",
+          "value": "ERROR"
+        },
+        {
+          "name": "trading.active_broker",
+          "value": "Broker"
+        },
+        {
+          "name": "loglevel:utils/url",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:EngineRpc",
+          "value": "ERROR"
+        },
+        {
+          "name": "_vid_lr",
+          "value": "[[\"ULvUJdArmK77\",\"NDc7NOMnhKK2awKYBeXPlFEghELwgJpJdMEdppOURyCHU6aYlFky0RGpk4RGMNtztpOMXzrZFLyMgV43uQWogNUCINkF7tGZXyzRCbSAmklyigW+gMc8NahztJPVM0nBC6bD30k4wWPI1+5fcKQepo6UGWvBHab3+h1XqUPF0NsgNdQFqIDVSTjBQ9T1zCpDsGG15uICc5BP3sHRGWTBC6bQ3w8g2QW1lY9TNtoTsZOOXjfUCcPM5ANLswWogNMZINlJ8c7aRyCAVaaY2B5ujwumz9lJOLgF58+UNi7BVOWAjDB5wVSmmIJSO9QLpseUUTbVFLSXmkl3wR2mysIfcpAdq43TEyyGX+rHxRhxl0bw0ZgIbY4I88fURHTXCODy4RFDonTCk/I/a5JU7PjVDHCFGOfLiwFxjwiwjIdFOsELpsfESTiNUujOmklmkAW+m49fMM8F4MeUUTDQE7ObmklhkAW+kIVfNdoLpsHFGCDZFbGUgVMuwUThgIxfN9MUtY6UGnHBHbCXhlgzzwX30ZRRNtYQvZPLNi7BS/eAjF800BSwjpQHZ8EdsJWDXTPPBefDlFFZmAX3gIxfOtsXtI6UDiDZE7yahFMuwVKmmJQDdpdX95iZRGebCeHa2A5xkFTww8IYLIBI6Y3GBGqQCsGNwi5SgQjXzvcRLa9U/PGPVHPeQ9T1zCpDsGG15uICc5BP3sHRGWTBC6bHxEk4jVLozppJZpAFvpaOUzLSC6bG00k41x+8kodHIIBUppiCUzrTFqiA1RhxwR2wmo5bM88F58eUUTbbH7STmklzkAW+lo5TMtELptHFSTjXH7yQjhZfzwX30ZRRNtUUsJGaSXGGBb6Tglg70Ra8lJpJcYcFvtmUGDfRBb6ThlgzzwX3lJRRM88F95CASTjSFbKRmklx1h+mmI9fNs8F95CGSTjUEbyOlBgx1QW+lI5TLsFUsZOUUTTaFqiAxVkzwR2yjpQYM9YTppiHWzPbC6bRgVIg2R62l5pJcdEUppiDXTrPBfeQj0k42x+yjpQYOtcFvpWGXy7BVLyXlFE00R+ogMVTO8EdtpCDWC7BVLWVlFEw2wum0Y5cINkfsJeaSXHaFaaYjl80zwX3m4VJONsTsY6UGDDTE6aYjl80zwX3kIZdINkfsJWaSXHRF7OAjF471wum0YRaMsEdtZOFWS7BVLaTh0k42x68jpQYM9YfppiOWjLPBfeTg1kg2R+1kppJcdIRt4CMUzvTC6bRj14g2RO9lZpJcdoQppiAWTrPBfeTgFsg2R+8k5pJcdQXppiHWjPXC6bRh1s0wR28modHIJAVtZaUUTPRFLOOlBgw0hKmmI5YM88F95CHXSDZH7WXmklx0RazgIxTM9MLptGEWTDBHbyShkcgkBW2kZRROtMeqIDFWTDVBb6ag14uwVS2kIFJONsXsY6UGDDRH6aYgV01zwX3kIRJONYLptGFWyDZF6iAxVgxwR21jpQYNtcFvpKaSXHXEqaYhkcgkBO9gIxaOs8F95eGSTjSC6bRg1wg2ReogMVeO8EdtI6UGDTTBb6Smklx1RammIZHIJARtoCMWy7BVLKRlFEyzwX3lIJJONMLptGAXiDZFqiAxV00wR20jpQYNNsFvpKaSXHUFqaYhkcgkBWwgIxbLsFUs5CUUTLPBfeTlFEyzwX3kJRRMs8F95GUUTLPBfeWlFEyzwX3l5RRM88F95WUUTLPBfeblFEyzwX3k4ZJONMLptGHWiDZF6iAxVowwR21jpQYM9AFvpKaSXHSE6aYhkcgkBaxgIxbLsFUtZSUUTLPBfeTj0k40wum0YRcINkXqIDFWTrBHbSOlBgx0QW+k5pJcdAQppiGRyCQE7WAjFsuwVS3m5RRM88F95aESTjTC6bRhVMg2ReogMVfMcEdtI6UGDbTBb6Smklx1xGmmIdHIJAftICMWy7BVLyTlFEyzwX3moRJONMLptGOWCDZF6iAxVM0wR20jpQYO9IFvpKaSXHaEaaYh0cgkB68gIxbLsFUvZuUUTLPBfeQhlsg2ReogMVZMtIFvpKaSXHRF7aAjFsuwVS1kodJONMLptGHWzHBHbSOlBgz0xOmmIZHIJAWtZWUUTLPBfeTh1Ig2ReogMVaMNAFvpKaSXHSFLWAjFsuwVS1kYVJONMLptGHWDTBHbWOlBgz1x+mmIZHIJAWsJuUUTLPBfeTg1sg2ReogMVaN9QFvpCaSXHSF7aAjFsuwVS1k45JONMLptGHWTLBHbSOlBgz0BemmIZHIJAWt5CUUTLPBfeThV4g2RaogMVaMdoFvpKaSXHSE7aAjFsuwVS1loJJONMLptGHXzfBHbWOlBgz1xGmmIZHIJAWsZOUUTLPBfeTg1gg2ReogMVaN9YFvpOaSXHSErKAjFIuwVS1l49JONMLptGHXTDBHbaOlBgz1RKmmIZHIJAWspSUUTPPBfeQhl4g2ReogMVZMtAFvpGaSXHRF72AjF0uwVS2k4RJONEQqIDFXDbBHbWTmklx1BKmmINTLsFUtpCHSTjRFaiAxVw0wR21lJpJcdEVsYCMWTLUC6bRj18g2Ra2m4NHIJAVtZuUUTPSFqiAxVkw1wW+k4ZdLsFUtZSBSTjSEqiAxVkz0AW+k8tHIIRUppiHXzHaFbWXgUcghEKmmIdfNtMTvJSDRyCAVKaY2B5ujwumwdNJOI1S6M6aSWSCBb7560cgikammO0QIJAFvpOCWDvRFbWUmklnwR21loJbNtQevI6UHiDZBezWwhtx2Qirx85FZ5tJ4dHFGHaCU/eM1QRvzBjny4sBccwTqpCYWySSGuDy4RFDonTCk/I/a5JU7PjVDHCFBaiA0xkg2UnxztpHIIdUppiHXzHaFbaTgUcgh0KmmIdfMdoVtpeBRyCAVKaYh18x2hW2l4FHIIBU94CMWjbQHraRg1kuwUThgIxaNtcXsJOBWi7BVveAjFo21xewk4FaLsFU94CMWjbXF7CVj10uwVbmgIxTOtoXqIDFCSDZE7ObyzYuwVH3gIwwecFTppiCUjvWC6bRlFEgiwX5js1JdsEdvZqDXy7BVKaYlB0gngv/gMJJONcRtJCPRyCQBb6A3kl/z1ym1pRRN9AXtZqaSXHBHabUlBYumAXwgIxZNtIXspOaSXHBHabKlBYumAXwgIxZNdEUsZCaSXHBHabUlBYumAXwgIxZNdAUspaaSXHBHabKlBYumAXwgIxZNdcRtZqaSXHBHabUlBYumAXwgIxZNdYWsZWaSXHBHabKlBYumAXwgIxfN9sRvJGaSXHBHabUlBYumAXwgIxfNNMXtJWaSXHBHabKlBYumAXwgIxeNdUQsJCaSXHBHabUlBYumAXwgIxeNdsXspOaSXHBHabKlBYumAXwgIxcMtcVsZeaSXHBHabUlBYumAXwgIxcMtYXvJOaSXHBHabKlBYumAXwgIxTNtoevZKaSXHBHabUlBYumAXwgIxTN9MevJaaSXHBHabKlBYumAXwgIxaNNAWvJeORyCQBb6AwEl/z1ym1pRRM9UUspCFXi7BVKaYlAMgngv/gMJJONIRspKGXzvPBfeAjEl0wVqo2ZQfINkWvZSFWTDWC6bRlFEgiwX5js1JdsEdtZKOUzvVErSOlBgg2QXygMtHecFTppiHWjLVE7eVgUcgkAW+gN5Jf89cptaUUTPSFrSVhVM7zwX3gIxJdMFaqNmUHyDZFrWTh1821ROogMVJOMFPpt+aECCXBb6Th1gw1hO3l5pJccEdptSUFi6YBfCAjFoz0BO3ko9aLsFUppiUAyCeC/+Awkk40haxmo5dMdoLptGUUSCVBfmOzUl2wR21k4FcMtUWto6UGCDZBeyAy0d5wVOmmIdZMdsVsJOORyCQBb6AwEl/z1ym1pRRM9EUvJCAWjfPBfeAjElqwVqo2ZQfINkWtpGOWTTSEKiAxUk4wVGm35oQIJcFvpOEWDvUFryVmklxwR2mypQWLpgF8ICMWjHSELWWh18uwVSmmJQdIJ4L/4DCSTjSFLWVgFg61gum0ZRRIIsF+Y7NSXbBHbWRh1Iz0x6wjpQYINkF8oDLR3nBU6aYh1gz2hW2m49HIJAFvoDeSX/PXKbWlFEz0BKzloNYM88F94CMSXTBWqjZlB8g2Ra3l4FTM9ISqIDFSTjBT6bfmhAglwW+k4JYNNIfs5qaSXHBHabUlBYumAXwgIxaNtARt5WGXi7BVKaYlAMgngv/gMJJONITt5WDWDrbC6bRlFEglQX5js1JdsEdtZaFUjrVFr2OlBgg2QXsgMs2LsFG5oCMECCPUPGAjEl2l1SmjpQFbYxXppiUCiCeC6bD2Uk4l1Xxx5pJbZEFvsTXB3GGWg==\"]]"
+        },
+        {
+          "name": "EXP_client-XVd_DEFAULT_USER_PROVIDER",
+          "value": "{\"first_seen\":\"1798494914.015\"}"
+        },
+        {
+          "name": "loglevel:chart-price-source-placement",
+          "value": "ERROR"
+        },
+        {
+          "name": "experimentsGTM",
+          "value": "{\"test-ab\":{\"value\":\"B\"}}"
+        },
+        {
+          "name": "texTradingLogSendQueue",
+          "value": "[{\"event_name\":\"trading_engine\",\"event_type\":\"service\",\"user_id\":\"7d3610ac-5079-49e2-9c56-26ba6211b9f0\",\"account\":\"409944772\",\"client_time_utc\":\"2026-12-28 22:34:42.641\",\"server_time_utc\":\"2026-12-28 22:34:42.371\",\"message\":\"trading engine: boot_timeline end=complete wasHidden=false navigationType=navigate htmlLoadedMs=1636 bootstrapMs=2885 engineLoadStartedMs=4427 profileLoadedMs=3220 accountsPrefetchedMs=3564 featureFlagsLoadedMs=5230 appStartedMs=5242 accountsLoadedMs=5244 tradingHostsPublishedMs=5309 engineLoadedMs=5604 engineStartRequestedMs=5314 engineRunningMs=5694 tradingConnectingMs=5697 hostsProbedMs=6423 tradingConnectedMs=6990 tradingReadyMs=6974 terminalShownMs=7690 accountInfoLoadedMs=9365 instrumentsLoadedMs=9411 ordersLoadedMs=7856 pendingsLoadedMs=7836 chartCreatedMs=11681 chartReadyMs=15339 engineVersion=3.0.3\",\"platform\":\"Web_desktop\",\"level\":6,\"device\":\"windows\",\"app_version\":\"6.21.2\",\"event_properties\":{\"step\":\"boot_timeline\",\"end\":\"complete\",\"wasHidden\":false,\"navigationType\":\"navigate\",\"htmlLoadedMs\":1636,\"bootstrapMs\":2885,\"engineLoadStartedMs\":4427,\"profileLoadedMs\":3220,\"accountsPrefetchedMs\":3564,\"featureFlagsLoadedMs\":5230,\"appStartedMs\":5242,\"accountsLoadedMs\":5244,\"tradingHostsPublishedMs\":5309,\"engineLoadedMs\":5604,\"engineStartRequestedMs\":5314,\"engineRunningMs\":5694,\"tradingConnectingMs\":5697,\"hostsProbedMs\":6423,\"tradingConnectedMs\":6990,\"tradingReadyMs\":6974,\"terminalShownMs\":7690,\"accountInfoLoadedMs\":9365,\"instrumentsLoadedMs\":9411,\"ordersLoadedMs\":7856,\"pendingsLoadedMs\":7836,\"chartCreatedMs\":11681,\"chartReadyMs\":15339,\"engineVersion\":\"3.0.3\"}}]"
+        },
+        {
+          "name": "_vid_t",
+          "value": "NFyNvd1lx8tNERtw4si2gaaOg7u9qUHLC3V8eqqc4qLakpSn+F67nNF4m9AJTunQkncxVIg4yL9MRg=="
+        },
+        {
+          "name": "loglevel:chart-share-button",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:apiEngine",
+          "value": "DEBUG"
+        },
+        {
+          "name": "loglevel:TabSwitchController",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:useTVTimezoneSubscription",
+          "value": "ERROR"
+        },
+        {
+          "name": "i18nextLng",
+          "value": "pt"
+        },
+        {
+          "name": "telegraf_queue_6636480670850919",
+          "value": "[]"
+        },
+        {
+          "name": "telegraf_queue",
+          "value": "{\"2221350353088513\":[],\"4925975838989723\":[],\"3253966932755354\":[]}"
+        },
+        {
+          "name": "loglevel:AccountsPrefetch",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:TVSaveLoadAdapter",
+          "value": "ERROR"
+        },
+        {
+          "name": "telegraf_queue_6386732103059156",
+          "value": "[]"
+        },
+        {
+          "name": "ab_wtaf-85",
+          "value": "B"
+        },
+        {
+          "name": "loglevel:CustomIndicators",
+          "value": "DEBUG"
+        },
+        {
+          "name": "loglevel:DBStorage",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:serverEvents",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:tradingView",
+          "value": "ERROR"
+        },
+        {
+          "name": "loglevel:TradingHost",
+          "value": "ERROR"
+        },
+        {
+          "name": "last-crosstab-monotonic-timestamp",
+          "value": "1798497281456"
+        },
+        {
+          "name": "loglevel:OrderModify",
+          "value": "ERROR"
+        },
+        {
+          "name": "INFO_DOMAINS",
+          "value": "[{\"type\":\"trader_pa\",\"default\":\"my.exness.com\",\"alternative\":\"my.ex-trading.trade\"},{\"type\":\"helpcenter\",\"default\":\"get.exness.help\",\"alternative\":null},{\"type\":\"payments\",\"default\":\"pp.ekspp.com\",\"alternative\":\"pay.ibex.exchange\"},{\"type\":\"public_web_main\",\"default\":\"www.exness.com\",\"alternative\":\"www.ex-trading.trade\"},{\"type\":\"partnership_web\",\"default\":\"www.exnessaffiliates.com\",\"alternative\":\"www.exaffiliate.com\"},{\"type\":\"partnership_pa\",\"default\":\"my.exnessaffiliates.com\",\"alternative\":\"my.exaffiliate.com\"}]"
+        }
+      ]
+    }
+  ]
+}

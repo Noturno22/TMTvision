@@ -377,10 +377,9 @@ def test_touches_from_auto_zonemap():
     assert c["total"] == len(body["rows"])
     assert c["reject"] + c["break"] + c["none"] == c["total"]
     assert c["buy"] + c["sell"] <= c["total"]
-    # kinds default = so diagonal (comportamento antigo inalterado)
-    assert body["kinds"] == ["diagonal"]
-    assert c["diagonal"] == c["total"]
-    assert c["horizontal"] == 0
+    # default = diagonal + horizontal (Dashboard mostra ambos)
+    assert body["kinds"] == ["diagonal", "horizontal"]
+    assert c["diagonal"] + c["horizontal"] == c["total"]
     assert body["warning"] is None or isinstance(body["warning"], str)
     assert body["fit"] is None or set(body["fit"]) == {
         "slope", "intercept", "maxResid", "nAnchors"}
@@ -388,7 +387,7 @@ def test_touches_from_auto_zonemap():
     assert Path(body["files"]["catalog"]).is_file()
     assert Path(body["files"]["overlay"]).is_file()
     # rows serializaveis: NaN do reaction_atr vira null, nunca "NaN" cru
-    # (virgula/espaco/colon nao existem no alfabeto base64 -> só pode ser JSON)
+    # (virgula/espaco/colon nao existem no alfabeto base64 -> s�� pode ser JSON)
     assert ": NaN" not in t.text
 
 
@@ -484,3 +483,140 @@ def test_touches_without_source_is_400():
     t = _client().post("/api/zonemap/touches", json={})
     assert t.status_code == 400
     assert "zonemapPath" in t.json()["detail"]
+
+
+# ----------------------------------------------------------------------
+# Fix B+C do §12.7 (27/12 — «nenhum toque visível» no Dashboard):
+# (B) CSV default nao cobre time_range.end -> fetch do terminal;
+# (C) cut default = t0 D2-corrigido (anchors+roi), nao start cru.
+# ----------------------------------------------------------------------
+def _push_map_end_beyond_csv(zpath: str, end: str = "2026-12-25T00:00:00Z") -> None:
+    """Empurra `time_range.end` alem do CSV canonico (acaba 20/12 23:00)."""
+    import json
+    from pathlib import Path
+
+    p = Path(zpath)
+    zm = json.loads(p.read_text(encoding="utf-8"))
+    zm["time_range"]["end"] = end
+    p.write_text(json.dumps(zm), encoding="utf-8")
+
+
+def test_touches_default_csv_gap_fetches_terminal(monkeypatch):
+    """B positivo: gap do CSV -> `_fetch_touches_m15` chamado + toques."""
+    from pathlib import Path
+
+    from api.routes import zonemap as zmod
+
+    client = _client()
+    zpath = _auto_zonemap_path(client, start="2026-12-18", end="2026-12-25")
+    _push_map_end_beyond_csv(zpath)
+
+    calls = []
+
+    def fake_fetch(date_from, date_to):
+        calls.append((date_from, date_to))
+        from VisionMap.python.market_data import load_mt5_csv
+
+        df = load_mt5_csv(zmod.DEFAULT_M15)
+        return df[(df.index >= "2026-12-17") & (df.index <= "2026-12-25")]
+
+    monkeypatch.setattr(zmod, "_fetch_touches_m15", fake_fetch)
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "kinds": ["diagonal", "horizontal"]},
+    )
+    assert t.status_code == 200, t.text
+    body = t.json()
+    assert len(calls) == 1, f"fetch deveria ser chamado 1x, chamou {len(calls)}"
+    assert body["m15Source"] == "terminal"
+    assert body["counts"]["total"] > 0
+    assert "terminal indispon" not in (body["warning"] or "")
+    assert Path(body["files"]["catalog"]).is_file()
+
+
+def test_touches_fetch_fails_falls_back_to_csv_with_warning(monkeypatch):
+    """B negativo: fetch falha -> CSV + warning de cobertura (antigo intacto)."""
+    from api.routes import zonemap as zmod
+
+    client = _client()
+    zpath = _auto_zonemap_path(client, start="2026-12-18", end="2026-12-25")
+    _push_map_end_beyond_csv(zpath)
+
+    def boom(date_from, date_to):
+        raise ConnectionError("MT5 init falhou")
+
+    monkeypatch.setattr(zmod, "_fetch_touches_m15", boom)
+    t = client.post("/api/zonemap/touches", json={"zonemapPath": zpath})
+    assert t.status_code == 200, t.text
+    body = t.json()
+    assert body["m15Source"] == "csv"
+    assert body["warning"] and "terminal indispon" in body["warning"]
+    # comportamento antigo preservado: resposta estrutural valida
+    assert body["counts"]["total"] == len(body["rows"])
+
+
+def test_touches_default_cut_uses_d2_corrected_t0():
+    """C: since=None -> cut = t0 dos anchors+roi; since explicito inalterado."""
+    from pathlib import Path
+
+    from VisionMap.python.market_data import load_mt5_csv
+    from api.routes.zonemap import DEFAULT_M15
+
+    client = _client()
+    zpath = _auto_zonemap_path(client, start="2026-12-01", end="2026-12-10")
+    p = Path(zpath)
+    import json
+
+    zm = json.loads(p.read_text(encoding="utf-8"))
+    # start "errado" (bem depois do conteudo) = cut antigo daria 0 barras
+    zm["time_range"]["start"] = "2030-01-01T00:00:00Z"
+    # anchors: x=1 -> 1a barra da janela, x=1245 -> ultima (roi.x0=1)
+    m15 = load_mt5_csv(DEFAULT_M15)
+    win = m15[(m15.index >= "2026-12-01") & (m15.index < "2026-12-10")]
+    assert len(win) >= 2
+    zm["time_anchors"] = [
+        [1, win.index[0].isoformat()],
+        [1245, win.index[-1].isoformat()],
+    ]
+    zm["time_anchors_bar_shift"] = 0
+    p.write_text(json.dumps(zm), encoding="utf-8")
+
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "kinds": ["diagonal", "horizontal"]},
+    )
+    assert t.status_code == 200, t.text
+    body = t.json()
+    # cut corrigido: NAO caiu no 2030 (daria "sem barras" + rows=[])
+    assert not (body["warning"] and "sem barras" in body["warning"])
+    assert body["counts"]["total"] > 0
+
+    # since explicito continua mandando (inalterado pelo fix C)
+    t2 = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "since": "2030-01-01",
+              "kinds": ["diagonal", "horizontal"]},
+    )
+    assert t2.status_code == 200, t2.text
+    b2 = t2.json()
+    assert b2["rows"] == []
+    assert b2["warning"] and "sem barras" in b2["warning"]
+
+
+def test_touches_explicit_m15_never_fetches(monkeypatch):
+    """m15 explicito = default_csv False -> fetch do terminal nunca dispara."""
+    from api.routes import zonemap as zmod
+
+    def boom(date_from, date_to):
+        raise AssertionError("fetch nao deve ser chamado com m15 explicito")
+
+    monkeypatch.setattr(zmod, "_fetch_touches_m15", boom)
+    client = _client()
+    zpath = _auto_zonemap_path(client, start="2026-12-18", end="2026-12-25")
+    _push_map_end_beyond_csv(zpath)  # gap existiria, mas m15 explicito
+    t = client.post(
+        "/api/zonemap/touches",
+        json={"zonemapPath": zpath, "m15": "dataset/XAUUSD_M15.csv"},
+    )
+    assert t.status_code == 200, t.text
+    assert t.json()["m15Source"] == "csv"

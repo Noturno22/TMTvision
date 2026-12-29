@@ -27,6 +27,15 @@ curto p/ MAX_PATH). `kinds` escolhe diagonal/horizontal (default
 toques + warning (nunca erro); zonemap reprovado = warning + 0 toques; sem
 fit = warning de fallback de relogio.
 
+Fix B+C (HANDOFF §12.7, 27/12 — «nenhum toque visível»): (B) quando o
+`m15` e o default (`req.m15 is None`) e o CSV nao cobre `time_range.end`,
+a rota busca M15 fresco do terminal via `_fetch_touches_m15`
+(`Mt5BarsProvider.m15_range`, symbol XAUUSDm) e mergeia com o CSV;
+fetch falha -> mantem CSV + warning `terminal indisponível`. (C) cut
+default (`since=None`) = t0 D2-corrigido do `build_source(...).t0`
+(anchors+roi) em vez de `time_range.start` cru; `since` explicito =
+inalterado. Resposta ganha `m15Source` (`csv`|`terminal`).
+
 Progresso REAL: `extract_zones` e `build_auto_zonemap` aceitam um callback
 `progress(pct, stage)` chamado nas etapas reais do calculo (inclusive o
 loop interno de `detect_diagonals`); a API publica esses avancos em
@@ -124,17 +133,17 @@ class TouchesRequest(BaseModel):
     kinds: list[str] | None = Field(
         default=None,
         description="tipos de linha a auditar: diagonal e/ou horizontal "
-                    "(default: [diagonal] = comportamento antigo)")
+                    "(default: [diagonal, horizontal])")
 
 
 #: kinds aceitos em `TouchesRequest.kinds` (espelho de touch_audit.TOUCH_KINDS;
-#: None -> default ["diagonal"]; vazio/invalido = 422).
+#: None -> default ["diagonal", "horizontal"]; vazio/invalido = 422).
 _TOUCH_KINDS = ("diagonal", "horizontal")
 
 
 def _resolve_kinds(kinds: list[str] | None) -> list[str]:
-    """Normaliza `kinds` da rota: None -> ["diagonal"]; vazio/invalido = 422."""
-    out = list(kinds) if kinds is not None else ["diagonal"]
+    """Normaliza `kinds` da rota: None -> ["diagonal", "horizontal"]; vazio/invalido = 422."""
+    out = list(kinds) if kinds is not None else ["diagonal", "horizontal"]
     if not out:
         raise HTTPException(
             status_code=422, detail="kinds precisa ter ao menos um tipo")
@@ -288,6 +297,27 @@ def _resolve_m15(m15: str | None) -> Path:
     if not p.is_file():
         raise HTTPException(status_code=404, detail=f"CSV M15 nao encontrado: {p}")
     return p
+
+
+def _naive_ts(value) -> "pd.Timestamp":
+    """Timestamp do JSON (Z/offset) -> naive, casando com o index das barras."""
+    import pandas as pd
+
+    ts = pd.Timestamp(value)
+    return ts.tz_localize(None) if ts.tzinfo is not None else ts
+
+
+def _fetch_touches_m15(date_from, date_to):
+    """M15 do terminal MT5 na janela `[date_from, date_to]` (HANDOFF §12.7 B).
+
+    Helper isolado para monkeypatch nos testes — testes NUNCA chamam
+    `mt5.initialize` (fixtures usam mapas cobertos pelo CSV e nao disparam
+    este caminho). Symbol XAUUSDm (precedente `fetch_m15_window`/D53);
+    sem CSV fallback no provider -> falha vira warning na rota.
+    """
+    from VisionMap.python.live_features import Mt5BarsProvider
+
+    return Mt5BarsProvider().m15_range("XAUUSDm", date_from, date_to)
 
 
 # ----------------------------------------------------------------------
@@ -557,8 +587,13 @@ def _touch_background(zm: dict, run_dir: Path):
 
 
 def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
-                 warmup: int, n_label: int, kinds: list[str]) -> dict[str, Any]:
-    """Varre toques nas linhas de `kinds` do zonemap -> catalogo + overlay (sync)."""
+                 warmup: int, n_label: int, kinds: list[str],
+                 default_csv: bool = False) -> dict[str, Any]:
+    """Varre toques nas linhas de `kinds` do zonemap -> catalogo + overlay (sync).
+
+    `default_csv=True` (req.m15 None) arma o fix B do §12.7: se o CSV nao
+    cobre `time_range.end`, busca M15 fresco do terminal antes do recorte.
+    """
     import cv2
     import pandas as pd
 
@@ -576,16 +611,50 @@ def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
         warnings.append(
             "zonemap reprovado (validation.passed=false) — 0 zonas ativas, 0 toques")
 
+    tr = zm.get("time_range") or {}
     m15 = load_mt5_csv(csv_path)
-    cut_str = since or (zm.get("time_range") or {}).get("start")
-    if cut_str:
+    m15_source = "csv"
+
+    # (B) CSV default nao cobre o fim do mapa -> M15 fresco do terminal
+    # (§12.7): canonico acaba 20/12 e mapas 17->25/12 ficavam sem fit/toques.
+    # Fetch falha/vazio -> mantem CSV + warning (comportamento antigo).
+    if default_csv and tr.get("end"):
+        end_ts = _naive_ts(tr["end"])
+        if len(m15) == 0 or m15.index[-1] < end_ts:
+            try:
+                if tr.get("start"):
+                    start_ts = _naive_ts(tr["start"])
+                elif len(m15):
+                    start_ts = m15.index[0]
+                else:
+                    start_ts = pd.Timestamp.now() - pd.Timedelta(days=7)
+                fetched = _fetch_touches_m15(
+                    start_ts - pd.Timedelta(days=2),
+                    pd.Timestamp.now() + pd.Timedelta(days=1))
+                if fetched is None or len(fetched) == 0:
+                    raise ConnectionError("fetch M15 do terminal vazio")
+                m15 = pd.concat([m15, fetched])
+                m15 = m15[~m15.index.duplicated(keep="last")].sort_index()
+                m15_source = "terminal"
+            except Exception:  # noqa: BLE001 - qualquer falha = CSV + warning
+                warnings.append(
+                    "terminal indisponível - toques podem faltar")
+
+    # (C) cut: `since` explicito = inalterado; default = t0 D2-corrigido via
+    # probe build_source (anchors+roi, zone_sources:137); sem anchors cai no
+    # time_range.start (comportamento antigo). Probe no frame INTEIRO (o fit
+    # precisa de todas as ancoras) — 2o build so no path default (ms).
+    if since:
         try:
-            cut = pd.Timestamp(cut_str)
+            cut = pd.Timestamp(since)
         except (ValueError, TypeError) as exc:
             raise HTTPException(status_code=422,
-                                detail=f"since invalido: {cut_str}") from exc
+                                detail=f"since invalido: {since}") from exc
         if cut.tzinfo is not None:
             cut = cut.tz_localize(None)  # convencao do repo: index naive
+    else:
+        cut = build_source(str(zonemap_path), m15).t0
+    if cut is not None:
         m15 = m15[m15.index >= cut]
     if len(m15) == 0:
         warnings.append("janela sem barras no CSV — 0 toques")
@@ -649,6 +718,7 @@ def _run_touches(zonemap_path: Path, csv_path: Path, since: str | None,
         }),
         "overlay": f"data:image/png;base64,{b64}",
         "warning": "; ".join(warnings) if warnings else None,
+        "m15Source": m15_source,
         "files": {"zonemap": str(zonemap_path), "catalog": str(catalog_path),
                   "overlay": str(overlay_path)},
     }
@@ -663,5 +733,8 @@ async def post_touches(req: TouchesRequest):
     kinds = _resolve_kinds(req.kinds)
     zonemap_path = _resolve_touch_zonemap(req)
     csv_path = _resolve_m15(req.m15)
+    # fix B (§12.7): so o CSV default dispara o fetch do terminal
+    default_csv = req.m15 is None
     return await asyncio.to_thread(_run_touches, zonemap_path, csv_path,
-                                   req.since, req.warmup, req.nLabel, kinds)
+                                   req.since, req.warmup, req.nLabel, kinds,
+                                   default_csv)

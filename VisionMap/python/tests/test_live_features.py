@@ -11,6 +11,7 @@ import pytest
 
 from VisionMap.python.feature_builder import FEATURE_COLUMNS
 from VisionMap.python.live_features import (
+    M15_MIN_BARS,
     LiveFeatureService,
     Mt5BarsProvider,
     StaticBarsProvider,
@@ -264,7 +265,11 @@ def test_service_never_returns_null_feature_columns(env):
 #-- cache de frames (live_features._fetch_frames) ----------------------------
 
 class _CountingProvider:
-    """Provider que conta chamadas de m15 (h1 acompanha na mesma taxa)."""
+    """Provider que conta chamadas de m15 (h1 acompanha na mesma taxa).
+
+    Repassa os 3 `*_range` (janela ancorada F2 §6): `m15_range` conta em
+    `m15_calls` — os testes de cache contam por ali.
+    """
 
     def __init__(self, inner):
         self._inner = inner
@@ -279,6 +284,16 @@ class _CountingProvider:
 
     def m5(self, symbol, count):
         return self._inner.m5(symbol, count)
+
+    def m15_range(self, symbol, date_from, date_to):
+        self.m15_calls += 1
+        return self._inner.m15_range(symbol, date_from, date_to)
+
+    def h1_range(self, symbol, date_from, date_to):
+        return self._inner.h1_range(symbol, date_from, date_to)
+
+    def m5_range(self, symbol, date_from, date_to):
+        return self._inner.m5_range(symbol, date_from, date_to)
 
 
 def _service_with_counter(env, **kwargs):
@@ -362,3 +377,137 @@ def test_mt5_csv_fallback_rejects_other_symbol(tmp_path, monkeypatch):
     assert len(provider.m15("XAUUSDm", 150)) >= 150
     with pytest.raises(ConnectionError):
         provider.m15("EURUSDm", 150)
+
+
+#-- janela ancorada em bar_time (F2 §6 / D1–D6 do HANDOFF-F2-CORRECAO) -------
+
+def _rows_equal(a: list[dict], b: list[dict]) -> None:
+    """Igualdade EXATA entre duas listas de linhas de `score_rows`."""
+    assert len(a) == len(b)
+    for ra, rb in zip(a, b):
+        assert ra["zone_id"] == rb["zone_id"]
+        assert ra["bar_index"] == rb["bar_index"]
+        for col in FEATURE_COLUMNS:
+            x, y = ra["features"][col], rb["features"][col]
+            if isinstance(x, float) and isinstance(y, float) \
+                    and math.isnan(x) and math.isnan(y):
+                continue
+            assert x == y, f"{ra['zone_id']}.{col}: {x!r} != {y!r}"
+
+
+def test_T1_frame_purity_same_bar_time_across_clocks(env):
+    """T1 — pureza: mesmo `bar_time` com relógios diferentes => idêntico.
+
+    Serviço A = dados completos (tester: a janela vai até o eod, com barras
+    DEPOIS de `bar_time`); serviço B = dados truncados no relógio de
+    `bar_time` (vivo na hora). `score_rows` devolve linhas bit-idênticas —
+    prova que a causalidade do builder (features ≤ i) mantém o frame puro.
+    """
+    m15, h1 = env["m15"], env["h1"]
+    bar_time = m15.index[120]
+
+    svc_a = LiveFeatureService(
+        env["zm_path"], StaticBarsProvider(m15, h1), max_dist_atr=6.0)
+    m15_b = m15[m15.index < bar_time]
+    h1_b = h1[h1.index < bar_time + pd.Timedelta(hours=1)]
+    svc_b = LiveFeatureService(
+        env["zm_path"], StaticBarsProvider(m15_b, h1_b), max_dist_atr=6.0)
+
+    rows_a = svc_a.score_rows(symbol="X", bar_time=bar_time)
+    rows_b = svc_b.score_rows(symbol="X", bar_time=bar_time)
+    assert rows_a, "servico A (tester) sem linhas"
+    assert rows_b, "servico B (vivo truncado) sem linhas"
+    _rows_equal(rows_a, rows_b)
+
+
+def test_T2_reanchor_never_serves_tail_after_prewarm(env):
+    """T2 — reancoragem: a cauda do prewarm cobre `bar_time` (last ≥
+    bar_time) mas `anchors=None` ≠ âncora => NÃO serve: refaz via
+    `m15_range` e devolve as mesmas features de um serviço sem prewarm."""
+    svc, counting = _service_with_counter(env)
+    bar_time = env["m15"].index[120]
+
+    assert svc.prewarm(symbol="X")              # cauda em cache (count)
+    rows_pre = svc.score_rows(symbol="X", bar_time=bar_time)
+    assert rows_pre
+    assert counting.m15_calls == 2              # cauda 1 + range ancorado 1
+
+    fresh = LiveFeatureService(
+        env["zm_path"], env["provider"], max_dist_atr=6.0)
+    rows_fresh = fresh.score_rows(symbol="X", bar_time=bar_time)
+    assert rows_fresh
+    _rows_equal(rows_pre, rows_fresh)
+
+
+def test_T3_anchor_stable_within_day(env):
+    """T3 — estável no dia: 2 `bar_time`s do mesmo dia => âncoras iguais =>
+    1 fetch (hit) e primeiro elemento do frame idêntico; dia seguinte =>
+    âncoras diferentes => refetch."""
+    svc, counting = _service_with_counter(env)
+    m15 = env["m15"]
+    day2 = [t for t in m15.index
+            if t.normalize() == pd.Timestamp("2026-06-02")]
+    day3 = [t for t in m15.index
+            if t.normalize() == pd.Timestamp("2026-06-03")]
+    assert len(day2) >= 4 and day3, "fixture sem barras nos dias 2/3"
+
+    b1 = day2[0]                               # 00:00 do dia 2
+    b2 = day2[len(day2) // 2]                  # meio do dia 2
+    assert svc.score_rows(symbol="X", bar_time=b1) is not None
+    first_same_day = svc._frames["X"][2].index[0]
+    assert svc.score_rows(symbol="X", bar_time=b2) is not None
+    assert counting.m15_calls == 1             # mesmo dia => hit
+    assert svc._frames["X"][2].index[0] == first_same_day
+
+    assert svc.score_rows(symbol="X", bar_time=day3[0]) is not None
+    assert counting.m15_calls == 2             # dia seguinte => refetch
+
+
+def test_T4_mt5_range_csv_parity(tmp_path: Path, monkeypatch):
+    """T4 — paridade CSV: live fora do ar => `m15_range` devolve exatamente
+    o slice `[from, to)` do MESMO CSV (mesmo corte do live); janela <
+    `M15_MIN_BARS` re-lança a exceção do live; proveniência vira `csv`."""
+    m15 = _m15(n=400, seed=3, start="2026-06-01")
+    csv = tmp_path / "XAUUSD_M15.csv"
+    pd.DataFrame({
+        "date": m15.index.strftime("%Y.%m.%d"),
+        "time": m15.index.strftime("%H:%M"),
+        "open": m15["open"].to_numpy(),
+        "high": m15["high"].to_numpy(),
+        "low": m15["low"].to_numpy(),
+        "close": m15["close"].to_numpy(),
+        "volume": m15["volume"].to_numpy().astype(int),
+    }).to_csv(csv, index=False)
+
+    class _StubApi:
+        TIMEFRAME_M15 = 15
+        TIMEFRAME_H1 = 60
+        TIMEFRAME_M5 = 5
+
+        @staticmethod
+        def symbol_info(symbol):
+            return None
+
+        @staticmethod
+        def last_error():
+            return (0, "ok")
+
+    # stub do _api (evita init do MT5 no teste) + live derrubado
+    monkeypatch.setattr(Mt5BarsProvider, "_api", lambda self: _StubApi())
+
+    def _down(self, symbol, timeframe, date_from, date_to):
+        raise ConnectionError("terminal fora do ar")
+
+    monkeypatch.setattr(Mt5BarsProvider, "_fetch_range", _down)
+
+    prov = Mt5BarsProvider(csv_m15=csv)
+    lo, hi = m15.index[50], m15.index[250]
+    got = prov.m15_range("X", lo, hi)
+    exp = m15[(m15.index >= lo) & (m15.index < hi)]
+    assert list(got.index) == list(exp.index)
+    assert len(got) == 200 and len(got) >= M15_MIN_BARS
+    assert prov.provenance["m15"] == "csv"
+
+    # janela curta (< M15_MIN_BARS) => re-lança a exceção do live
+    with pytest.raises(ConnectionError):
+        prov.m15_range("X", lo, lo + pd.Timedelta(minutes=15 * 5))

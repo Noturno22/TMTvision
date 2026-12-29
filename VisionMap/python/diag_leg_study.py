@@ -37,11 +37,14 @@ from VisionMap.python.zone_sources import build_source
 from VisionMap.python.zone_walker import _load_ohlcv
 
 COLUMNS = [
-    "timestamp", "bar_index", "zone_id", "label", "direcao", "conf_score",
+    "timestamp", "bar_index", "zone_id", "zone_kind", "label", "direcao", "conf_score",
     "rsi_ok", "fvd_ok", "poc_ok", "sweep_ok", "horizon", "mfe_atr", "mae_atr",
     "ret_atr", "mfe_bar", "mae_bar",
     "angle_deg", "price_rising", "ratio",
     "tt_target_bars", "tt_stop_bars", "outcome_96",
+    # causal next-line geometry (Fase 1 plano 2026-12-28, barra i / zones_at(i))
+    "dist_entry_atr", "next_diag_id", "next_diag_dist_atr", "next_diag_price_at_i",
+    "next_horiz_id", "next_horiz_dist_atr", "next_horiz_price_at_i",
 ]
 
 #: horizonte do first-touch: espelho do MAX_HOLD_BARS do backtest (96)
@@ -126,6 +129,29 @@ def _first_touch(close: np.ndarray, high: np.ndarray, low: np.ndarray,
             "outcome_96": outcome}
 
 
+def _next_line(zones, i: int, entry: float, direction: int, kind: str) -> dict:
+    """Proxima linha de `kind` a frente de `entry` na direcao do trade (causal).
+
+    Usa `zones_at(i)` (zonemap valido na barra i) e `z.price_at(i)` �?" sem
+    pivô futuro. Distancia em preco (nao-ATR; o chamador normaliza por ATR_i).
+    Retorna ids/precos vazios quando nao ha linha a frente (ex.: topo sem diag).
+    """
+    best = None  # (dist, zid, pz)
+    for z in zones:
+        if getattr(z, "kind", "") != kind:
+            continue
+        pz = float(z.price_at(i))
+        dist = direction * (pz - entry)
+        if dist <= 0:
+            continue
+        cand = (dist, str(z.id), pz)
+        if best is None or cand[0] < best[0]:
+            best = cand
+    if best is None:
+        return {"id": "", "dist": "", "price": ""}
+    return {"id": best[1], "dist": float(best[0]), "price": float(best[2])}
+
+
 def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40) -> list[dict]:
     source = build_source(zonemap, m15)
     atr = atr_series(m15, 14).to_numpy(float)
@@ -138,18 +164,32 @@ def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40) -> list[dict]
         direction = _direcao(t["label"], side)
         conf = confluence_score(builder, atr, i, direction if direction else 1)
         m = _leg_metrics(close, high, low, atr, i, direction, horizon)
-        # first-touch (§5.1): alvo/stop p50 da célula (mesma spec do D38)
+        # first-touch (��5.1): alvo/stop p50 da cǸlula (mesma spec do D38)
         direcao = ("buy" if direction > 0
                    else ("sell" if direction < 0 else "none"))
         spec = exit_for(direcao, int(conf["conf_score"]), "p50")
+        atr_i = float(atr[i])
         if spec is None:
             ft = {"tt_target_bars": "", "tt_stop_bars": "", "outcome_96": ""}
         else:
             ft = _first_touch(close, high, low, i, direction,
-                              spec.target_atr, spec.stop_atr, float(atr[i]))
+                              spec.target_atr, spec.stop_atr, atr_i)
+        entry = float(close[i])
+        # geometria causal da proxima linha (Fase 1 plano 2026-12-28)
+        zones = source.zones_at(i)
+        if direction == 0:
+            nd = nh = {"id": "", "dist": "", "price": ""}
+        else:
+            nd = _next_line(zones, i, entry, direction, "diagonal")
+            nh = _next_line(zones, i, entry, direction, "horizontal")
+        dist_entry_atr = ((entry - float(t["zone_price"])) / atr_i
+                          if (atr_i > 0 and np.isfinite(atr_i)) else "")
+        nd_atr = (nd["dist"] / atr_i) if (nd["dist"] != "" and atr_i > 0) else ""
+        nh_atr = (nh["dist"] / atr_i) if (nh["dist"] != "" and atr_i > 0) else ""
         rows.append({
             "timestamp": t["timestamp"], "bar_index": i,
-            "zone_id": t["zone_id"], "label": t["label"],
+            "zone_id": t["zone_id"], "zone_kind": t.get("zone_kind", ""),
+            "label": t["label"],
             "direcao": direcao,
             "conf_score": conf["conf_score"],
             "rsi_ok": conf["rsi_ok"], "fvd_ok": conf["fvd_ok"],
@@ -159,6 +199,11 @@ def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40) -> list[dict]
             "ratio": t.get("ratio", ""),
             **m,
             **ft,
+            "dist_entry_atr": dist_entry_atr,
+            "next_diag_id": nd["id"], "next_diag_dist_atr": nd_atr,
+            "next_diag_price_at_i": nd["price"],
+            "next_horiz_id": nh["id"], "next_horiz_dist_atr": nh_atr,
+            "next_horiz_price_at_i": nh["price"],
         })
     return rows
 

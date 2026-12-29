@@ -10,7 +10,7 @@
 
 | # | Item | Status |
 |---|---|---|
-| 1 | OOS StopsGuard Fase 1 (oos1a + oos1b) → D53+ | **INCOMPLETO** — 1a rodou mas **0 trades** (bridge WinError 5); 1b **não rodou**; D53 **não escrito** |
+| 1 | OOS StopsGuard Fase 1 (oos1a + oos1b) → D53+ | **1a RODADA #2 = INVÁLIDA (0 trades)** — bridge ENTREGOU (RES 200, seq 276/276); causa raiz = janela 21–24/12 sem zonas/sinal no modelo (decisions:[] signal:null em todas as barras); 67 WinError5 (~10%, race leitura EA, recuperado); **guard ai_drift BLOCK** novo; 1b **não rodou** (protocolo §4.6); D53 **não escrito**. Ver **§4.7** (re-run) / **§4.9** (diag. #2) |
 | 2 | HFT sem dono — ler handoff + designar | **FEITO (designação)** — handoff lido; 5 passos Fase 2 mapeados; **assumidor = stream B (Fortuna)**, fallback A após OOS |
 | 3 | Dashboard prioridade = build React hoje | **FEITO** — `npm run build` VERDE |
 | 4 | Solução CSV 300 MB | **FEITO (local)** — archive 331 MB + restore HEAD 1,2 MB + linha no `.gitignore` (aviso STREAM no dica; commit pendente) |
@@ -277,6 +277,65 @@ Ambos espelham os 160 inputs do marco (diff só janela/símbolo/report).
   Pré-requisito para reabrir 1b = zonemap + dataset EURUSD (produto/dados).
 - Suítes: `VisionMap/python/tests` **407 passed**,
   `PythonAI/tests` **375 passed, 1 skipped**.
+### 4.9 Execução da §4.6 (2026-12-25 ~01:15–02:10) — 1a inválida; diagnóstico
+
+> Nota do merge 2026-12-28: secao escrita na janela de 2026-12-25; anexada aqui como 4.9 porque 4.7/4.8 ja estavam ocupadas pelas execucoes de 2026-12-28 (cronologicamente esta sec vem ANTES da 4.7).
+**Feito (etapas 1–4 da §4.6):**
+1. Commit do estado congelado: `a248196` `[VISIONMAP]` (stage §5:
+   `.gitignore`, `dica.txt`, README CEO, este handoff) — pushado via sync.
+2. `terminal64` morto; pythons 14972/17412 mortos; API normalizada para
+   **1 instância uvicorn** (venv = redirector pai + filho system LISTEN —
+   os «2 processos» são UMA instância; `/ai/guard`=200).
+3. **Receita de launch corrigida:** `/config <ini>` (espaço) foi
+   **ignorado** (CommandLine correto, sem linha «launched with» no log,
+   GUI abria sem tester — pitfall do dica 605). O que funciona é a forma
+   **colon** `terminal64.exe /config:<ini>` — usar
+   `%TEMP%\opencode\run_tester.ps1 -Ini <path>` (mata GUI → launch →
+   espera; saída detached via WPI/`Invoke-CimMethod Win32_Process` para o
+   timeout da ferramenta não matar o run).
+4. Run 1a #2: **01:47:06 → 01:47:47** (38,6 s, 276 barras M15,
+   `automatic testing started/finished`). Relatório fresco
+   `oos1a_xau_floor0.htm` 79.882 bytes (= run zero-trade), balance
+   1000,00 → **0 trades = critério §4.6.4 (trades>0) FALHOU**.
+
+**Diagnóstico F1.5 + causa raiz (§4.6.3 «se voltar WinError 5»):**
+- **Bridge ENTREGOU:** REQ final `requestId …-276`,
+  `bar_time=2026-12-23T23:45` (score pedido em **cada barra**, 276/276);
+  RES `httpStatus:200`, requestId correspondente, `latency_ms:22,5`.
+- **67 `poll failed` WinError5 (~10% dos evals):** race inerente — o EA
+  faz `FileOpen/FileClose` a cada 10 ms em `ReadScoreFileText`
+  (`PythonBridgeAI.mqh:40`) enquanto o bridge faz `os.replace`; retry de
+  50 ms do `_score_bridge_loop` recupera **dentro do timeout de 1000 ms
+  do EA**. Teoria «duas instâncias brigando» (§4.4) **desprovada** para
+  este run (1 uvicorn). Não é o bloqueio — mas é o F1.5 residual
+  (r4: 11 requests >1000 ms; aqui: recuperados).
+- **Causa raiz dos 0 trades:** o modelo devolveu
+  **`decisions:[]` e `signal:null` em todas as 276 barras** da janela
+  21–24/12 — nenhum candidato VisionMap R1 nasceu (FileLogger
+  `MT5Robot_2026-12-21-csv` = só header, 0 eventos; 0 linhas `[AI]
+  APPROVE/REJECT` no agent). Janela de Natal **sem zonas/sinal no frame**.
+- **Anomalia aberta:** `atr14=449` no score request (normal ≈6) mas o
+  **histórico do servidor está limpo** (MT5 python `copy_rates_range`
+  21–24/12: n=355, ATR14 5,7–6,7, 0 barras com range>50) → suspeita de
+  barra gerada/cache do tester com artefato (investigar se re-tentar a
+  janela).
+- **NOVO bloqueio:** `/ai/guard` = `blocked:true reason:ai_drift`
+  (hit_rate 0,58 < floor 0,736; age 7,5 d; overdue 39). Nenhum comando
+  `pauseAI` pendente nos dirs Files (verificado), mas o resolve-loop
+  (60 s) pode gravá-lo → próximo run iniciaria pausado (sem ScoreSetup →
+  sem sinal). **Decisão D53+** (retrain / resume / aceitar).
+
+**Não executado:** run 1b (§4.6.5 — parada obrigatória da §4.6.3);
+D53+ (§4.6.6 — run inválida, sem veredito); recompilação (§4.6.7 —
+respeitada, ex5 `719C59A3` intacto).
+
+**Estado p/ retomada:** API uvicorn única viva em 127.0.0.1:8000;
+`terminal64` fechado (ShutdownTerminal=1); nenhum teste pesado rodando.
+**Decisão pendente do usuário:** (a) janela OOS nova (21–24/12 = Natal
+sem zonas — ex.: dias úteis normais ainda não usados em OOS, ou 1b
+EURUSD nov/2026 que é janela normal), (b) investigar `decisions:[]`/
+ATR449 na janela, (c) tratar guard ai_drift antes de qualquer run
+novo. Nada commitado nesta etapa (só `a248196` do estado congelado).
 
 ---
 

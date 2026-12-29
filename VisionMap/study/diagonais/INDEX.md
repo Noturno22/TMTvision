@@ -70,6 +70,30 @@ Medição do desenho em distribuição de entrada (mesmo fluxo da Fase 4):
 | `touch_catalog_estudo_reacao.csv` | 26 toques em 8 diagonais (D0=3 D1=8 D3=4 D4=3 D5=2 D6=2 D8=2 D9=2): REJECT 15 (57.7%) / BREAK 10 (38.5%) / NONE 1, BUY 16 / SELL 9, latência média 8.4 barras (mediana 5), `reaction_atr` (REJECT mediana 3.94 ATR). |
 | `overlays/touch_overlay_estudo_reacao.png` | Mesma imagem com marcadores **na ponta do wick** (§3.4 do handoff: `bar_shift=4`, relógio da imagem 1h atrás do broker): cheio=REJECT, X=BREAK, vazado=NONE; cor=direção; fit x por bar_index **resid 0.31px (6 âncoras)**; 26/26 dentro do ROI. |
 | `legs_estudo_reacao.csv` | Pernas de 40 barras após o toque (MFE/MAE/ret em ATR + first-touch `outcome_96`): target 17 × stop 8; REJECT 13 target/2 stop, BREAK 4 target/6 stop; `ret_atr` médio +2.77 nos target, −0.45 nos stop. |
+| `overlays/trades_trace_estudo_reacao.png` | Traçado da direção antiga (`direcao` mecânica com `label`, **sem** LTA/LTB): 25 trades, entrada `close[i]` → saída 96b (D37 p50). |
+| `overlays/trades_trace_estudo_reacao_LTA_LTB.png` | Traçado só do quadrante LTA/LTB (14 entradas: LTA+`acima` BUY / LTB+`abaixo` SELL). |
+| `overlays/trades_trace_estudo_reacao_COMBINADO.png` | Traçado da **regra causal combinada** D55 (quadrante LTA/LTB + rompimento filtrado por RSI+POC fora dele): **19 entradas**, linha entrada→saída (p50 D37, `+10.14R` net no estudo). |
+
+**Aprendizado de direção + padrão PNG (usuário, 2026-12-28 — D55 em
+`DECISIONS.md`):**
+1. **Todo PNG de teste passa a ter traçado da trade** (entrada → linha até a
+   saída, verde win / vermelho loss — `trade_overlay.write_trades_overlay`).
+2. **`direcao` antiga usa `label` (lookahead)** e ignora LTA/LTB: não é
+   direção causal de entrada. Comparar sempre contra baseline causal e
+   medir direção com barreiras **simétricas** (alvo=stop em ATR), pois
+   `exit_for` usa alvo/stop diferentes p/ buy e sell.
+3. **Regra LTA/LTB + RSI/POC (causal, testada em 26 + 143 = 169 toques):**
+   - Quadrante preferencial (`LTA+lado=acima` BUY / `LTB+lado=abaixo` SELL,
+     fora skip): **65.7% (65/99)** de acerto direcional a 2 ATR vs **56.2%**
+     da aproximação pura (minmap sozinho: **63.5% vs 51.7%**).
+   - Rompimento com **RSI momentum a favor (`>=50` buy / `<=50` sell) + POC
+     atrás do preço** (POC abaixo p/ buy, acima p/ sell): **71.6% (n=74)** vs
+     **56.2% (n=169)** sem filtro (3 ATR: **77.0% vs 58.9%**); minmap
+     **69.2% vs 51.7%** (2 ATR) e **76.9% vs 56.6%** (3 ATR) — segurou nos 2 mapas.
+   - **Combinada** (quadrante direto; fora só rompimento com RSI+POC): direção
+     **78.9%** (19/26 entradas, 2 ATR) no estudo e **62.6%** (99/143 entradas)
+     no minmap; D37 p50 **+77.69R** (99 trades) vs **+65.88R** (141 trades)
+     da aproximação pura (mean **+0.80R vs +0.47R**).
 
 Fonte: `python -m VisionMap.python.touch_audit` / `diag_leg_study` sobre
 `zones/zonemap_estudo_reacao.json` + CSV M15 da janela (dataset canônico

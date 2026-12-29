@@ -114,8 +114,9 @@ def _price_scale(price_min: float, price_max: float, roi: dict) -> dict:
     pad = span * 0.02
     pmin = price_min - pad
     pmax = price_max + pad
-    a = (y_top - y_bottom) / (pmax - pmin)  # negativo (preco sobe -> y desce)
-    b = y_top - a * pmax
+    # convencao canonica (axis_calibration/zone_sources): price = a*y + b
+    a = (pmin - pmax) / (y_bottom - y_top)  # negativo (preco sobe -> y desce)
+    b = pmax - a * y_top
     step = _nice_step(span)
     return {
         "min": round(pmin, 4),
@@ -174,7 +175,9 @@ def _time_scale(index: pd.DatetimeIndex, roi: dict) -> dict:
 
 
 def _y_of(price: float, ps: dict) -> float:
-    return float(ps["a"]) * float(price) + float(ps["b"])
+    a = float(ps["a"])
+    b = float(ps["b"])
+    return (float(price) - b) / a
 
 
 def _x_of(ts: pd.Timestamp, ts_scale: dict) -> float:

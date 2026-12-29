@@ -169,12 +169,15 @@ tester fixo em 0.200; `InpAIScoreMin=0` (tudo aprova); `InpAITimeoutMs=1000`.
 
 ---
 
-## 6. Plano de correção (NÃO implementado — retomar aqui)
+## 6. Plano de correção (IMPLEMENTADO 2026-12-24/25 — ver §6.7)
 
 **Objetivo:** `features = f(bar_time)` puro — mesmo `bar_time` ⇒ mesmas features
 em qualquer run, qualquer relógio.
 
-Direção escolhida (análise §4.1 feita; implementação pendente):
+Direção escolhida (análise §4.1 feita; **implementação CONCLUÍDA** — design
+detalhado e executado conforme `HANDOFF-F2-CORRECAO-FRAME-20261223.md`
+§2/§3, com desvio registrado lá em D1: fim da janela = eod (`data+1d`,
+corte exclusivo) e não `to=bar_time` literal, p/ manter ~18 fetches/run):
 
 1. **Ancorar o frame em `bar_time`** em `VisionMap/python/live_features.py`
    (`_fetch_frames` / `Mt5BarsProvider`):
@@ -212,6 +215,34 @@ Decisão de produto (se a correção mudar resultados vs marco antigo): tratar c
 **novo marco base** pós-correção — se houver dúvida, abrir entrada nova em
 `VisionMap/DECISIONS.md` (próximo número livre D30+).
 
+### 6.7 Resultado da validação Fase 2 (2026-12-24/25 — CONCLUÍDO)
+
+- **Suíte VisionMap: 380 passed** (376 base + T1–T4 novos).
+- **API reiniciada** (24/12 23:31, código ancorado): `/ai/guard` 200,
+  `/ai/score` 200, log `[frame] anchor=data−24d provider=live hit=1`.
+- **r4/r5 idênticos** (`runF2_r{4,5}.ini`, espelho r3, só `Report=`):
+  r4 = **+54.83** net / 101 trades / PF 1.21 / WR 38% (11,7 min);
+  r5 = **+42.90** / 99 / PF 1.16 / WR 35% (11,4 min).
+- **GATE `features_hash` r4×r5 = PASS 100%** (critério primário §7.1):
+  **11205/11205** pares `(bar_time, zone_id)` idênticos, 0 inconsistências
+  intra-run; 19 chaves só-em-r4 = 2 barras de 11/12 08:15–08:30 que r5
+  não registrou (camada bridge/transporte, não features).
+- **Proveniência:** 6083 linhas `live` + 482 `csv` — **todas csv = dia
+  12-01 (1º dia da janela) nos DOIS runs** (transição do terminal no
+  start: a API perde o IPC do terminal morto pelo launcher → 1º dia cai
+  no CSV do dataset; do dia 12-02 em diante `live`; padrão idêntico nos
+  2 runs — por isso o gate fechou). Pendência: tentar retry de live no
+  start (ou aceitar — paridade csv×live provada pelo T4).
+- **Δnet r4×r5 = 11,93 (24% da média)** — informativa, sem threshold
+  (§7.1): causa residual = bridge `WinError 5` ×916 tentativas negadas
+  escrevendo `quan5_score_res.json` (issue pré-existente F1.5, `PEDIDO:`
+  já aberto) + 11 requests r4 >1000ms (max 1208ms vs `InpAITimeoutMs=1000`).
+- **NOVO MARCO REAL XAUUSDm = +48.87** (média (54.83+42.90)/2 com
+  features idênticas), conta 482078464 @ Exness-MT5Real10, XAUUSDm,
+  ex5 `719C59A3` — substitui o marco +156.53 (XAUUSDc/Real21, outra
+  conta/símbolo). Registrado no `dica.txt` (`TREINO FIM`); sem entrada
+  em `DECISIONS.md` (critério primário aprovado, net só informativo).
+
 ## 7. Pendências imediatas da retomada — RETOMADA 2026-12-23 (itens 1–3 FEITOS)
 
 1. ~~Extrair net/r5 do `runF2_r3.htm`~~ **FEITO 2026-12-23:** regex
@@ -222,9 +253,15 @@ Decisão de produto (se a correção mudar resultados vs marco antigo): tratar c
    critério |Δnet| ≤ 10% FALHOU em todos os pares.**
 2. ~~Escrever em `dica.txt` resultado Fase 2~~ **FEITO 2026-12-23** +
    **descarte do critério de marco registrado** (ver §6.6 abaixo).
-3. Atualizar `Colaboradores/CEO/README.md` (§7.2 — última atividade + próximo
-   passo concreto = implementar §6.1–6.4).
-4. Implementar §6 (código + testes + suíte verde) → r4/r5 → concluir Fase 2.
+3. ~~Atualizar `Colaboradores/CEO/README.md` (§7.2 — última atividade + próximo
+   passo concreto = implementar §6.1–6.4)~~ **FEITO 2026-12-25** (ver README).
+4. ~~Implementar §6 (código + testes + suíte verde) → r4/r5 → concluir Fase 2~~
+   **FEITO 2026-12-24/25:** código (D1–D6) + T1–T4, suíte **380 passed**,
+   API reiniciada (guard/score 200 + `[frame]`), r4/r5 rodados, **gate
+   features_hash = PASS 100%** (11205/11205 — detalhe e proveniência
+   `live`/`csv` no `HANDOFF-F2-CORRECAO-FRAME-20261223.md` §8.6/§8.7),
+   **novo marco real XAUUSDm = +48.87** registrado no `dica.txt`
+   (`TREINO FIM`).
 5. Commit **só com pedido explícito** do usuário (§3); suíte verde antes.
 
 ### 7.1 Descarte do critério |Δnet| ≤ 10% como gate de marco (2026-12-23)

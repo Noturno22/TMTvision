@@ -1,0 +1,937 @@
+{
+  "cookies": [
+    {
+      "name": "jwt_refresh",
+      "value": "CcvAZh7hocNFCNWHKClG4+mIj0qhFJ8wx73cWt1wsdI=",
+      "domain": "my.exness.com",
+      "path": "/v4/sso-bff/web/refresh_token",
+      "expires": 1807134506.00778,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "jwt_refresh",
+      "value": "CcvAZh7hocNFCNWHKClG4+mIj0qhFJ8wx73cWt1wsdI=",
+      "domain": "my.exness.com",
+      "path": "/v4/wta-api/refresh_token",
+      "expires": 1807134506.007866,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_GRECAPTCHA",
+      "value": "09AKhCRwjqwRlb8DmQu5bYZ0pGDvpJ6LEspCBNTg07XjLeXs2cMdy90mhLQrEsSRE-aylzbReXwhG8GWIyhl-zTkY",
+      "domain": "www.recaptcha.net",
+      "path": "/recaptcha",
+      "expires": 1814046506.503818,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "language",
+      "value": "pt",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1833055173.588647,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "fp",
+      "value": "450cd9e763c978c784508efc44977bc2",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1807120117,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_gcl_au",
+      "value": "1.1.1586833968.1798453215",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1806229215,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPID",
+      "value": "FPID2.2.COLei8hE9Kohp2vlO3vTNKkB3HKX1VGJDQpHpcAK7Bs%3D.1798453218",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1833055181.008856,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPLC",
+      "value": "7VT7EopVtWjU7xJALRMdEtnS1gzAubwPJ309uIDLVIFhaDgLctQ3Ovalgc3WQ1z%2B7HrN%2FGY47b2XqlfKkoduFHAvD91NQYp%2BLYM42MXzi2adf0TAAbPo6ulJZfKxxQ%3D%3D",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798525218.547151,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "FPAU",
+      "value": "1.1.1586833968.1798453215",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1806229215.40965,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ua",
+      "value": "Mozilla%2F5.0%20(Windows%20NT%2010.0%3B%20Win64%3B%20x64)%20AppleWebKit%2F537.36%20(KHTML%2C%20like%20Gecko)%20Chrome%2F159.0.0.0%20Safari%2F537.36",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1801072157,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_fbp",
+      "value": "fb.1.1798453228963.120297515925877776",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1806271174,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "fr",
+      "value": "0ZORY2IVutKS3g9G4..BrMjfu...1.0.BrMjfu.AWdmyq-xowh5pqSPd5UMCDdHQcY",
+      "domain": ".facebook.com",
+      "path": "/",
+      "expires": 1806229231.177565,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "OTZ",
+      "value": "8935822_52_52__52_",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1801045318,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-ENID",
+      "value": "CowCCAISvgEBFX-eQFevUMIFv05lR9WtlSV5wSSkqctUMvJ7f8Kwpx0lcx0ZMY7KC_7a10PkdNlMZ1XCtgMILUylMREd72fj4mn40yV6CL1bZE1snD1VjcCBu4bN0FMJ3YyqaHVLpCXI52DqOfx67WS3LZqjGBphTGezpbJ9QGpDLliRJzP5q70zJ2DhHrMScfn1Oi3O3JUPUTOeXe1e4jH6xoofThqQYz1IZiyL_osYyzjE-xVSTXk0IY8KSwTNUo0uTuyZKAIyRQFeZ-tXpNYhUuFikDvs9ZIM2gnUfgDxzhn-ppLvoiIBT5Vcd_bXWEGw3V2MguMUHsoQOMj2RmCdvTcgvHCw1K_x2Q3dCQ",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1832653531.86556,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "country",
+      "value": "AO",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1801122520.452947,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ip",
+      "value": "105.168.170.133",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1801072157,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "IDE",
+      "value": "AHWqTUlH450SjoUuwPZ-OKpnIV6llE8LGW7hw8r7GQCYOc64Nw7cO7CruzuLOrusWFk",
+      "domain": ".doubleclick.net",
+      "path": "/",
+      "expires": 1833040167.697265,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "ACCOUNT_CHOOSER",
+      "value": "AFx_qI6p0Q3_lH8GTV89PsozsE2SAWNn4oKe3gAnDwk5HJ-VQPHZ4B9pEyThcrqRKU4GNNiVIXMD8A-IJdN3ic7CYd6GeASC_N47lZ0Vog4Hmd-I9YnMomD-3j-9v65RiEHKfqQmzGCnLS4Se2NHL3xaBjFgK0kluK1jejZJmF1N8fKDssTEnuk",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833040720.422004,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-GAPS",
+      "value": "1:oAT2AhUP9RDnh6q1wcw0ny05qiwLMeMZCAApPKPwX2ZbNcQ6Fqduu8Ch-jC9zt4dp9LKzOr_RDyw4QRHoj1uW7OOK1siYAancX4PuE32GHTRs9Y0m88V7O5_C77GaUYuNm4V8V-0RmWv4ubxWzLKr-W0fMp507qp2aOaYPUcga60xRoh1hum_F9fw33fGpYnw2sPnf7nGjDrTwJfyRz-ud5YiMjf4rfgrw:n3B9rzMEBxzmjPSB",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833040731.416372,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-GAPSTS",
+      "value": "gapsts-Ci0Bko3iHoMIJ2tjGJRlmH594PGLkUM7vLb6SPcD_85tv-KlP9ZFh33nRxXN5NkQAQ==",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833051711.548629,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "NID",
+      "value": "Cu8CCAESoQIBktb8T5TWM591PTLH50ubn4H9uyVlQkXbqpCeQ3XetuX0n-7XPPPIHl-_CdqnAW7efOnRccbAXi3rVuKC2u94x2cCLPgAlhR6x9nNQusvOm3qrPxeuFCVVVgJvHTXlUddjHeLHPOwCXUTwao9DZyHZNquVClOcs8aX0Kb9cfdMpmOwUYm3loAFMoQiMTG1HphIqlMWhNBxI8wZLBCh1hcBQxxhkZGcPXoD6_fvU8F8p0v11JcSyu2guZCuIwabHLnhAxGvZ-kn7QnqmWEUHFuzW9YMzyp3y_6PaCZxJ3Mhp1odhgj3quOf6y8Ny1Q8BdEHQl_H7aikCzNJ2AEWmcoWK0yR1hPPUEA54AWs0TCwlmsQjHec89nNMbOCgvNj5fyKAEyRQFG1o4ftNtOER2Qc-37C9cqZAFdynUMDwbTg-v_WNz-PwF059EhWwB2JPub3l6itSyUbF3Ec_IXUxJoC4QuTMtOzjtLAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1814264519.7392,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "HSID",
+      "value": "A5xZ7kTpalkddHTMJ",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740294,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SSID",
+      "value": "AaROuCLOfhjpdw12J",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740384,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "APISID",
+      "value": "xiLL1HzI-toF34Lh/A1itbEsh4mANX5rez",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740497,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740634,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740744,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053614.740856,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SMSV",
+      "value": "ADHTe-Drkl_G-RUK3RUFPW1Wpqqlb8nPkwnsrYEM0QDakptmx-83tYzbRyVJ5GNetqMphEXbHr5eFqh2cM8WfiWxqBpArAWI7Nw01FfKdwy8_jkp0I5Y1_Y",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053614.740963,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gFGSmHmHgafMR1mp7BnRyMAACgYKAUUSARISFQHGX2Mi_6C4fNqAVeP93OfXJJkzbBoVAUF8yKocYJNwE9Jsy1DD0_3wi6_00076",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053615.995516,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gvQ7_h65HatslAAEykiAO7wACgYKAfESARISFQHGX2MiCHET3z8QMbYuWzjvsll6dhoVAUF8yKogKV5Pnb5BW4pN4c50Wl2d0076",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053615.995743,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gh3rag9or2-P6tctpPlVifQACgYKAa4SARISFQHGX2MiFpL369s5IntUAKb74KVdGhoVAUF8yKohVnBNo_qpGOOBj2yn4D900076",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1833053615.99611,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "LSID",
+      "value": "s.AO:g.a000GQkeWI-P5LvB8NjyUHmF8eQzroJVXBg9VKGDDu1B0Xd8qYlP9ZkZD1K2nF7ObP-U0uSybgACgYKATISARISFQHGX2MiHMjDqI5Re8IycZl5zxl3-hoVAUF8yKpgFe4xLBvhAs9bxSBaJiKW0076",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053616.808465,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-1PLSID",
+      "value": "s.AO:g.a000GQkeWI-P5LvB8NjyUHmF8eQzroJVXBg9VKGDDu1B0Xd8qYlP1u-w_16wBBV6wwQ_KRRqdgACgYKAfsSARISFQHGX2Mi6hlGKCCDtEdRWFnXBpfp-xoVAUF8yKolYxss_wgd9qAr6CVL7BV00076",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053616.808683,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Host-3PLSID",
+      "value": "s.AO:g.a000GQkeWI-P5LvB8NjyUHmF8eQzroJVXBg9VKGDDu1B0Xd8qYlP0w88shDtTEtrmEHO1ohmPwACgYKATcSARISFQHGX2MinEhMmMjcp-FudGS3ezYnAxoVAUF8yKqooWYtUyiC3uvzBXvpqnra0076",
+      "domain": "accounts.google.com",
+      "path": "/",
+      "expires": 1833053616.808848,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "HSID",
+      "value": "Aax62g_zyF6BLyPVu",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771691,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SSID",
+      "value": "AtkbXJ_jWH2xaTOtu",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771834,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "APISID",
+      "value": "xiLL1HzI-toF34Lh/A1itbEsh4mANX5rez",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771913,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.771989,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772065,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PAPISID",
+      "value": "NArLrNr94T5MZKOP/AEsl1slcPNL5wV4qD",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772142,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "NID",
+      "value": "CusBCAESnQEBktb8T9AeqM0DZ0gjVONGf9d2yVvQLyktK5dlQfSMwNHvWZTj6K4AX1eJY1ry0K9kBWLW7sIMmZJ_Tu2_9qz07rqKncUq8Q6R9TOkqR2xuSk5bjgxr86Z3nsDMyiaUFJy2_2sdqUAjDHYT3fRKAa9xY7_sWLc0wGBcgmWxAV1ErxUSeTChMHz8ld9V4dqcdtXbGmk6CcWd3ek77OtKAEyRQFG1o4fAa7M7IJP-wIlUjbscjI-mISohdbpNFPqa8ed50kkHQ0aP0WRZNNjOjZxOGP7g1glXibYPH---dKc_UmtMyajDQ",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1814304817.772218,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gFGSmHmHgafMR1mp7BnRyMAACgYKAUUSARISFQHGX2Mi_6C4fNqAVeP93OfXJJkzbBoVAUF8yKocYJNwE9Jsy1DD0_3wi6_00076",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772305,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gvQ7_h65HatslAAEykiAO7wACgYKAfESARISFQHGX2MiCHET3z8QMbYuWzjvsll6dhoVAUF8yKogKV5Pnb5BW4pN4c50Wl2d0076",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772382,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSID",
+      "value": "g.a000GQkeWFhFRMQbVBtyq4D3rK5X9qqp2crdMUKSX-8aFzW_-b5gh3rag9or2-P6tctpPlVifQACgYKAa4SARISFQHGX2MiFpL369s5IntUAKb74KVdGhoVAUF8yKohVnBNo_qpGOOBj2yn4D900076",
+      "domain": ".google.co.ao",
+      "path": "/",
+      "expires": 1833053617.772462,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_cfuvid",
+      "value": "COhhgq.kxAPb5tQ2FW5egrXgDn1GDTWFHskkNAej5rg-1798494489.8218226-1.0.1.1-ilMAC1uyVgspV8eC1.uu5wNAhnuAjVGWb6g2qELhLO0",
+      "domain": ".my.exness.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "JWT",
+      "value": "eyJhbGciOiJSUzI1NiIsImtpZCI6InVzZXIiLCJ0eXAiOiJKV1QifQ.eyJhZGRpdGlvbmFsX3BhcmFtcyI6eyJ3bF9pZCI6Ijg3MTFiOGFhLWNjNjgtNDEzYS04MDM0LWMyNzE2YTJjZTE0YSJ9LCJhdWQiOlsid2ViIl0sImV4cCI6MTc5ODUxNjEwNiwiaWF0IjoxNzk4NDk0NTA2LCJpc3MiOiJBdXRoZW50aWNhdGlvbiIsImp0aSI6ImM4MjA3MjdkMWI5OTQ1YWQ4NTFmNjBjMWFlOTk2MmY5Iiwic2lkIjoiMzk2NTVjYmNhNDE2Y2IxYTZlOTQ5ODYwN2NhZmEwMTk5ODA0MjAyMjkyNDQ0NzQ5YzhhM2VlNzgxNjRiODQyOCIsInN1YiI6IjdkMzYxMGFjNTA3OTQ5ZTI5YzU2MjZiYTYyMTFiOWYwIn0.aHCSJwdxkJvJHb3FkidUdp-Jt2Da4q25TuTXYkMZzJ0AmstD2-dOfCl6RZkyax7TZeLciqsN78cf8Mw4dO8CT0s1Zlho2_ikwEi7gSiF5fFJ1ibbtiXBG1uMno7e6gob4puBfxCDldNgEx2ab9cgd4AYTAHlOPT7vE5f_Wo-D-Y72xpO0CEvpt_8T7PfDNy2IOEXwnCqr1qlhIXazfQYlIi2g4tOWBRniheBVHUyKdKys9dNuFPxvaBFohmXhs_zqW83pQGEwFnc-DqBTUrFtxqK7611EVppF7xpQVfLiPHO2-HEIPNVFIKWkWASVa-mB-k57QNUKIzkedaXY05MYOkXgz0R2Ju4jroL5haGqM1VcuaEb_F4krj-TmduzFDF-4WAVwGucqZc-PAvtLMI16R_1WX1VnpCoAWh7SJSXaDU7zKeUDgZllPt793WN6pMmGGXROLkWFrVgKzNL3uCr20eIu_nOBi7g9mWyef-i48SHZ6O1kpKvjW_VpPnEqSXHhNMiFkEnC-3JhCZTR6a4k9fStH3g9j7G6BoIKKh2JOiarcr7z8GSgWZK5bPbEiDxdIyPeEtEE2F5k-Do_Qo8Pc6UwvgMHFu57C6ABfLMEKUdEg6cB9qeeCjGHKPUxxfps9he1kQAl8NE9Gxj6df_JXYtfCV3wvhtBgbRBTo6gg",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1807134518,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_iidt",
+      "value": "y/6998lpS+b7w9HzR2ypRCCEI7vUGg1czBpCyH5vAdTI0Qo1dD5x0VK2WdWJHfirowZGqBBE9txUkA==",
+      "domain": ".exnessstats.com",
+      "path": "/",
+      "expires": 1830030518.685807,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_vid_t",
+      "value": "NFyNvd1lx8tNERtw4si2gaaOg7u9qUHLC3V8eqqc4qLakpSn+F67nNF4m9AJTunQkncxVIg4yL9MRg==",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830030518,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "x-amplitude-session-id",
+      "value": "1798494487634",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "cf_clearance",
+      "value": "ChsU6EGgXhtqTRm1m14c9NBVPd5ZOYFFFxMFk--5kn7lFNnJkzPW4eVuiZbZlrfivhiqNku5MN6TrbZCqNSfKG2TM8c2uu_7z7m_DRawq9-3qOTwogw2fbNlrA5Pd2610vVtI8O2rd9xs_mz54fYrikRo8OI-J-7Z5JucBXjmjaMJ6xaPBNZd3iFxzOi87oTSeDf8zXu5SnzVAuAOHXzS7iJmkCDiZfJ72ZGgoZYr_Usly6AHjgnvAQtWvEzYKQfHoemVQqnCiU88C9LJrOa4a9uB8wbEoEAE9_vRXgxkj1Tfty-LImB2gPLqVjAW6Pvtn5TcLLxH5x12u_rSr1LtEj_nCZlViR-EYAlqffLBd6MaXCktn5Fw1N25nCEh2p5VToxOJIsGLVI4anwYY7BIUDtmstcrObL31KRYwgEff_2bs1AIOC4GjxoFc0OD7PLxEGw0pOcK7V8Uu0svOtXZu_M04-Ez8X1lNtehQu1b07ut9udi2_xtPOSAWExLVN4At4d3yp0eGOktl9nJiSlUdfbWxIzzPeN9AWJD9Ravq3MnksY2-yIUUnnPQdb-Pr9mId3CZZIf7dwZAdMDraIBDJaALTGbQC6kwYjnC8wR6V7NRtTOJfz5qqgT6_RkTDTyGrjaJzd_YIU6MR6AsuRzUVHGJ_wc6lXbSwj56pq18_jPy7fWUCTaUXavpbnhAL4iNj6XZ_wizXUYFjvAlGJZWfb-yhMlhx3ws-fnvhzCBIxA5wS4hr-kbrnTCuGX8GdkXuis-x2Qyvt8KRMNOgYOvtQ4HydZiO2gJjlxpfqxPmV-ppyQ786Y0GVFomYfzI6GC_bv0mmPpYhzWX77XRhODkbUG035rGLiupxu_I25TJAo9jEmeYmL0y_TdVSaynSXLQ",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830030566.601062,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": false
+    },
+    {
+      "name": "MUID",
+      "value": "122BED1AD46E6C4712D8F527D5F06D66",
+      "domain": ".bing.com",
+      "path": "/",
+      "expires": 1832190575.106037,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "receive-cookie-deprecation",
+      "value": "1",
+      "domain": ".d.adroll.com",
+      "path": "/",
+      "expires": 1832623211.806325,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "receive-cookie-deprecation",
+      "value": "1",
+      "domain": ".adroll.com",
+      "path": "/",
+      "expires": 1832623211.806488,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__adroll_fpc",
+      "value": "d884b89d8b4243d948d20a651f57f117-1798494577464",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830052794,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "CMID",
+      "value": "azLZolVbLyQAJ2aKBAJTUgAA",
+      "domain": ".casalemedia.com",
+      "path": "/",
+      "expires": 1830031205.96322,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "CMPS",
+      "value": "665",
+      "domain": ".casalemedia.com",
+      "path": "/",
+      "expires": 1806270628.48896,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "CMPRO",
+      "value": "665",
+      "domain": ".casalemedia.com",
+      "path": "/",
+      "expires": 1806271205.963413,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TapAd_TS",
+      "value": "1798494630165",
+      "domain": ".tapad.com",
+      "path": "/",
+      "expires": 1803679200.810259,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TapAd_DID",
+      "value": "89966d4d-76ea-4488-a928-e3d8a47c6171",
+      "domain": ".tapad.com",
+      "path": "/",
+      "expires": 1803679200.810485,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "XANDR_PANID",
+      "value": "q2uqEhBAmc0jlN4v-J0ZRT-ZG_FVvgL8z1tym2ln-1WWMDQp1gE2jthJ6WSIYhQaaw_wwmcZuCOx6_2EKyXYcIIYdl6ntQY2PMAr0NKCLfM.",
+      "domain": ".adnxs.com",
+      "path": "/",
+      "expires": 1806271213.160534,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "uuid2",
+      "value": "8157493640336764067",
+      "domain": ".adnxs.com",
+      "path": "/",
+      "expires": 1806271213.160919,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "tluid",
+      "value": "278294168941382552763",
+      "domain": ".3lift.com",
+      "path": "/",
+      "expires": 1806271212.744082,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "KRTBCOOKIE_10",
+      "value": "22808-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ&KRTB&22883-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ&KRTB&23504-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ&KRTB&23680-ODk1NDg4MzNmZDRkMWE0NTMyMjc3MTQyMDg3OWU0ZDQ",
+      "domain": ".pubmatic.com",
+      "path": "/",
+      "expires": 1806271211.17187,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TapAd_3WAY_SYNCS",
+      "value": "",
+      "domain": ".tapad.com",
+      "path": "/",
+      "expires": 1803679200.810602,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__adroll",
+      "value": "89548833fd4d1a45322771420879e4d4-g_1798494646-a_1798494577",
+      "domain": ".d.adroll.com",
+      "path": "/",
+      "expires": 1832623211.805971,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__adroll_shared",
+      "value": "89548833fd4d1a45322771420879e4d4-g_1798494646-a_1798494577",
+      "domain": ".adroll.com",
+      "path": "/",
+      "expires": 1832623211.80661,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "did",
+      "value": "BEkPq8o621yQwzd8",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1830030649.831205,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "didts",
+      "value": "1798494649",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1830030649.831343,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "nnls",
+      "value": "",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1803678649.831421,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "pxrc",
+      "value": "CAA=",
+      "domain": ".pippio.com",
+      "path": "/",
+      "expires": 1803678649.831467,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_gid",
+      "value": "GA1.2.526164561.1798494912",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798581573,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "exterm_web_cid",
+      "value": "exterm_web_f611d6c1-e76e-4807-bdeb-ccdf6b3bb7b2",
+      "domain": "my.exness.com",
+      "path": "/",
+      "expires": 1833054913.827358,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "i",
+      "value": "1225b8a6-a563-4453-926d-fd10fab1dcee|1798494948",
+      "domain": ".openx.net",
+      "path": "/",
+      "expires": 1830030949.811514,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_ga",
+      "value": "GA1.1.748001089.1798453218",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1833055174.713809,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_uetsid",
+      "value": "91ade0a0030811f29a14f30cb8d06c33",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1798581574,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_uetvid",
+      "value": "91ae2090030811f2bc3d5dda2a180f3f",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1832191174,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga_M71C3QBXSG",
+      "value": "GS2.1.s1798494519$o3$g1$t1798495175$j56$l1$h100592316",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1833055175.206668,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__ar_v4",
+      "value": "IARUIVFHSFHWPCNLGWBGT7%3A20270027%3A3%7C3DSRULWJBNFXVMGKE4UUTP%3A20270027%3A3%7CLMUMCC7PTRFJRF2A2KV2XX%3A20270027%3A3",
+      "domain": ".my.exness.com",
+      "path": "/",
+      "expires": 1830031197,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "pxrc",
+      "value": "CKyzy9kGEgUI6AcQABIFCOhHEAASBwi66gEQuwQSBwi46wEQtwI=",
+      "domain": ".rlcdn.com",
+      "path": "/",
+      "expires": 1803679209.291623,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "rlas3",
+      "value": "KpxIQHpTo66MyBzZ+nzJnWJKNP7pPvXecyLJYXkeMyQ=",
+      "domain": ".rlcdn.com",
+      "path": "/",
+      "expires": 1830031209.291416,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "PugT",
+      "value": "1798495211",
+      "domain": ".pubmatic.com",
+      "path": "/",
+      "expires": 1801087211.172068,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "anj",
+      "value": "dTM7k!M4/rD>6NRF']wIg2E?`kxO$>!]tcRmC1MF1zpUF?TrcUw`zq^MT3p6c2b[r?*g2kcB_7!MRhJoc32Vyc-2(rc.W_nwt)SX?*iH%HrzDUf]7m<cd#A^e+.<Q!!1Lj06.$K",
+      "domain": ".adnxs.com",
+      "path": "/",
+      "expires": 1806271213.160733,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__cf_bm",
+      "value": "WqVYtaFOy_q61NL3carS53EgP.9olpIZee9QALGUlcs-1798496376.284619-1.0.1.1-zFsaSFEpkTKwXH88KsJrHIQtCPcuGX9EIJetNjBiVISCENrFBX3jbVqbo7DJO0l7xurVIr1tHfEVFnsDcYRaGnZquYbhf9YMAEaOdqySn4qilW2PTIaxotuSfPEHw8Ak7vLyhMgrLJfWMSTyBnr76Q",
+      "domain": ".my.exness.com",
+      "path": "/",
+      "expires": 1798498176.350952,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": false
+    },
+    {
+      "name": "__cf_bm",
+      "value": "lmCLRRlCTcsCxTjX6JGGx9XZnaajpUz6R.7TIoKUzBI-1798496763.8741894-1.0.1.1-CqF3qzCgHf.rGI9s2FDsMOrLK72HygdZknrBXA5i6TVSeNIk5tUKKiafUyw_mifYw5Zo9s3ZAQf1iwFc0Y31uXG00YTx2xEp_oZB._MCZWgBnZmFG0n1nBnwyRWAO9oA",
+      "domain": ".rtapi-jb.fognetgapoatseadaymagqak.com",
+      "path": "/",
+      "expires": 1798498563.651471,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://exness.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__Secure-1PSIDTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.481277,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSIDRTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1798497427.481502,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSIDTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.481643,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__Secure-3PSIDRTS",
+      "value": "sidts-CjcBHe78gdsIs-QU_p65g_QuAeJrwghQ7f_Y7tm09xdUh0ElH6UyHBl9T7UbKcM-9ZiUQzy0VR7pEAA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1798497427.481776,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SIDCC",
+      "value": "APD_SKF3YepS_8pcrekJiIVgbyToOJlzN0B13-LFyeHOdpuhFTFLRpMyg2NHvVpmStMt9DwFuA",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.481903,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-1PSIDCC",
+      "value": "APD_SKG0E1kIxAockryyC_jHRj6oxVl2RbUgCNdZaPEEJby0gyFmTDk4uIo7a2U1skLUbCs8",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.482033,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "__Secure-3PSIDCC",
+      "value": "APD_SKE1VgVPEN4CtRpzfx7bTzpN5m47GZIRUjKjmMBWZrFa6SgqDPUAfwnHsG4Fyeh9VAht",
+      "domain": ".google.com",
+      "path": "/",
+      "expires": 1830032827.482161,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "AMP_2b790405f1",
+      "value": "JTdCJTIyZGV2aWNlSWQlMjIlM0ElMjI0OTBmMDQyMi0wYjc1LTQ5YjQtOWY2Yy00MGM1NDlmNThmNGUlMjIlMkMlMjJ1c2VySWQlMjIlM0ElMjI3ZDM2MTBhYy01MDc5LTQ5ZTItOWM1Ni0yNmJhNjIxMWI5ZjAlMjIlMkMlMjJzZXNzaW9uSWQlMjIlM0ExNzk4NDk0NDg3NjM0JTJDJTIyb3B0T3V0JTIyJTNBZmFsc2UlMkMlMjJsYXN0RXZlbnRUaW1lJTIyJTNBMTc5ODQ5NjgzODE2OSUyQyUyMmxhc3RFdmVudElkJTIyJTNBMzAyJTJDJTIycGFnZUNvdW50ZXIlMjIlM0EwJTdE",
+      "domain": ".exness.com",
+      "path": "/",
+      "expires": 1830032838,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}

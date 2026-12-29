@@ -1,0 +1,41 @@
+O TradingView é interativo e tem comandos para usar com um leitor de tela. A seguir está uma lista de comandos de teclado disponíveis para interagir na plataforma
+Comece a usar o modo de navegação pelo teclado. Pressione Alt + Z
+Busca rápida. Pressione Ctrl + K
+Alterar símbolo. Comece digitando o nome do símbolo
+Alterar intervalo. Pressione número ou vírgula
+Indicadores, Métricas e Estratégias. Pressione barra
+Abrir o layout. Pressione o período
+1s
+5s
+15s
+30s
+45s
+1m
+5m
+15m
+30m
+1h
+2h
+4h
+D
+S
+M
+12M
+Salvar
+Salvar
+Venda3,594.452
+0.20
+Compra3,594.652
+Venda
+X
+Gold vs US Dollar
+2h
+Abr
+4,021.073
+Máx.
+4,022.789
+Mín.
+4,010.756
+Fch
+4,011.537
+−9.593 (−0.24%)

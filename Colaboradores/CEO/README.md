@@ -8,6 +8,90 @@
 - **Status:** ativo
 
 ## Última atividade
+- 2026-12-29 (**Fase 5 PROTOCOLO D24 FECHADA — `NAO_PROMOVER`; retomada
+  «minha vez» 13:38**): `sync.ps1` OK up-to-date; anúncio STREAM A. Conferida
+  em disco a entrega visual do pedido 09:22 (8 PNGs
+  `VisionMap/output/fase4_*_20261229.png` + `fase4_overlays/`, gerados
+  09:54–10:00 por `%TEMP%\opencode\plot_fase4_report.py`: painel C1/C2/C3 vs
+  B0_hmin + diagonais × quadrante D55 — camadas distintas, Fase 4 não valida
+  nem reprova D55). Fase 5: registro honesto Fases 2/3/4 (nenhum candidato) +
+  re-medida da receita ativa em `dataset/` canônico (`ma_cross,ltf`,
+  `hmin/p50`, spread 0,20, piso 6,0): **137 trades, WR 40,88%, PF 1,50,
+  netR +41,06R (custos 3,04R), DD 13,04R**; OOS ano/mês só 2026-11/12
+  (+17,47R / +23,59R) e metades +30,69R → +10,37R (limitação: `zonemap_ref`
+  cobre 25/11–20/12; OOS multi-fold real = Fase 4 10 folds, B0_hmin n833
+  +155,39R). Suite **490 passed**. `ai_drift` D54: critério 1 não satisfeito,
+  critério 2 congelado; API `:8000` sem listener (0 pythons, PIDs 3600/1016
+  ausentes — não mortos por mim). Docs:
+  `Docs/status/RELATORIO-FASE5-PROTOCOLO-D24-20261229.md` +
+  `BACKTEST-FASE5-RECEITA-ATIVA-20261229.{md,json}`. `DECISIONS.md` intacto
+  (D54), `DEFAULT_*` inalterados, nada commitado, sujo alheio intacto.
+  **Próximo:** só mediante direção do usuário (veredito D55+ exige teste
+  causal D24; wiring/MQL5 pausados; commit `[VISIONMAP]` sob PEDIDO).
+- 2026-12-28 (**KIT CDP EXNESS — `VisionMap/study/Tradingview/`**): acesso
+  frequente/1-linha ao grafico desenhado (pedido do usuario). `tv.ps1`
+  (checa porta 9222, migra perfil para `%LOCALAPPDATA%\Quan5TV\cdp_profile`
+  = login persistente, abre Chrome proprio se preciso, retry) + `tv.js`
+  (connectOverCDP sem reload, frame blob com canvas, salva full/chart/page/
+  drawings.json com coordenadas exatas/index-price-time_utc/_state) +
+  README. 3 testes verdes incluindo partida fria (migrou perfil, religou
+  Chrome ja logado, 48 desenhos, exit 0). Detalhe no `dica.txt`. Stage
+  pendente de PEDIDO; conteudo do estudo nesta pasta.
+- 2026-12-29 (**Fase 4 CONCLUÍDA — VEREDITO `nao_promover`, sem promoção de default**):
+  retomada de `Docs/status/HANDOFF-FASE4-TABELA-SAIDA-PAUSA-20261228.md`
+  + `sync.ps1` OK. Alinhamento de integridade: `r1_entries_20261228.csv`
+  (1586, preservado intacto) tinha `bar_index` do feed M15 antigo com 81 barras
+  extras no vão diário 22/11–21/12; remapeado por timestamp ao M15 canonico →
+  `r1_entries_20261228_mtidx.csv` (1585, 1 timestamp sem par descartado),
+  `EXIT_COND_TABLE` 25 células refeita em `diag_exit.py` + `--check`/`--check-cond`
+  exit 0 + pytest **490 passed**; bug de precedência em `main.population_check`
+  corrigido. OOS real 10 folds `2026-03..2026-12`, embargo ≥97, spread 0,20,
+  piso 6,0, 5 mapas × 4 braços: **B0_hmin** n833 netR 155,39 PF 1,264 DD 38,44;
+  C1_cond 529/139,09/1,375/32,03; C2_cond_line 830/159,84/1,272/51,98;
+  C3_cond_hmin 531/122,56/1,332/32,03. Nenhum braço passa os 4 critérios
+  congelados nos 3 recortes (C1/C3 perdem ~36% do n; C2 piora DD na Janela A);
+  fallback 77,9%/95,4%; todos FRÁGIL 1-trade. Artefatos:
+  `Docs/status/RELATORIO-TABELA-SAIDA-FASE4-20261228.md` + apêndice pós-run em
+  `ANALISE-TABELA-SAIDA-CONDICIONAL-FASE4-20261228.md` +
+  `VisionMap/output/exit_table_model_20261228_{metrics.json,trades.csv}`.
+  `live_features.py` NÃO editado nesta Fase 4 (`M` pre-existente). Nada
+  commitado; `DECISIONS.md` intacto (D54); defaults `hmin`/`p50` e `EXIT_TABLE`
+  intactos; API :8000 viva. **Próximo:** Fase 5 (protocolo D24) conforme
+  `PLANO-APRENDIZADO-DIRECAO-SAIDA-R1-20261228.md` — registro honesto das
+  Fases 2/3/4 sem afrouxar critério, re-medida da receita ativa.
+- 2026-12-28 (**Fase 4 em execução — análise §4.1 escrita/congelada ANTES de
+  código; implementação de `diag_exit`/`backtest_compare`/`signal_r1`/
+  `exit_table_model` em curso; nada commitado**): análise pré-código
+  completa em `Docs/status/ANALISE-TABELA-SAIDA-CONDICIONAL-FASE4-20261228.md`
+  (chave causal 4 níveis `(direcao, conf_band, angle_band, kind_alvo)` com
+  backoff + shrinkage `K_PRIOR=30` em float64, `MIN_N=30` em todo nível e
+  raiz; labels walk único 96 SL-primeiro sem acumular barra do evento,
+  cross-check exato com `exit_study._walk`; `exit_mode="cond"` opt-in com
+  guarda `MIN_RR` sem epsilon e fallback `linha`/`hmin`; OOF 10 folds
+  `2026-03..2026-12` via `walkforward_direction_splits` com duplo embargo
+  97 em `bar_index`; 4 braços pré-registrados; veredito congelado nos 3
+  recortes OOS full/A/B: `netR >` e `PF >=`, `maxDD <=`, `n >=` B0).
+  Baseline suíte antes da Fase 4: 444 passed. `EXIT_TABLE` e defaults
+  `hmin`/`p50` preservados. `DECISIONS.md` intacto (D54); API :8000 viva.
+- 2026-12-28 (plano DIRECAO-SAIDA-R1 retomado — **Fase 1.4 `--candidates`
+  e Fase 3 CONCLUÍDAS; Fase 4 iniciando (§4.1); nada commitado**):
+  `r1_candidates_20261228.csv` (4339 linhas, 5 mapas, H1 real; paridade
+  `rule_pick ∧ eligible` = 1586 exata ≡ `r1_entries_20261228.csv`).
+  `direction_model.py` novo + 11 testes (embargo 97 em `bar_index`
+  atravessando fds — split só por tempo vazava 12–31 barras em 06/11;
+  allowlist causal; calibrador só em `tr_val`; baselines a/b/c).
+  **Veredito Fase 3: `INSUFICIENTE`** (0 contestadas por construção de
+  `_reaction`: buy `c>=o, c>lv` × sell `c<=o, c<lv` nunca coexistem sem
+  doji exato). AUC OOF 0,5705 vs b 0,5239/c 0,4775, mas decis não
+  monotônicos (decil inferior p=0,007 realiza 35,3% alvo!) e filtro
+  `p>=0,5` (50 sinais) negativo (-7,14R ind. / -11,54R `max_open=1`).
+  NÃO integrar; `DECISIONS.md` intacto (D54). Artefatos:
+  `RELATORIO-DIRECAO-FASE3-20261228.md`, apêndice §8 de
+  `ANALISE-MODELO-DIRECAO-FASE3-20261228.md`,
+  `VisionMap/output/direction_model_20261228_{metrics.json,oof.csv}`.
+  API :8000 viva (PIDs 3600/1016 — não matar); sujo alheio intacto.
+  **Próximo:** análise §4.1 Fase 4 (tabela condicional de saída) →
+  implementar/testar Fase 4 → Fase 5 D24 (único caminho p/ `DECISIONS`).
 - 2026-12-28 (pedido «Resolve» + «Continue» + «Sim faz»): **commits
   `88c5b89` e `6303b8d` [VISIONMAP] PUSHADOS** (HFT Fase 2 compilada
   0 erros/0 warnings ex5 `19D656C0`; `test_gann_map` janela
@@ -32,6 +116,27 @@
   `sweep_gates.py`, `tests/test_wyckoff_gate.py`,
   `HANDOFF-WYCKOFF-VISIONMAP-20261223.md`, README, dica (fora:
   `retrain_request.json` untracked, sujo alheio intacto).
+- 2026-12-27 (**STOP do usuário «PARE vamos continuar depois» —
+  diagnóstico do bug «nenhum toque visível» + plano B+C aprovado;
+  nada implementado, nada commitado**): Dashboard do usuário subiu
+  `XAUUSD_M15_17.12_TO_25.12.2026` (job `8cb7d21d06ff`, 20:41) →
+  auto `POST /touches` = 200 mas **counts todos 0** (reproduzido:
+  fit vazio, warning `fit indisponível — fallback de relógio`).
+  **Causa:** CSV canônico `dataset/XAUUSD_M15.csv` termina
+  **20/12 23:00** × mapa 17→25/12 → só **1 âncora** no recorte →
+  `fit None` → mapeamento wall-clock atravessa fds = 0 interseções;
+  cut default = `time_range.start` cru (18/12 14:05Z wall §8.8) =
+  caso degradado do smoke1 §11.3. **Prova:** mesmo job + CSV da
+  janela (`%TEMP%\opencode\XAUUSD_M15_window.csv`) →
+  `since=18/12` = **138 toques, fit OK, warning null** (21/12 = 122;
+  17/12 = 143). **Question → usuário escolheu «B+C estrutural»:**
+  (B) rota busca M15 do terminal via `Mt5BarsProvider.m15_range`
+  quando `req.m15` None e CSV não cobre `time_range.end` (fallback
+  CSV + warning; helper monkeypatchável; symbol XAUUSDm);
+  (C) cut default = t0 D2-corrigido (probe `build_source(...).t0`,
+  `zone_sources.py:137`) em vez de `time_range.start` cru. Salvos:
+  **dica.txt (processo detalhado) + handoff §12.7**; sujo alheio
+  intacto; API :8000 viva (PID 7444, não matar).
 - 2026-12-27 (retomada: PEDIDO do commit do stage → pendências →
   smoke opcional): **commit `d75619f` [VISIONMAP] PUSHADO** (stage
   seletivo 8 arquivos do §12 = kinds D/H; suítes re-rodadas na hora:
@@ -2182,3 +2287,53 @@ wiring/sweep `ma_cross ∧ ltf`.
 - **Suítes verdes:** VisionMap `404 passed`, PythonAI `375 passed / 1 skipped`, Dashboard `npm run build` OK.
 - **PRÓXIMO EXATO:** (1) Item 1: receita v3+ / critérios D54 para `ai_drift` (hit 0.59 < floor 0.7363); (2) Item 2/3: OOS/cache-ctx dos KEEP sob pedido + `time_range/time_scale`; (3) OOS 1b só após zonemap+dataset EURUSD (vide §4.8); (4) stage seletivo + `.\sync.ps1` + commit `[VISIONMAP]` só com pedido.
 - **Atualização 14:20 (fix cross-symbol, §4.8):** `VisionMap/python/live_features.py` (guard por símbolo + fallback CSV por símbolo), +3 testes em `test_live_features.py` (16 passed), probe HTTP EURUSDm fail-closed / XAUUSDm+c sem regressão; VisionMap 407 passed, PythonAI 375/1 skip; API 1 uvicorn PID 12992.
+
+## 2026-12-28 STOP - Fase 1.4 + Fase 2 (experimento) feitas; relatório pendente (plano DIRECAO-SAIDA-R1)
+
+- **Status (STOP do usuário 2026-12-28 «salve tudo detalhado e para»):**
+  **FASE 1.4 CONCLUÍDA** — `VisionMap/python/r1_entry_study.py` NOVO
+  (aditivo) + `tests/test_r1_entry_study.py` (6 testes); dataset
+  `VisionMap/output/r1_entries_20261228.csv` = **1586 entradas R1 reais**
+  (gates D36 + piso 6.0, 5 fontes, M15 merged 34130 barras); paridade
+  provada (réplica canônica 253 = meta BACKTEST-R1 exato; −3 do merged =
+  84 gap-fills MT5 = superset, sem corrupção). **FASE 2 EXPERIMENTO
+  RODADO** — `VisionMap/python/exit_study.py` NOVO + `tests/test_exit_study.py`
+  (8 testes): matriz 4 alvos × 3 stops + baseline hmin, first-touch 96
+  SL-primeiro, spread 0,20; artefatos
+  `VisionMap/output/exit_study_20261228_trades.csv` (19069 linhas) +
+  `exit_study_20261228_tables.md` (todas as tabelas). Suite final
+  VisionMap **428 passed** (82s). Detalhe completo + achados no
+  `dica.txt` (entry STOP).
+- **Achado principal (para o relatório):** NENHUMA variante passa no
+  critério do PLANO §2 (netR+PF+DD, ≥2 janelas). Melhor netR completo =
+  `min/linha` 273,98R vs baseline 257,38R (vence netR+PF nas 2 janelas
+  mas DD pior nas 2); hipótese «outra diagonal» vence no subconjunto
+  diagonal (87,13R vs 34,42R) e na janela 1 (131,86 vs 63,28) mas
+  **falha na janela 2** (140,04 vs 194,10) = instável → recomendação:
+  não promover; seguir Fase 3/4/5.
+- **RELAÇÃO ESCRITA (retomada 2026-12-28, «minha vez»):**
+  `Docs/status/ANALISE-SAIDA-PROXIMA-DIAGONAL-20261228.md` — entrega
+  oficial da §Fase 2, todas as tabelas + critério × variante + achados
+  (4.1–4.6) + veredito **NENHUMA variante promove** (D54 intacto) +
+  recomendação Fase 3/4/5. sync OK up-to-date; anúncio STREAM A no dica.
+- **FASE 3 INICIADA (STOP do usuário «pare!» 2026-12-28):**
+  (1) análise §4.1 pré-código escrita em
+  `Docs/status/ANALISE-MODELO-DIRECAO-FASE3-20261228.md` (dataset B =
+  todos os candidatos elegíveis 1 por lado/barra; label target-before-stop
+  com saída hmin/p50; allowlist/denylist sem vazamento; embargo 97;
+  baselines regra/|angle|/v2; métricas pick + AUC; critério de aceite
+  congelado); (2) `VisionMap/python/r1_entry_study.py` EDITADO (modo
+  `--candidates`, `CANDIDATE_COLUMNS`, refactor `entry_rows` →
+  `_row_from_signal`, `_v2_features`, `candidate_rows`, CLI) —
+  **NÃO TESTADO: suite não re-rodada após o refactor**.
+- **Proximo passo (retomada em outro chat):** sync + anúncio STREAM A →
+  **rodar suite VisionMap primeiro** (verificar refactor) → testes do modo
+  candidates (paridade `rule_pick ∧ eligible` ≡ `entry_rows`) → `TREINO:`
+  `--candidates` → `direction_model.py` → Fase 4/5 do PLANO.
+- **Bloqueios:** (1) commit so com pedido (stage: 2 ANALISE novas +
+  r1_entry_study + já pendentes r1/exit/diag_leg/auto_zonemap + dica +
+  README + handoff TOUCHES + untracked PLANO/BACKTEST-R1/outputs);
+  (2) restart uvicorn :8000 (fix B+C do /touches) + probe job
+  8cb7d21d06ff = **exige PEDIDO**.
+- **Invariantes:** API :8000 viva (nao matar); sujo alheio intacto;
+  DECISIONS D54 (nenhum veredito novo); sync antes de commitar.

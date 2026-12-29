@@ -28,12 +28,13 @@ from VisionMap.python.backtest_compare import (
     _dist_exit,
     _make_signal,
     _reaction,
+    _resolve_exit_atr,
     filter_min_risk,
 )
 from VisionMap.python.heur_gates import apply_gates
 from VisionMap.python.labels import TOL_ATR_MULT
 from VisionMap.python.diag_confluence import confluence_score
-from VisionMap.python.diag_exit import VARIANT_SPEC
+from VisionMap.python.diag_exit import VALID_EXIT_VARIANTS, VARIANT_SPEC
 
 
 def heuristic_signal_at(builder, source, atr, i: int, *,
@@ -41,7 +42,9 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
                         gate_ctxs: dict | None = None,
                         exit_variant: str | None = DEFAULT_EXIT_VARIANT,
                         exit_mode: str = DEFAULT_EXIT_MODE,
-                        min_risk_usd: float = DEFAULT_MIN_RISK_USD) -> Signal | None:
+                        min_risk_usd: float = DEFAULT_MIN_RISK_USD,
+                        cond_table=None,
+                        cond_fallback: str = "linha") -> Signal | None:
     """Sinal R1 da barra FECHADA `i`; `None` se nao ha setup nesta barra.
 
     `builder`/`source`/`atr` sao os mesmos objetos do backtest
@@ -65,6 +68,13 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
     `exit_mode="linha"` = regra original. `scale` (passo 3) seta
     `Signal.tp2` (2a perna) — o simulate e quem divide em 50/50; o vivo
     usa so `tp` (TP1) ate o wiring de saida parcial.
+
+    `cond` (Fase 4, opt-in): `exit_mode="cond"` com `exit_variant` em
+    `"cond"`/`"cond_line"` usa `cond_table` (dict ou callable `(i)->dict`
+    por fold; `None` = `EXIT_COND_TABLE` embutida) e `cond_fallback`
+    (`"linha"` default ou `"hmin"`), via o mesmo `_resolve_exit_atr` e
+    `_make_signal` do backtest — paridade garantida por teste. Sem wiring
+    de modo condicional ao vivo por padrao (default continua D38 `hmin`).
     """
     if gates and gate_ctxs is None:
         raise ValueError(
@@ -72,8 +82,10 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
             "1x por run)")
     if exit_mode not in EXIT_MODES:
         raise ValueError(f"modo de saida desconhecido: {exit_mode!r}")
-    if exit_variant is not None and exit_variant not in VARIANT_SPEC:
+    if exit_variant is not None and exit_variant not in VALID_EXIT_VARIANTS:
         raise ValueError(f"variante de saida desconhecida: {exit_variant!r}")
+    if cond_fallback not in ("linha", "hmin"):
+        raise ValueError(f"cond_fallback desconhecido: {cond_fallback!r}")
     atr_i = float(atr[i])
     if not (atr_i > 0):
         return None
@@ -118,9 +130,16 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
         # mais distante (|d|) como R1; confluencia desempata
         d, lv, z, _conf, _cs = max(below, key=lambda t: (t[3], t[0]))
         if _reaction(o, h, l, close, lv, +1, tol):
-            sig = _make_signal(i, +1, lv, close, atr_i, lines, z.id,
-                               exit_atr=_dist_exit(exit_variant, +1, z, _cs),
-                               exit_mode=exit_mode)
+            sig = _make_signal(
+                i, +1, lv, close, atr_i, lines, z.id,
+                exit_atr=_resolve_exit_atr(
+                    exit_variant, +1, z, zones, lines, i, close, lv,
+                    atr_i, builder, atr, cscore=_cs, cond_table=cond_table),
+                exit_mode=exit_mode, cond_fallback=cond_fallback,
+                fallback_atr=(
+                    _dist_exit(DEFAULT_EXIT_VARIANT, +1, z, _cs)
+                    if exit_mode == "cond" and cond_fallback == "hmin"
+                    else None))
             if sig is not None:
                 sig.source = z.source
                 sig_z = z
@@ -129,9 +148,16 @@ def heuristic_signal_at(builder, source, atr, i: int, *,
         if above:
             d, lv, z, _conf, _cs = min(above, key=lambda t: (-t[3], t[0]))
             if _reaction(o, h, l, close, lv, -1, tol):
-                sig = _make_signal(i, -1, lv, close, atr_i, lines, z.id,
-                                   exit_atr=_dist_exit(exit_variant, -1, z, _cs),
-                                   exit_mode=exit_mode)
+                sig = _make_signal(
+                    i, -1, lv, close, atr_i, lines, z.id,
+                    exit_atr=_resolve_exit_atr(
+                        exit_variant, -1, z, zones, lines, i, close, lv,
+                        atr_i, builder, atr, cscore=_cs, cond_table=cond_table),
+                    exit_mode=exit_mode, cond_fallback=cond_fallback,
+                    fallback_atr=(
+                        _dist_exit(DEFAULT_EXIT_VARIANT, -1, z, _cs)
+                        if exit_mode == "cond" and cond_fallback == "hmin"
+                        else None))
                 if sig is not None:
                     sig.source = z.source
                     sig_z = z

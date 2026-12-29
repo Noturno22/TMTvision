@@ -1,11 +1,15 @@
-# HANDOFF — Correção §6 do F2 (ancorar frame em `bar_time`) — ANÁLISE CONCLUÍDA, CÓDIGO NÃO ESCRITO
+# HANDOFF — Correção §6 do F2 (ancorar frame em `bar_time`) — **CONCLUÍDA 2026-12-24/25**
 
-> **Stream A (CEO/opencode) — 2026-12-23 — SESSÃO ENCERRADA («salvar tudo
-> detalhadamente e parar»).** Status: **design da correção §6.1–6.4 fechado
-> após leitura completa do código; NENHUMA linha de código alterada.**
-> Nada commitado. Retomada: §8 (implementar exatamente como especificado).
-> Contexto: `HANDOFF-F2-DIAG-FRAME-20261223.md` (diagnóstico + plano §6) e
-> `HANDOFF-DIAG-RUNA-REAL10-20261223.md` (F1.2/F1.4/F1.5 feitos).
+> **UPDATE 2026-12-25 (STOP do usuário «salvar tudo e parar»):** §2/§3
+> implementados e conferidos, **suíte 380 passed**, API reiniciada (guard/
+> score 200 + `[frame]`), **r4/r5 rodados, gate `features_hash` = PASS 100%**,
+> **novo marco real XAUUSDm = +48.87**. Detalhes em **§8** (passos 1–7 ✓);
+> nada commitado (commit só com pedido, §8.8).
+>
+> **Estado original (STOP de 2026-12-23):** design da correção §6.1–6.4
+> fechado após leitura completa do código; NENHUMA linha de código alterada
+> naquela sessão. Contexto: `HANDOFF-F2-DIAG-FRAME-20261223.md` (diagnóstico
+> + plano §6) e `HANDOFF-DIAG-RUNA-REAL10-20261223.md` (F1.2/F1.4/F1.5 feitos).
 
 ---
 
@@ -329,30 +333,36 @@ Comando da suíte (§3.5 AGENTS): `PythonAI\.venv\Scripts\python.exe -m
 pytest VisionMap/python/tests -q` (+ `pytest PythonAI/tests` só se tocar
 em `PythonAI/` — não toca).
 
-## 8. Próximos passos exatos da retomada («minha vez»)
+## 8. Próximos passos exatos da retomada («minha vez») — CONCLUÍDOS 2026-12-24/25
 
-1. ~~sync + anúncio~~ **FEITO** nesta sessão.
-2. **Implementar §2/§3 deste handoff** (edits em `live_features.py` +
-   testes T1–T4 em `test_live_features.py` + `_CountingProvider`).
-3. **Suíte verde:** `PythonAI\.venv\Scripts\python.exe -m pytest
-   VisionMap/python/tests -q` (base = 374 passed + T1–T4 = 378 esperado).
-4. **Reiniciar a API** (aplica o código novo; checar `/ai/guard` 200 e
-   `/ai/score` 200 + 1ª linha `[frame]` no log).
-5. **`TREINO:` r4 + r5** em `dica.txt` antes de disparar (§7.1 — sem
-   paralelo pesado): INIs espelhos `runF2_r{4,5}.ini` (cópia de
-   `runA_floor0_m.ini`, só `Report=`), launcher
-   `%TEMP%\opencode\run_tester.ps1` (mata GUI, `/config`, espera,
-   `ShutdownTerminal=1`), ~10 min cada.
-6. **Gate rápido r4×r5:** comparar `features_hash` por
-   `(bar_time, zone_id)` em `zone_decisions_tester.csv` nas janelas UTC
-   dos runs → **100% igual = PASS** (critério primário, §7.1 do F2);
-   net informativo (sem threshold); checar também `provider=live` nas
-   linhas `[frame]` (sem mistura csv).
-7. **Novo marco real XAUUSDm** (média dos runs com features idênticas)
-   registrado em `dica.txt` (`TREINO FIM` com login/servidor/símbolo/hash
-   do ex5) + handoff F2 §7/§8; se mudar vs marco antigo +156.53 → tratar
-   como novo marco base (`DECISIONS.md` D30+ só se houver dúvida de
-   produto — reler FIM antes).
+1. ~~sync + anúncio~~ **FEITO** (sync de 23/12; sync de 24/12 falhou sem
+   rede — `github.com` não resolve, branch up-to-date em `9c930ec`).
+2. ~~Implementar §2/§3 deste handoff~~ **FEITO** — `live_features.py`
+   (D1–D6) + T1–T4 + `_CountingProvider` conferidos contra o design por
+   leitura integral; nada a corrigir.
+3. ~~Suíte verde~~ **FEITO: 380 passed** (376 base + T1–T4).
+4. ~~Reiniciar a API~~ **FEITO** (24/12 23:31): `/ai/guard` 200,
+   `/ai/score` 200, log `[frame] anchor=2026-11-23 provider=live hit=1`.
+5. ~~`TREINO:` r4 + r5~~ **FEITO**: `runF2_r{4,5}.ini` (espelho r3, só
+   `Report=`) via `run_tester.ps1` — r4 = 11,7 min / r5 = 11,4 min,
+   ambos exit 0.
+6. ~~Gate rápido r4×r5~~ **PASS — 100%** (25/12): 11205/11205 pares
+   `(bar_time, zone_id)` com `features_hash` idêntico; 0 inconsistências
+   intra-run; 19 chaves só-em-r4 (2 barras de 11/12 08:15–08:30 que r5
+   não registrou — camada bridge, não features). **Proveniência:** 6083
+   `live` + 482 `csv` — **todas csv = dia 12-01 (1º dia da janela) nos
+   DOIS runs** (transição do terminal no start: API perde o IPC do
+   terminal morto pelo launcher → 1º dia cai no CSV do dataset; do dia
+   12-02 em diante `live`; padrão idêntico nos 2 runs). Net informativo:
+   r4 **+54.83** (101 trades, PF 1.21, WR 38%) / r5 **+42.90** (99,
+   1.16, 35%); causa residual da Δ = bridge `WinError 5` ×916
+   (F1.5 pré-existente) + 11 requests r4 >1000ms (timeout do EA).
+7. ~~Novo marco real XAUUSDm~~ **REGISTRADO em `dica.txt`
+   (`TREINO FIM`)**: **+48.87** = média (54.83+42.90)/2, conta 482078464
+   @ Exness-MT5Real10, XAUUSDm, ex5 `719C59A3` — substitui o marco
+   +156.53 (XAUUSDc/Real21, outra conta/símbolo). Sem `DECISIONS.md`
+   (critério primário features_hash aprovado; net só informativo —
+   §7.1 do F2-DIAG).
 8. **Commit só com pedido explícito** (§3.7) — stage provável:
    `live_features.py`, `tests/test_live_features.py`, este handoff,
    `HANDOFF-F2-DIAG-FRAME` (§6/§7 marcados), README CEO, `dica.txt`.

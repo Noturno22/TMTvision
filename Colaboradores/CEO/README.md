@@ -25,9 +25,14 @@
   ausentes — não mortos por mim). Docs:
   `Docs/status/RELATORIO-FASE5-PROTOCOLO-D24-20261229.md` +
   `BACKTEST-FASE5-RECEITA-ATIVA-20261229.{md,json}`. `DECISIONS.md` intacto
-  (D54), `DEFAULT_*` inalterados, nada commitado, sujo alheio intacto.
-  **Próximo:** só mediante direção do usuário (veredito D55+ exige teste
-  causal D24; wiring/MQL5 pausados; commit `[VISIONMAP]` sob PEDIDO).
+  (D54; D55 documentado como padrao PNG + regra LTA/LTB/RSI/POC, sem
+  promocao), `DEFAULT_*` inalterados, sujo alheio intacto.
+  **Commitado (pedido «commitar acumulado»):** `6ca0d48`
+  `[VISIONMAP] Acumulado Fases 1-5 + B+C (/touches dado fresco) + kit CDP`
+  (64 arquivos, stage seletivo; VisionMap 490 passed, PythonAI 379/1 skip) +
+  `ca15e3c` (registro em `dica.txt`), ambos pushados via `sync.ps1`.
+  **Próximo:** só mediante direção do usuário (re-subir API `:8000` sem
+  listener; veredito D55+ exige teste causal D24; wiring/MQL5 pausados).
 - 2026-12-28 (**KIT CDP EXNESS — `VisionMap/study/Tradingview/`**): acesso
   frequente/1-linha ao grafico desenhado (pedido do usuario). `tv.ps1`
   (checa porta 9222, migra perfil para `%LOCALAPPDATA%\Quan5TV\cdp_profile`

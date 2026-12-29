@@ -1,13 +1,24 @@
 # tv.ps1 - captura o grafico Exness/TradingView para estudo (1 comando).
 # Uso:   .\tv.ps1              -> captura completa com timestamp
 #        .\tv.ps1 -Tag aula1   -> prefixo tv_<data>_<hora>_aula1_*
-# Saida: mesma pasta (tv.js). Requer Node + playwright global (npm i -g playwright).
+#        .\tv.ps1 -Tag bigmap -OutDir magic\tv_mapas\bigmap
+#                              -> salva na subpasta do mapa (para tv_drawings_to_zonemap.py)
+#        -PageMatch "interval=120" -> so captura aba cuja URL contenha o trecho (exit 6 se nao achar)
+# Saida: $OutDir (default: mesma pasta do script). Requer Node + playwright global.
 param(
   [string]$Tag = "",
-  [string]$Url = "https://my.exness.com/webtrading/"
+  [string]$Url = "https://my.exness.com/webtrading/",
+  [string]$OutDir = "",
+  [string]$PageMatch = ""
 )
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
+if ($OutDir) {
+  $outDirFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutDir)
+} else {
+  $outDirFull = $here
+}
+New-Item -ItemType Directory -Force -Path $outDirFull | Out-Null
 $port = 9222
 $profileDir = Join-Path $env:LOCALAPPDATA "Quan5TV\cdp_profile"
 $legacyDir = Join-Path $env:TEMP "opencode\cdp_profile"
@@ -67,19 +78,20 @@ if (Test-CdpPort $port) {
 # 3) captura (1 retry automatico so em falha transitoria = exit 1)
 $stamp = Get-Date -Format "yyyyMMdd_HHmmss"
 if ($Tag) { $prefix = "tv_${stamp}_$Tag" } else { $prefix = "tv_$stamp" }
-Write-Host "Capturando -> $prefix*"
-& node (Join-Path $here "tv.js") $here $prefix $Url
+Write-Host "Capturando -> $outDirFull\$prefix*"
+& node (Join-Path $here "tv.js") $outDirFull $prefix $Url $PageMatch
 $code = $LASTEXITCODE
 if ($code -eq 1) {
   Write-Host "Falha transitoria - repetindo em 3s..."
   Start-Sleep -Seconds 3
-  & node (Join-Path $here "tv.js") $here $prefix $Url
+  & node (Join-Path $here "tv.js") $outDirFull $prefix $Url $PageMatch
   $code = $LASTEXITCODE
 }
 switch ($code) {
-  0 { Write-Host "OK: captura completa em $here\$prefix*" }
+  0 { Write-Host "OK: captura completa em $outDirFull\$prefix*" }
   3 { Write-Host "Falha: CDP fechado - rode .\tv.ps1 de novo" }
   4 { Write-Host "Aviso: janela aberta mas grafico nao carregou - veja o log acima" }
   5 { Write-Host "Aviso: precisa de LOGIN - faca login na janela do Chrome e rode de novo" }
+  6 { Write-Host "Falha: -PageMatch '$PageMatch' nao encontrou aba aberta correspondente (nada capturado)" }
 }
 exit $code

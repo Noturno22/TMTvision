@@ -39,3 +39,5 @@ Backtests/Data/*.csv
 /VisionMap/python/artifacts/*.txt
 # Rotação local de auditoria tester (cresce sem limite; nunca commitar)
 /VisionMap/python/artifacts/archive/
+# Cookies de sessão CDP do TradingView (jwt_refresh); nunca versionar
+*_state.json

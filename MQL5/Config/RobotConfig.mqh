@@ -169,6 +169,7 @@ input int             InpHftMaxTradesPerDay = 12;      // Max entradas HFT por d
 input int             InpHftSwingEvery      = 3;       // 1 a cada N sinais fica SWING (TP maior, trailing)
 input double          InpHftSwingRewardMult = 3.0;     // TP do swing = SL x reward x este multiplicador
 input double          InpHftSwingSlAtrMult  = 1.5;     // SL do swing (x ATR do contexto)
+input bool            InpHftUseVisionBias   = false;   // Filtra HFT pela direcao VisionMap (vies)
 
 //+------------------------------------------------------------------+
 //| GANN MAP STRATEGY (standalone + confluence)                       |
@@ -286,6 +287,14 @@ input ENUM_TIMEFRAMES InpVisionMapTF = PERIOD_M15;      // TF de avaliacao (pari
 input double InpVisionMapMinRR       = 1.5;             // RR minimo (mesmo MIN_RR do backtest)
 input int    InpVisionMapMaxOpenTrades = 1;             // posicoes simultaneas (backtest: 1)
 
+input group "=== Combo / Confluence ==="
+input int  InpComboMode         = 0;     // 0=off(indep),1=AND,2=OR,3=N_OF_M
+input int  InpComboMin          = 2;     // N minimo (modo 3)
+input bool InpConfVisionMap     = false; // VisionMap vota no combo
+input bool InpConfBoom          = false; // BOOM vota no combo (override; false=segue runBoom+confluence)
+
+//+------------------------------------------------------------------+
+//| Config validation �?" call from OnInit                              |
 //+------------------------------------------------------------------+
 //| Config validation — call from OnInit                              |
 //+------------------------------------------------------------------+

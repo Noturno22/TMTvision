@@ -81,6 +81,7 @@ export default function StrategyScreen() {
   const comboMin = Number(draft.comboMin ?? 2)
   const ai = ea?.ai ?? null
   const aiRunning = Boolean(ai && ai.enabled && !ai.paused)
+  const vmRunning = Boolean(draft.runVisionMap ?? strategies.find((s) => s.name === 'VISIONMAP')?.enabled)
   const runningCount =
     strategies.filter((s) => Boolean(draft[META[s.name].run as string] ?? s.enabled)).length +
     (aiRunning ? 1 : 0)
@@ -131,31 +132,30 @@ export default function StrategyScreen() {
             )
           })}
 
-          <div className={`card flex flex-col gap-3 p-4 ${aiRunning ? 'border-up/50 bg-up/5' : 'opacity-80'}`}>
+          <div className={`card flex flex-col gap-3 p-4 ${vmRunning ? 'border-up/50 bg-up/5' : 'opacity-80'}`}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="font-display text-base font-bold text-white">VISIONMAP</div>
-                <div className="mt-0.5 font-mono text-[11px] text-muted">CPythonBridgeAI</div>
+                <div className="mt-0.5 font-mono text-[11px] text-muted">CVisionMapStrategyEngine</div>
               </div>
-              <Badge tone={aiRunning ? 'up' : 'neutral'} pulse={aiRunning}>
-                {aiRunning ? 'rodando' : 'off'}
+              <Badge tone={vmRunning ? 'up' : 'neutral'} pulse={vmRunning}>
+                {vmRunning ? 'rodando' : 'off'}
               </Badge>
             </div>
             <p className="text-[11px] leading-relaxed text-muted">
-              Gate da IA por barra (score {'\u2265'} min) — avalia antes do risco
+              Rodar = estratégia (Aplicar). Gate IA = score {'\u2265'} min antes do risco.
             </p>
             <div className="flex items-center justify-between gap-3 border-t border-line pt-2.5 text-[11px]">
               <label className="flex items-center gap-2 text-white">
-                <Switch
-                  checked={aiRunning}
-                  onChange={toggleAi}
-                  disabled={busy || !ai}
-                />
+                <Switch checked={vmRunning} onChange={(v) => setFlag('runVisionMap', v)} disabled={busy} />
                 Rodar
               </label>
+              <label className="flex items-center gap-2 text-muted">
+                <Switch checked={aiRunning} onChange={toggleAi} disabled={busy || !ai} />
+                Gate IA
+              </label>
               <span className="text-muted">
-                Score min:{' '}
-                <span className="font-mono text-white">{ai ? ai.scoreMin.toFixed(2) : '—'}</span>
+                min: <span className="font-mono text-white">{ai ? ai.scoreMin.toFixed(2) : '—'}</span>
               </span>
             </div>
             {!ai ? (

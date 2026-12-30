@@ -18,6 +18,7 @@
 #include "..\Core\Types\Types.mqh"
 #include "..\Core\Interfaces\IEntryStrategy.mqh"
 #include "..\Core\Interfaces\IMarketDataProvider.mqh"
+#include "..\Core\Interfaces\IAIDecisionLayer.mqh"
 
 #define HFT_BUF_SIZE 1024
 
@@ -25,6 +26,7 @@ class CHftScalpStrategyEngine : public IEntryStrategy
 {
 private:
    IMarketDataProvider *m_market;
+   IAIDecisionLayer    *m_biasAI;
 
    // Ring buffer of tick mid samples (sampled on every tick).
    double   m_mid[HFT_BUF_SIZE];
@@ -72,6 +74,8 @@ private:
    double   m_dailyTargetPct;
    double   m_dailyLossPct;
    int      m_maxTradesPerDay;
+   bool     m_useVisionBias;
+   int      m_visionBiasDir;
 
    // Runtime / diagnostics
    uint     m_lastEvalMs;
@@ -114,6 +118,7 @@ public:
    CHftScalpStrategyEngine(IMarketDataProvider *market)
    {
       m_market          = market;
+      m_biasAI          = NULL;
       m_head            = 0;
       m_count           = 0;
       m_tf              = PERIOD_M1;
@@ -161,6 +166,8 @@ public:
       m_dailyTargetPct  = 0.5;
       m_dailyLossPct    = 1.0;
       m_maxTradesPerDay = 6;
+      m_useVisionBias   = false;
+      m_visionBiasDir   = 0;
       m_dayStamp        = 0;
       m_tradesToday     = 0;
        m_prevPosCount    = 0;
@@ -199,6 +206,12 @@ public:
       m_cooldownMs      = (int)MathMax(0, cooldownMs);
       m_momentumConfirm = momentumConfirm;
       m_enabled         = enabled;
+   }
+
+   void SetVisionBias(IAIDecisionLayer *ai, const bool enabled)
+   {
+      m_biasAI = ai;
+      m_useVisionBias = enabled && (ai != NULL);
    }
 
    void SetFortunaParameters(const string symbol, ENUM_TIMEFRAMES signalTF,
@@ -585,9 +598,21 @@ public:
          }
          dir = fortunaDir;
       }
+      m_visionBiasDir = 0;
+      if(m_useVisionBias && m_biasAI != NULL)
+      {
+         AISignal bias;
+         if(m_biasAI.GetSignal(bias) && bias.valid && bias.direction != 0)
+            m_visionBiasDir = (bias.direction > 0) ? 1 : -1;
+      }
       if(dir == 0)
       {
-         SetDiag(StringFormat("no signal z=%.2f n=%d fort=%d", z, n, fortunaDir));
+         SetDiag(StringFormat("no signal z=%.2f n=%d fort=%d vb=%d", z, n, fortunaDir, m_visionBiasDir));
+         return s;
+      }
+      if(m_useVisionBias && m_visionBiasDir != 0 && dir != m_visionBiasDir)
+      {
+         SetDiag(StringFormat("vision bias blocks dir=%d vb=%d z=%.2f", dir, m_visionBiasDir, z));
          return s;
       }
 
@@ -635,14 +660,14 @@ public:
       s.rrRatio    = (slPrice > 0.0) ? (tpPrice / slPrice) : 0.0;
       s.confidence = (int)MathMin(7.0, 4.0 + MathAbs(z) + (m_fortunaMode != 0 ? 1.0 : 0.0));
       s.highProb   = swing;
-      s.reason     = StringFormat("HFT F%d %s %s z=%.2f n=%d atr=%.3f spr=%.3f sl=%.3f tp=%.3f",
+      s.reason     = StringFormat("HFT F%d %s %s z=%.2f n=%d atr=%.3f spr=%.3f sl=%.3f tp=%.3f vb=%d",
                                   m_fortunaMode, swing ? "SWING" : "SCALP",
                                   buy ? "LONG" : "SHORT", z, n, atr,
-                                  spreadPrice, slPrice, tpPrice);
+                                  spreadPrice, slPrice, tpPrice, m_visionBiasDir);
 
       m_lastSignalMs = now;
-      SetDiag(StringFormat("SIGNAL F%d %s %s z=%.2f", m_fortunaMode,
-                           swing ? "SWING" : "SCALP", buy ? "LONG" : "SHORT", z));
+      SetDiag(StringFormat("SIGNAL F%d %s %s z=%.2f vb=%d", m_fortunaMode,
+                           swing ? "SWING" : "SCALP", buy ? "LONG" : "SHORT", z, m_visionBiasDir));
       return s;
    }
 };

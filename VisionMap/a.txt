@@ -1,0 +1,8 @@
+
+
+Salvo. Estado para retomar em outro chat:
+- Handoff: Docs/status/HANDOFF-OVERLAY-ENTRADAS-20261220.md (pedido, o que está feito, próximos passos exatos)
+- Código pronto (não commitado): VisionMap/python/trade_overlay.py + wiring em backtest_compare.py — suíte 345 verde
+- dica.txt e Colaboradores/CEO/README.md atualizados com prioridade e checklist
+- Nada commitado (aguardando pedido)
+Próximo passo na próxima sessão: rodar 1 backtest para gerar os PNGs em VisionMap/output/overlays/, conferir com você, testes novos e commit.

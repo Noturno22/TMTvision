@@ -1,0 +1,9 @@
+Análise do C-modelo concluída (só análise — nenhum código tocado). Documento: Docs/status/ANALISE-C-MODELO-20261220.md.
+Achados:
+1. Threshold 0.80 validado OOS — walk-forward (7 folds, 100.671 amostras OOF): precision 92,8%, estável 0,91–0,95 em todos os meses. Curva de trade 0,80→0,95 é ruidosa (0,85 pior que 0,80): manter 0,80, não calibrar atrás do +51,8R.
+2. Gates ma_cross,ltf no C cortam o netR pela metade (47,8 → 23,0R) — não wirear (mesmo espírito do D41).
+3. Por que perde: perdas se aglomeram em dias de regime (12-03: C −6,1R vs B +2,9R), ~12 entradas/dia sem cap, re-entra na mesma zona após SL; score satura ≥0,90 e não vê regime (72% do ganho do modelo = 2 features de proximidade; h1_bias só 1,2%).
+4. OOS real de tempo: no ano bigmap pré-treino o C foi o melhor dos 3 (+8,52R vs oracle +6,48 vs heur −0,46) — modelo não desmoriza, mas ambiente é marginal para todos.
+5. Bloquear as 4 piores zonas daria +80R — só teto pós-hoc (ajuda até a B-heur: +41,5→+58,0); exige regra causal.
+Amostra esgotada: dataset termina 15/12, treino do modelo até 14/12, zonemap_ref vence 20/12 — validação definitiva = dado novo.
+Próximos passos (sua escolha): (a) testar --max-trades-per-day/cooldown por zona no C, (b) estudar feature de regime para SELL, (c) atualizar dataset+mapa e validar OOS. Commit do doc só com pedido. TREINO FIM anunciado — testes liberados.

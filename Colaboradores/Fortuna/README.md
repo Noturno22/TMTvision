@@ -7,6 +7,7 @@
 - **Status:** ativo nos gates/treino; **MT5 proibido por padrão** — não editar `MQL5/**`, não compilar com MetaEditor, não rodar tester (exceção pontual 2026-12-19: tester MT5 rodado a pedido do usuário e concluído)
 
 ## Última atividade
+- 2026-12-30: **Frente paralela OBRIGATÓRIA designada pelo usuário** (AGENTS.md §1.1 + `TREINO:` em `dica.txt`): sessão B não fica ociosa esperando `TREINO:` pontual — obrigação contínua de **gates + treino VisionMap XAUUSD/EURUSD** em paralelo ao trabalho do usuário (hoje TV MAPAS / conversor `tv_drawings_to_zonemap.py`), **sem colidir**. Obrigatoriedade é de tema/responsabilidade, não posse exclusiva (A/B abertas a todos, §1). Frente 1 (gates): `rsi_div` @age=48 G2/G3 OOS + combo `ma_cross,ltf,rsi_div`, frescor K do `ma_cross`, revisão de `HEUR-GATES-20261217.md`/D24–D29/`SWEEP-GATES-*` e proposta de afinação (sem tocar `DECISIONS.md` D57 nem `DEFAULT_HEUR_GATES` sem gate). Frente 2 (treino): imagens de reações dentro do mapa em XAUUSD e EURUSD em `magic/fortuna/` (hoje só README; EURUSD sem imagem-aula), catalogação em `VisionMap/study/**`/`dataset/**`. Antes de editar: anunciar `STREAM B (Fortuna)` em `dica.txt`; sweeps >10 min avisar antes (§7.1); **não tocar** TV MAPAS/`d55_*`/`DECISIONS.md`/`*_state.json`/`MQL5/**` (pausada)/API :8000/`Dashboard/**`/`Config/**`; sem commit/push sem pedido.
 - 2026-12-22: **Stops Guard validado no tester headless + MARCO baseline ouro**
   (`Docs/status/HANDOFF-STOPS-GUARD-20261222.md`): GUI PID 20776 fechada, API
   reerguida, Run A repetido floor=0 vs 7 (160 inputs espelho, XAUUSDc M15
@@ -33,11 +34,13 @@
 - 2026-12-20: `SUPABASE_URL`, `SUPABASE_KEY` e `SUPABASE_HISTORY_TABLE` definidos no escopo **User** do Windows (fora do repo; processos já abertos precisam reiniciar). Seletor de período do Histórico ganhou **Hoje** (`period=today`, desde 00:00 UTC; Supabase via `time>=gte`, MT5 busca 1 dia e filtra). 7 testes em `test_history_supabase.py`; PythonAI 349 passed, Dashboard `npm run build`/`npm run lint` OK. NADA commitado.
 
 ## Fazendo agora
+- **OBRIGATÓRIO desde 2026-12-30 (decisão do usuário):** frente paralela contínua de **gates + treino VisionMap XAUUSD/EURUSD**, sem esperar `TREINO:` pontual e sem colidir com TV MAPAS — ver `TREINO:` de 2026-12-30 em `dica.txt` e §1.1 do `AGENTS.md`.
+  - Frente 1 (gates): `rsi_div` @age=48 G2/G3 OOS + combo `ma_cross,ltf,rsi_div`, frescor K do `ma_cross`, revisão de `HEUR-GATES-20261217.md`/D24–D29/`SWEEP-GATES-*`; entrega = análise + números + proposta em `dica.txt` + resumo à stream A (sem `DECISIONS.md` D57 nem mudança de `DEFAULT_HEUR_GATES` sem gate).
+  - Frente 2 (treino): imagens de reações dentro do mapa em XAUUSD/EURUSD em `magic/fortuna/` + catalogação em `VisionMap/study/**`/`dataset/**`; EURUSD ainda sem imagem-aula.
 - Histórico Supabase pronto para uso diário; reiniciar API/Vite para herdar as env vars de User.
 - Passo 2 + Parte 2 concluídos; docs e `dica.txt` atualizados.
 - Aguardando OK do usuário nas regras N0–N3 + alavancagem/contrato da conta (já confirmados em `dica.txt` pela stream A: regras como propostas, 1:500, XAUUSD 100 oz).
 - Auditoria visual das 20 amostras de `audit_sample_20.csv` contra `touch_overlay.svg` e o PNG da aula segue pendente (este modelo não lê imagens).
-- Gates: continuar pela proposta entregue em `dica.txt` (linha ~174), prioridade 1→4, quando o CEO autorizar.
 
 ## Pendências / bloqueios
 - Treino VisionMap XAUUSD/EURUSD via tarefas `TREINO:` do CEO (§1.1/§7.1 do `AGENTS.md`); EURUSD ainda sem imagem-aula em `magic/fortuna/`.
@@ -47,7 +50,7 @@
 - `i.md` checklist R1→R5 desatualizado e **parado** (P2/P3 já no código); não retomar sem designação expressa do usuário.
 
 ## Para a próxima sessão («minha vez» — exato de onde parou)
-1. Ler `AGENTS.md` (§1.1, §2, §4, §7), este README e `Docs/status/HANDOFF-VISIONMAP-DIAGONAIS-PASSO2-20261220.md`; `git pull` + `git status` antes de mexer.
-2. Continuar da proposta de gates em `dica.txt` (linha ~174), ordem 1→4; esperar orientação antes de rodar sweeps ou pedir código.
-3. **Não** editar `MQL5/**`, não compilar, não rodar tester (salvo nova designação expressa do usuário; a de 2026-12-19 já foi concluída); código de `VisionMap/**` só via `PEDIDO:` ao CEO, salvo autorização explícita do usuário.
-4. Se a direção dos gates mudar, esperar novo `TREINO:` do CEO em vez de inventar ciclo novo.
+1. Rodar `.\sync.ps1` (§3.1); ler `AGENTS.md` (§1.1 frente paralela obrigatória, §2, §4, §7), este README, `Docs/status/HEUR-GATES-20261217.md` e os `TREINO:` de 2026-12-30 em `dica.txt`; `git status` antes de mexer.
+2. Anunciar `STREAM B (Fortuna) assumida ...` em `dica.txt` (append-only) e **iniciar imediatamente a frente obrigatória** — não esperar `TREINO:` pontual: frente 1 (gates: `rsi_div` @age=48 G2/G3 OOS + combo `ma_cross,ltf,rsi_div`, frescor K do `ma_cross`, revisão de sweeps) e frente 2 (imagens-aula XAUUSD/EURUSD em `magic/fortuna/`, EURUSD pendente). Sweeps >10 min: avisar antes em `dica.txt` (§7.1); entregas em `dica.txt` + handoff.
+3. **Não colidir** com a frente atual do usuário: `VisionMap/python/tv_drawings_to_zonemap.py` + teste, `magic/tv_mapas/**`, `HANDOFF-TV-MAPAS-*`, `d55_*`, `DECISIONS.md` (D56/D57), `*_state.json`, API :8000, `Dashboard/**`/`Config/**`; `dica.txt` só anexa no fim. **Não** editar `MQL5/**`, não compilar, não rodar tester (salvo nova designação expressa); código de `VisionMap/**` só via `PEDIDO:`/autorização explícita; sem commit/push sem pedido (§3).
+4. Veredito de gate só entra em `DECISIONS.md` depois do sweep e pelo processo do gate (§2); `DEFAULT_HEUR_GATES` não muda sem isso.

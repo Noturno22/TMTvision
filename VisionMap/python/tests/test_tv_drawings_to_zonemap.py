@@ -159,9 +159,17 @@ def test_convert_synthetic_end_to_end(tmp_path: Path):
     raw = conv._load_drawings(dr_path)
     tv = conv._tv_bar_table(raw)
     align = conv._align_tz_and_fit(tv, bars.index)
+    t_corr = [float(t) + align["delta_sec"] for t in tv["t_arr"]]
+    t_corr.extend(conv._epoch_utc(p["time_utc"]) + align["delta_sec"]
+                  for dr in raw["drawings"] for p in (dr.get("points") or [])
+                  if p.get("time_utc") is not None)
+    step_min = max(1, int(round(float(np.median(np.diff(
+        conv._index_epoch_sec(bars.index)))) / 60.0)))
+    cal = conv._build_cal_index(bars.index, min(t_corr), max(t_corr),
+                                step_min=step_min)
     pts = raw["drawings"][3]["points"]
-    pos0 = conv._point_pos(pts[0], align, tv, bars.index)
-    pos1 = conv._point_pos(pts[1], align, tv, bars.index)
+    pos0 = conv._point_pos(pts[0], align, tv, bars.index, cal)
+    pos1 = conv._point_pos(pts[1], align, tv, bars.index, cal)
     assert pos1 > len(bars) - 1
     p0, p1 = 3700.0, 4300.0
     i_mid = len(bars) // 2
@@ -266,7 +274,7 @@ def _long_bars() -> pd.DataFrame:
     )
 
 
-def _count_color(path: Path, bgr: tuple[int, int, int], tol: int = 20) -> int:
+def _count_color(path: Path, bgr: tuple[int, int, int], tol: int = 3) -> int:
     img = cv2.imread(str(path))
     assert img is not None
     diff = np.abs(img.astype(np.int16) - np.asarray(bgr, dtype=np.int16))
@@ -345,7 +353,7 @@ def test_window_no_lookahead_touches(tmp_path: Path):
     with (out_dir / 'touch_catalog.csv').open(encoding='utf-8') as f:
         rows = list(csv.DictReader(f))
     assert rows
-    ts = pd.to_datetime([r['ts'].replace('Z', '') for r in rows])
+    ts = pd.to_datetime([r['timestamp'].replace('Z', '') for r in rows])
     assert ts.min() >= t0 and ts.max() <= t1
 
 
@@ -379,7 +387,7 @@ def test_future_extrapolation_calendar(tmp_path: Path):
                                 out_dir=out_dir, px_per_bar=4.0,
                                 max_page_width=1200)
     zm = json.loads((out_dir / 'zonemap.json').read_text(encoding='utf-8'))
-    fut = [v for v in zm['verticals'] if v.get('time_utc', '') > '2026-12-18']
+    fut = [v for v in zm['verticals'] if v.get('time_utc', '') > '2026-12-18T23:59:59Z']
     assert len(fut) == 3
     assert meta['n_extrapolated_points'] >= 3
     times = [v['time'] for v in fut]
@@ -398,3 +406,44 @@ def test_future_extrapolation_calendar(tmp_path: Path):
     wall_days = future_days[-1] - future_days[0]
     assert span_bars < wall_days * 24 * 4 * 0.85
     assert span_bars > wall_days * 5 * 4 * 0.5
+
+
+def test_overview_height_custom(tmp_path: Path):
+    bars = _synthetic_bars()
+    dr_path = _write_drawings(
+        tmp_path / "tv_20261229_120000_mapaH_drawings.json",
+        _synthetic_drawings(bars),
+    )
+    out_dir = tmp_path / "out_h"
+    meta = conv.convert_capture(dr_path, bars, map_name="mapaH",
+                                out_dir=out_dir, px_per_bar=4.0,
+                                max_page_width=1200,
+                                overview_height=1440)
+    assert meta["overview_height"] == 1440
+    ov = cv2.imread(str(Path(meta["overview"])))
+    assert ov is not None and ov.shape[0] == 1440
+    pg = cv2.imread(meta["pages"][0]["file"])
+    assert pg is not None and pg.shape[0] == conv.CANVAS_H
+
+    zm_file = json.loads((out_dir / "zonemap.json").read_text(encoding="utf-8"))
+    zr = conv._zm_for_height(zm_file, 1440)
+    a, b = zr["price_scale"]["a"], zr["price_scale"]["b"]
+    ps = zm_file["price_scale"]
+    assert abs((float(ps["max"]) - b) / a - conv.PAD_TOP) < 1e-6
+    assert abs((float(ps["min"]) - b) / a
+               - (1440 - conv.PAD_BOTTOM)) < 1e-6
+    assert zr["image_size"]["h"] == 1440
+    assert conv._zm_for_height(zm_file, conv.CANVAS_H) is zm_file
+
+    with pytest.raises(ValueError, match="overview_height"):
+        conv.convert_capture(dr_path, bars, map_name="mapaH",
+                             out_dir=tmp_path / "out_bad_h",
+                             overview_height=10)
+    assert not (tmp_path / "out_bad_h" / "zonemap.json").exists()
+
+    meta_def = conv.convert_capture(dr_path, bars, map_name="mapaH",
+                                    out_dir=tmp_path / "out_def",
+                                    px_per_bar=4.0, max_page_width=1200)
+    assert meta_def["overview_height"] == conv.OVERVIEW_H
+    ov_def = cv2.imread(str(Path(meta_def["overview"])))
+    assert ov_def is not None and ov_def.shape[0] == conv.OVERVIEW_H

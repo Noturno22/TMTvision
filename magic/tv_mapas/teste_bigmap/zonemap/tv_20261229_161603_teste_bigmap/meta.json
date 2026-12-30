@@ -1,0 +1,93 @@
+{
+  "map": "teste_bigmap",
+  "drawings_file": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\tv_mapas\\teste_bigmap\\tv_20261229_161603_teste_bigmap_drawings.json",
+  "symbol": "XAUUSDm",
+  "interval_tv": "120",
+  "captured_page_url": "https://my.exness.com/webtrading/",
+  "bar_time_source": "timeScale._points",
+  "mt5_clock_shift_min": -60,
+  "bars_tv": 300,
+  "bars_csv": 50004,
+  "csv_range": [
+    "2026-11-23T07:00:00Z",
+    "2026-12-29T21:00:00Z"
+  ],
+  "window": {
+    "i0": 47676,
+    "i1": 50000,
+    "ts_start": "2026-11-23T07:00:00Z",
+    "ts_end": "2026-12-29T21:00:00Z",
+    "pad_bars": 16
+  },
+  "counts_by_tool": {
+    "LineToolHorzLine": 18,
+    "LineToolTrendLine": 14,
+    "LineToolVertLine": 14,
+    "LineToolRectangle": 1,
+    "LineToolText": 1
+  },
+  "drawn": {
+    "H": 18,
+    "D": 14,
+    "V": 14,
+    "Z": 1,
+    "T": 1,
+    "nodes": 33
+  },
+  "skipped_hidden": 0,
+  "skipped_nopoints": 0,
+  "n_extrapolated_points": 15,
+  "tz_offset_min": 60,
+  "matched_bars": 299,
+  "fit": {
+    "alpha": 7.650180708616559,
+    "beta": 47690.78800584832,
+    "max_resid_bars": 5.188423552339373,
+    "n_overlap_bars": 300
+  },
+  "anchors_fit": {
+    "slope": 4.00000000000001,
+    "intercept": 79.99999999956538,
+    "max_resid": 5.820766091346741e-11,
+    "n_anchors": 12
+  },
+  "touches": {
+    "total": 162,
+    "diagonal": 49,
+    "horizontal": 113
+  },
+  "annotations": [
+    {
+      "id": "T0",
+      "tv_id": "zjc5iz",
+      "text": "TMT",
+      "pos": 47216.0,
+      "price": 4127.400333885658,
+      "pixel_x": 188944.0,
+      "time": "2026-11-16T07:00:00Z",
+      "color": null
+    }
+  ],
+  "overview": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\tv_mapas\\teste_bigmap\\zonemap\\tv_20261229_161603_teste_bigmap\\overview.png",
+  "pages": [
+    {
+      "file": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\tv_mapas\\teste_bigmap\\zonemap\\tv_20261229_161603_teste_bigmap\\pages\\page_001.png",
+      "bar_start": 47676,
+      "bar_end": 49135,
+      "ts_start": "2026-11-23T07:00:00Z",
+      "ts_end": "2026-12-15T08:30:00Z"
+    },
+    {
+      "file": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\tv_mapas\\teste_bigmap\\zonemap\\tv_20261229_161603_teste_bigmap\\pages\\page_002.png",
+      "bar_start": 49063,
+      "bar_end": 49999,
+      "ts_start": "2026-12-14T13:30:00Z",
+      "ts_end": "2026-12-29T20:45:00Z"
+    }
+  ],
+  "warnings": [
+    "1 de 300 barras TV sem barra M15 exata no CSV (gap/feriado ou pausa diaria); posição interpolada pelo índice",
+    "fit linear com resíduo 5.19 barras (diagnóstico; não usado para posicionar pontos mapeados por timestamp)",
+    "15 ponto(s) fora do range do CSV: posição por calendário de negociação estendido (fallback linear só se calendário não cobrir)"
+  ]
+}

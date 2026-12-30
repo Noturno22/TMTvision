@@ -1,0 +1,82 @@
+INFO:     Started server process [12540]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+fold 2026-06: acc=0.737 base=0.484 margin=+25.3pp F1(REJECT)=0.747 F1(NONE)=0.727 true_REJECT=48.4% pred_REJECT=55.4% logloss=0.533 ece=0.064\u21920.030(platt) n_test=21644
+fold 2026-07: acc=0.689 base=0.523 margin=+16.6pp F1(REJECT)=0.705 F1(NONE)=0.671 true_REJECT=47.7% pred_REJECT=57.7% logloss=0.569 ece=0.085\u21920.085(none) n_test=27632
+fold 2026-08: acc=0.702 base=0.470 margin=+23.2pp F1(REJECT)=0.724 F1(NONE)=0.676 true_REJECT=53.0% pred_REJECT=55.1% logloss=0.554 ece=0.037\u21920.037(none) n_test=19302
+fold 2026-09: acc=0.713 base=0.489 margin=+22.4pp F1(REJECT)=0.726 F1(NONE)=0.700 true_REJECT=51.1% pred_REJECT=53.3% logloss=0.543 ece=0.037\u21920.037(none) n_test=26329
+fold 2026-10: acc=0.732 base=0.479 margin=+25.3pp F1(REJECT)=0.748 F1(NONE)=0.715 true_REJECT=52.1% pred_REJECT=54.0% logloss=0.516 ece=0.023\u21920.023(none) n_test=28759
+fold 2026-11: acc=0.726 base=0.545 margin=+18.1pp F1(REJECT)=0.701 F1(NONE)=0.747 true_REJECT=45.5% pred_REJECT=46.2% logloss=0.546 ece=0.043\u21920.043(none) n_test=33479
+fold 2026-12: acc=0.705 base=0.535 margin=+16.9pp F1(REJECT)=0.677 F1(NONE)=0.728 true_REJECT=46.5% pred_REJECT=44.9% logloss=0.562 ece=0.032\u21920.032(none) n_test=22863
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\uvicorn\protocols\http\httptools_impl.py", line 427, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\uvicorn\middleware\proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\applications.py", line 1222, in __call__
+    await super().__call__(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\middleware\errors.py", line 186, in __call__
+    raise exc
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\middleware\errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\telemetry\_asgi.py", line 164, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 2965, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 1922, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 3051, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 1951, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 1379, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 179, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 165, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 769, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\.venv\Lib\site-packages\fastapi\routing.py", line 388, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\api\routes\zonemap.py", line 287, in post_extract
+    image_path = _save_image(data, run_dir, stem)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Roaming\MetaQuotes\Terminal\53785E099C927DB68A545C249CDBCE06\MQL5\Quan5\PythonAI\api\routes\zonemap.py", line 115, in _save_image
+    path.write_bytes(data)
+  File "C:\Users\Noturno\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1036, in write_bytes
+    with self.open(mode='wb') as f:
+         ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Noturno\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\VisionMap\\output\\upload\\estudo_de_rea_ao_em_diagonais__vermelho__e_resistencia_e_suporte_20261225-145231\\estudo_de_rea_ao_em_diagonais__vermelho__e_resistencia_e_suporte.png'

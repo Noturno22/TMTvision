@@ -64,6 +64,21 @@ todos**):
   mudança em código de `VisionMap/**` continua da stream A — `PEDIDO:`
   (§1, **a Fortuna é isenta por ter as mesmas permissões do CEO — CEO revisa**); análise antes do
   código (§4.1) vale para qualquer afinação.
+- **Frente paralela OBRIGATÓRIA da Fortuna (decisão do usuário em 2026-12-30):**
+  a sessão B **não fica ociosa esperando `TREINO:` pontual** — tem obrigação
+  contínua de trabalhar em **gates + treino VisionMap XAUUSD/EURUSD** em
+  paralelo ao trabalho do usuário, desde que **não colida** com a frente
+  ativa dele (hoje: TV MAPAS / conversor `tv_drawings_to_zonemap.py`,
+  `magic/tv_mapas/**`, `HANDOFF-TV-MAPAS-*`, `d55_*`, `DECISIONS.md` D56/D57).
+  Obrigatoriedade é de **tema/responsabilidade**, não de posse exclusiva de
+  arquivo (§1: A e B abertas a todos). Antes de editar, anunciar `STREAM B`
+  em `dica.txt` (append-only); sweeps >10 min exigem aviso prévio (§7.1);
+  entregas em `dica.txt` + handoff da stream afetada; `magic/fortuna/` é
+  dela exclusivamente; sem `MQL5/**` (pausada), sem `*_state.json`, sem
+  commit/push sem pedido (§3). Tarefa inicial registrada em `dica.txt`
+  (2026-12-30): `rsi_div` @age=48 G2/G3 OOS + combo `ma_cross,ltf,rsi_div`,
+  frescor K do `ma_cross`, revisão dos sweeps/deliberações e imagens-aula
+  de reações XAUUSD/EURUSD em `magic/fortuna/` (EURUSD ainda sem imagem).
 
 ## 2. Arquivos compartilhados (vários escrevem — protocolo)
 

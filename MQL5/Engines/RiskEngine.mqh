@@ -340,9 +340,11 @@ public:
                " (accepted - strategy validated at bar close)");
       }
       
-      // Calculate lot size
-      double slPips = MathAbs(signal.entryPrice - signal.stopLoss);
-      double lotSize = CalculateLotSize(slPips);
+      // Calculate lot size from REAL cash risk. Tick-value heuristics
+      // underprice XAUUSDc (cent accounts) by ~100x and inflate lots.
+      double slDist = MathAbs(signal.entryPrice - signal.stopLoss);
+      ENUM_ORDER_TYPE approveType = (signal.type == SIGNAL_SELL) ? ORDER_TYPE_SELL : ORDER_TYPE_BUY;
+      double lotSize = CalculateLotSize(slDist, approveType);
       
       if(lotSize <= 0)
       {
@@ -350,15 +352,18 @@ public:
          return decision;
       }
 
-      // Min-lot money box: se UMA perna a 0.01 risco mais que o box por perna
-      // (saldo x InpMaxRiskPerLegPct), em contas pequenas vale o FALLBACK:
-      // 1 perna a VOLUME_MIN (nunca split 2-3), enquanto o custo ficar abaixo
-      // de metade do trava (StopEquity/2). O cinto final contra colapso
-      // continua sendo o StopEquity. Se o min-lot ja dispara o trava, e HARD.
-      double tV = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_VALUE);
-      double tS = SymbolInfoDouble(Symbol(), SYMBOL_TRADE_TICK_SIZE);
+      // Min-lot money box: se UMA perna a volume minimo risco mais que o box
+      // por perna (saldo x InpMaxRiskPerLegPct), em contas pequenas vale o
+      // FALLBACK: 1 perna a VOLUME_MIN (nunca split 2-3), enquanto o custo
+      // ficar abaixo de metade do trava (StopEquity/2). O cinto final contra
+      // colapso continua sendo o StopEquity. Se o min-lot ja dispara o trava, e HARD.
       double mL = SymbolInfoDouble(Symbol(), SYMBOL_VOLUME_MIN);
-      double legRisk = (tV > 0 && tS > 0 && mL > 0) ? slPips * (tV / tS) * mL : 0.0;
+      double legRisk = CashRiskForMove(slDist, approveType, signal.entryPrice, mL);
+      if(legRisk <= 0)
+      {
+         decision.blockReason = "cannot calculate leg risk for " + Symbol();
+         return decision;
+      }
       double perLegBox = AccountInfoDouble(ACCOUNT_BALANCE) * (m_maxRiskPerLegPct / 100.0);
       bool boxExceeded = false;
       if(legRisk > perLegBox)
@@ -414,12 +419,28 @@ public:
       }
       lotSize = decision.approvedLotSize;
 
+      // N0 (usuario 2026-12-20): teto por perna sobre o risco REAL do lote
+      // aprovado (OrderCalcProfit = qualquer contract/simbolo; o check de
+      // min-lote acima e inerte em contracts pequenos tipo XAUUSDc). Backstop:
+      // o sizing orca em riskPerTradePct x conf (< 5%) entao so dispara em
+      // bug de sizing. So com hardBlock (fallback legado isento).
+      if(m_maxRiskPerLegHardBlock)
+      {
+         double realLegRisk = CashRiskForMove(slDist, approveType, signal.entryPrice, decision.approvedLotSize);
+         if(realLegRisk > perLegBox)
+         {
+            decision.blockReason = "N0: real leg risk " + DoubleToString(realLegRisk, 2) +
+                                   " > cap " + DoubleToString(perLegBox, 2) +
+                                   " (" + DoubleToString(m_maxRiskPerLegPct, 1) + "% balance, hard block)";
+            return decision;
+         }
+      }
+
       // Margin guard: precisa de free margin >= buffer x margem do lote.
       // R5: perfil de ouro usa box de margem mais leve.
       double effBuf = MathMax(1.0, m_marginBuffer * m_profileMarginMult);
       double marginReq = 0.0;
-      ENUM_ORDER_TYPE otype = (signal.type == SIGNAL_SELL) ? ORDER_TYPE_SELL : ORDER_TYPE_BUY;
-      if(!OrderCalcMargin(otype, Symbol(), lotSize, signal.entryPrice, marginReq))
+      if(!OrderCalcMargin(approveType, Symbol(), lotSize, signal.entryPrice, marginReq))
          marginReq = 0.0;
       double freeMargin = AccountInfoDouble(ACCOUNT_MARGIN_FREE);
       if(marginReq > 0 && (freeMargin <= 0 || freeMargin < marginReq * effBuf))
@@ -535,46 +556,54 @@ public:
       return count;
    }
    
-   //+------------------------------------------------------------------+
-   //| Calculate position size based on risk parameters                 |
-   //+------------------------------------------------------------------+
-   double CalculateLotSize(double stopLossPips)
-   {
-      double balance = AccountInfoDouble(ACCOUNT_BALANCE);
-      double riskAmount = balance * (m_riskPerTradePct / 100.0);
-      
-       // Get symbol info
-       string symbol = Symbol();
-       double tickValue = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_VALUE);
-       double tickSize  = SymbolInfoDouble(symbol, SYMBOL_TRADE_TICK_SIZE);
+    //+------------------------------------------------------------------+
+    //| Cash loss/risk of a price move for a reference volume.           |
+    //| OrderCalcProfit respects contract size, tick value and account   |
+    //| currency (cent accounts included) - no tick heuristics.          |
+    //+------------------------------------------------------------------+
+    double CashRiskForMove(const double priceMove, const ENUM_ORDER_TYPE otype,
+                           const double price, const double volume) const
+    {
+       if(priceMove <= 0.0 || price <= 0.0 || volume <= 0.0)
+          return 0.0;
        
-       if(tickValue == 0 || tickSize == 0 || stopLossPips == 0)
+       double closePrice = (otype == ORDER_TYPE_SELL) ? price - priceMove : price + priceMove;
+       double profit = 0.0;
+       if(!OrderCalcProfit(otype, Symbol(), volume, price, closePrice, profit))
+          return 0.0;
+       
+       return MathAbs(profit);
+    }
+    
+    //+------------------------------------------------------------------+
+    //| Calculate position size based on risk parameters                 |
+    //+------------------------------------------------------------------+
+    double CalculateLotSize(const double stopLossDist, const ENUM_ORDER_TYPE otype)
+    {
+       double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+       double riskAmount = balance * (m_riskPerTradePct / 100.0);
+       
+       string symbol = Symbol();
+       double riskPerLot = CashRiskForMove(stopLossDist, otype, SymbolInfoDouble(symbol, SYMBOL_ASK), 1.0);
+       if(riskPerLot <= 0)
           return 0;
        
-       // tickValue is quoted PER LOT (1.0) by MT5; value per price-unit per
-       // lot is (tickValue / tickSize). Do NOT multiply by contractSize again
-       // (that caused a ~100x inflation on XAUUSD, collapsing sizing to min-lot).
-       double pipValue = tickValue / tickSize;
-       double slValue = stopLossPips * pipValue;
-      
-      if(slValue == 0)
-         return 0;
-      
-      double rawLots = riskAmount / slValue;
-      
-      // Clamp to min/max
-      double minLot = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN);
-      double maxLot = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MAX);
-      double lotStep = SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP);
-      
-      rawLots = MathMax(minLot, MathMin(maxLot, rawLots));
-      
-      // Round to lot step
-      if(lotStep > 0)
-         rawLots = MathFloor(rawLots / lotStep) * lotStep;
-      
-      return NormalizeDouble(rawLots, 2);
-   }
+       double rawLots = riskAmount / riskPerLot;
+       
+       // Clamp to min/max
+       double minLot = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MIN);
+       double maxLot = SymbolInfoDouble(symbol, SYMBOL_VOLUME_MAX);
+       double lotStep = SymbolInfoDouble(symbol, SYMBOL_VOLUME_STEP);
+       
+       rawLots = MathMax(minLot, MathMin(maxLot, rawLots));
+       
+       // Round DOWN to lot step, then keep the minimum volume.
+       if(lotStep > 0)
+          rawLots = MathFloor(rawLots / lotStep) * lotStep;
+       rawLots = MathMax(minLot, MathMin(maxLot, rawLots));
+       
+       return NormalizeDouble(rawLots, 4);
+    }
 
 private:
    //+------------------------------------------------------------------+
@@ -621,7 +650,7 @@ private:
       lots = MathMin(maxLot, lots * minLot);
       if(lotStep > 0)
          lots = MathFloor(lots / lotStep) * lotStep;
-      return NormalizeDouble(MathMax(minLot, lots), 2);
+      return NormalizeDouble(MathMax(minLot, MathMin(maxLot, lots)), 4);
    }
 
 public:

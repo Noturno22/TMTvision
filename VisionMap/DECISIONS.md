@@ -1999,3 +1999,46 @@ Decisoes do usuario (28/12), a partir do estudo reacao 23-24/12:
    - Cautela: `minmap` foi janela de queda forte (SELL geral 74.1% a 2 ATR),
      por isso aproximacao pura de BUY sofreu; confirmar em amostra maior
      (walk-forward multi-mes) antes de virar feature/gate no walker.
+
+## D56 - Veredito D24 do teste D55 causal como gate AND sobre a R1: DROP (2026-12-29)
+
+Pergunta: a regra D55 (quadrante LTA/LTB + filtro de rompimento RSI/POC),
+convertida em **gate AND sobre os sinais da R1 ativa** (nunca troca lado),
+melhora o bot sob o protocolo D24?
+
+**Metodo (congelado ANTES do run em
+`Docs/status/ANALISE-D55-CAUSAL-D24-20261229.md` §2/§3/§6):** M15 canonico
+`dataset/XAUUSD_M15.csv` (33.691 barras), M5/H1 canonicos, receita ativa
+`gen_mode_heuristic` + `filter_min_risk(6.0)` + `ma_cross,ltf` +
+`hmin/p50` + `simulate(max_open=1, spread=0.20)`; `FeatureBuilder(m15, h1)`
+identico a `backtest_compare.main` (paridade exata: `ref` B0 = 137 trades,
++41,06R, PF 1,50, DD 13,04R = Fase 5). Painel 5 mapas simulados
+separadamente (`ref`, `bigmap`, `big_view`, `minmap_m15big`,
+`auto_20260515`) + pooled com dedup por `(entry_bar, direction)`; splits
+cronologicos H1=2025-09..2026-04 e H2=2026-05..2026-12. Causalidade: so
+barras `<= i`, `angle_deg < 0` (fallback `price_at(i) > price_at(i-1)`),
+`rsi14` Wilder e POC 200 barras `<= i`; sem `label`/MFE/MAE futuro.
+Teste automatico de no-lookahead (perturbacao de barras `> i`) nos testes.
+
+**Veredito: DROP (conclusivo, `n >= 50` em todas as metades).**
+`combined` (D55): pooled_full n=631 / +48,56R / PF 1,10 / DD 49,24 vs B0
+n=734 / +52,93R / PF 1,09 / DD 45,34; pooled_H1 n=165 / -28,65R / PF 0,80
+vs B0 n=207 / -13,90R / PF 0,92 (netR e PF pioram); pooled_H2 n=466 /
++77,21R / PF 1,23 vs B0 n=527 / +66,83R / PF 1,17 (melhora absoluta mas
+**perde 61 trades** — viola clausula "sem degradacao de n" do KEEP D24).
+`breakout_filtered` isolado: DROP em ambas as metades (pooled_H1
+-13,81R/PF 0,77 n=67; pooled_H2 -0,26R/PF 1,00 n=141). `quadrant` isolado
+nao promove: pooled_full +54,40R/PF 1,15 com queda de 235 trades e H1
+-27,43R/PF 0,73 vs B0 -13,90R/0,92.
+
+**Cobertura:** `minmap_m15big` gerou 0 sinais R1 elegíveis no M15 canonico
+(0 contribuicao ao pooled; registrado no relatorio).
+
+**Consequencia:** nenhum gate novo, `DEFAULT_HEUR_GATES` = `ma_cross,ltf`
+intacto, `DEFAULT_EXIT_*` intacto, `/score` e EA inalterados. D55 permanece
+apenas como regra visual/estudo documentado em D55 (sem wiring). Evidencia:
+`Docs/status/RELATORIO-D55-CAUSAL-D24-20261229.md`,
+`VisionMap/output/d55_causal_d24_{trades.csv,summary.json}`,
+`VisionMap/python/d55_causal_gate.py`,
+`VisionMap/python/tests/test_d55_causal_gate.py` (suíte VisionMap
+**497 passed**). Nada commitado (só com PEDIDO).

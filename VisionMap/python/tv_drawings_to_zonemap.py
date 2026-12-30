@@ -57,6 +57,7 @@ PAD_TOP = 70.0
 PAD_BOTTOM = 70.0
 PAD_RIGHT = 80.0
 CANVAS_H = 800
+OVERVIEW_H = 1600
 OVERVIEW_MAX_W = 8000
 PAGE_OVERLAP = 0.05
 TZ_SEARCH_MIN = 14 * 60
@@ -156,8 +157,7 @@ def _session_labels(index: pd.DatetimeIndex,
 def _build_cal_index(index: pd.DatetimeIndex, min_sec: float, max_sec: float,
                      *, step_min: int = 15) -> SimpleNamespace:
     unit = getattr(index, "unit", None) or np.datetime_data(index.dtype)[0]
-    div = {"s": 1, "ms": 10 ** 3, "us": 10 ** 6, "ns": 10 ** 9}[unit]
-    tick_step = int(step_min) * 60 * div
+    tick_step = int(step_min) * 60 * 10 ** 9
     mask = _session_labels(index)
     idx_sec = _index_epoch_sec(index)
     past_count = 0
@@ -166,9 +166,9 @@ def _build_cal_index(index: pd.DatetimeIndex, min_sec: float, max_sec: float,
     if min_sec < idx_sec[0]:
         first = int(index[0].value)
         ticks = np.arange(first - tick_step,
-                          int(min_sec) * div - tick_step, -tick_step,
-                          dtype=np.int64)[::-1]
-        cand = pd.DatetimeIndex(pd.to_datetime(ticks, unit=unit))
+                          int(math.floor(min_sec)) * 10 ** 9 - tick_step,
+                          -tick_step, dtype=np.int64)[::-1]
+        cand = pd.DatetimeIndex(pd.to_datetime(ticks, unit="ns")).as_unit(unit)
         keep = np.asarray([
             (int(t.weekday()) in mask
              and (int(t.hour), int(t.minute)) in mask[int(t.weekday())])
@@ -179,9 +179,9 @@ def _build_cal_index(index: pd.DatetimeIndex, min_sec: float, max_sec: float,
     if max_sec > idx_sec[-1]:
         last = int(index[-1].value)
         ticks = np.arange(last + tick_step,
-                          int(math.ceil(max_sec)) * div + tick_step,
+                          int(math.ceil(max_sec)) * 10 ** 9 + tick_step,
                           tick_step, dtype=np.int64)
-        cand = pd.DatetimeIndex(pd.to_datetime(ticks, unit=unit))
+        cand = pd.DatetimeIndex(pd.to_datetime(ticks, unit="ns")).as_unit(unit)
         keep = np.asarray([
             (int(t.weekday()) in mask
              and (int(t.hour), int(t.minute)) in mask[int(t.weekday())])
@@ -553,10 +553,15 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
                     include_hidden: bool = False, with_touches: bool = True,
                     max_page_width: int = 6000,
                     mt5_clock_shift_min: int = 0,
-                    window_pad_bars: int = 16) -> dict:
+                    window_pad_bars: int = 16,
+                    overview_height: int = OVERVIEW_H) -> dict:
     drawings_path = Path(drawings_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    min_ov_h = 2 * int(PAD_BOTTOM) + 100
+    if int(overview_height) < min_ov_h:
+        raise ValueError(
+            f"overview_height invalido: {overview_height} (minimo {min_ov_h})")
     raw = _load_drawings(drawings_path)
     tv = _tv_bar_table(raw)
     align = _align_tz_and_fit(tv, bars.index)
@@ -853,7 +858,8 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
     n_touches_h = sum(1 for r in rows if r["zone_kind"] == "horizontal")
 
     overview = _render_overview(bars, zm, rows, items, out_dir, map_name, raw,
-                                b0_win=i0_win, b1_win=i1_win)
+                                b0_win=i0_win, b1_win=i1_win,
+                                height=overview_height)
     pages = _render_pages(bars, zm, rows, items, out_dir, map_name, raw,
                           px_per_bar=px_per_bar, max_page_width=max_page_width,
                           b0_win=i0_win, b1_win=i1_win)
@@ -890,6 +896,7 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
                     "horizontal": n_touches_h},
         "annotations": annotations,
         "overview": str(overview),
+        "overview_height": int(overview_height),
         "pages": pages,
         "warnings": warnings,
     }
@@ -912,9 +919,26 @@ def _common_header(zm: dict, raw: dict) -> str:
             f"{zm['time_range']['start']} .. {zm['time_range']['end']}")
 
 
+def _zm_for_height(zm: dict, height: int) -> dict:
+    height = int(height)
+    if height == int(CANVAS_H):
+        return zm
+    ps = zm["price_scale"]
+    p_lo, p_hi = float(ps["min"]), float(ps["max"])
+    y0, y1 = PAD_TOP, float(height) - PAD_BOTTOM
+    a = -(p_hi - p_lo) / (y1 - y0)
+    b = p_hi - a * y0
+    out = dict(zm)
+    out["price_scale"] = {**ps, "a": a, "b": b}
+    out["roi"] = {**zm.get("roi", {}), "y0": y0, "y1": y1}
+    out["image_size"] = {**zm.get("image_size", {}), "h": height}
+    return out
+
+
 def _render_overview(bars: pd.DataFrame, zm: dict, rows: list[dict],
                      items: list[dict], out_dir: Path, map_name: str,
-                     raw: dict, *, b0_win: int, b1_win: int) -> Path:
+                     raw: dict, *, b0_win: int, b1_win: int,
+                     height: int = OVERVIEW_H) -> Path:
     b0, b1 = int(b0_win), int(min(b1_win, len(bars)))
     if b1 - b0 < 2:
         b0, b1 = 0, len(bars)
@@ -924,8 +948,9 @@ def _render_overview(bars: pd.DataFrame, zm: dict, rows: list[dict],
     width = max(320, int(math.ceil(full_w * sx)))
     origin = PAD_X + b0 * step_px
     x_map = lambda pos: (PAD_X + float(pos) * step_px - origin) * sx
-    img = _render_slice(bars, zm, rows, items, x_map=x_map, width=width,
-                        height=CANVAS_H, b0=b0, b1=b1,
+    zm_ov = _zm_for_height(zm, height)
+    img = _render_slice(bars, zm_ov, rows, items, x_map=x_map, width=width,
+                        height=int(height), b0=b0, b1=b1,
                         title=_common_header(zm, raw) + " | OVERVIEW")
     path = out_dir / "overview.png"
     _write_png(img, path)
@@ -989,6 +1014,9 @@ def main(argv=None) -> int:
     ap.add_argument("--max-page-width", type=int, default=6000)
     ap.add_argument("--window-pad-bars", type=int, default=16,
                     help="margem M15 simétrica além das barras visíveis do TV")
+    ap.add_argument("--overview-height", type=int, default=OVERVIEW_H,
+                    help="altura em px do overview.png (pages ficam em "
+                         f"{CANVAS_H}; default {OVERVIEW_H})")
     ap.add_argument("--include-hidden", action="store_true")
     ap.add_argument("--no-touches", action="store_true")
     ap.add_argument("--all", action="store_true",
@@ -1023,7 +1051,8 @@ def main(argv=None) -> int:
                     with_touches=not args.no_touches,
                     max_page_width=args.max_page_width,
                     mt5_clock_shift_min=mt5_shift,
-                    window_pad_bars=args.window_pad_bars)
+                    window_pad_bars=args.window_pad_bars,
+                    overview_height=args.overview_height)
                 print(f"[{g['key']}] {cap['path'].name} -> {out_dir} "
                       f"(H={meta['drawn']['H']} D={meta['drawn']['D']} "
                       f"V={meta['drawn']['V']} "

@@ -351,16 +351,16 @@ void InitRuntimeConfig()
    g_rtFlags.runVisionMap= (g_strategyMode == STRATEGY_VISIONMAP);
    // confluence voters (used when comboMode != 0); confBoom also mirrors the
    // BOOM confluence filter so the dashboard switch starts in sync with it
-   g_rtFlags.confBoom     = g_rtFlags.runBoom && g_rtFlags.confluenceEnabled;
+   g_rtFlags.confBoom     = InpConfBoom || (g_rtFlags.runBoom && g_rtFlags.confluenceEnabled);
    g_rtFlags.confMaCross  = InpMaCrossAsConfluence;
    g_rtFlags.confMeanRev  = false;
    g_rtFlags.confHft      = false;
    g_rtFlags.confAurum    = false;
    g_rtFlags.confPullback = false;
    g_rtFlags.confGann     = InpGannAsConfluence || (g_strategyMode == STRATEGY_GANN);
-   g_rtFlags.confVisionMap= false;
-   g_rtFlags.comboMode = 0; // 0=off(independent),1=AND,2=OR,3=N_OF_M
-   g_rtFlags.comboMin  = 2;
+   g_rtFlags.confVisionMap= InpConfVisionMap;
+   g_rtFlags.comboMode = InpComboMode; // 0=off(independent),1=AND,2=OR,3=N_OF_M
+   g_rtFlags.comboMin  = InpComboMin;
 
    g_rtParams.riskPerTradePct       = InpRiskPerTradePct;
    g_rtParams.maxDailyDrawdownPct   = InpMaxDailyDrawdownPct;
@@ -930,6 +930,7 @@ int OnInit()
                               InpHftDailyLock, InpHftDailyTargetPct,
                               InpHftDailyLossPct, InpHftMaxTradesPerDay,
                               InpHftSwingEvery, InpHftSwingRewardMult, InpHftSwingSlAtrMult);
+   g_hft.SetVisionBias(g_ai, InpHftUseVisionBias);
 
    g_aurum = new CAurumStrategyEngine(g_market);
    g_aurum.SetParameters(InpAurumMinRR, InpAurumClockTolerance,

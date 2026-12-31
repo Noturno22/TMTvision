@@ -38,7 +38,10 @@ Conversor `VisionMap/python/tv_drawings_to_zonemap.py` (a criar) lendo `magic/tv
 e gerando, por mapa: zonemap `visionmap.zonemap.v1` (linear em indice de barra, sem
 OCR/`ref_levels.py`), `touch_catalog.csv` (`iter_touches`), **1 PNG por zona
 em `zones/zone_<id>.png` (1366x641, sem `overview.png`/`pages/` — decisão
-D57)** + `meta.json`.
+D57)** + `meta.json`. **Velas do render agregadas ao `interval` do TV**
+(120min = 8 M15 por vela; `meta.candle_interval`/`candle_factor`, §17 do
+handoff) — mesma contagem de velas do grafico ao vivo; toques/linhas
+continuam no espaco M15.
 Especificacao completa, estado exato e proximos passos:
 `Docs/status/HANDOFF-TV-MAPAS-20261229.md`.
 

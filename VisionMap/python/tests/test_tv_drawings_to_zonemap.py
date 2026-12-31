@@ -654,3 +654,111 @@ def test_series_style_end_to_end_and_fallback(tmp_path: Path):
     # 879/880 barras são de baixa -> corpo vermelho do fallback presente
     assert any(_count_color(p, _tinted(conv._SELL)) > 0 for p in pngs_old)
     assert all(_count_color(p, _tinted((0, 0, 0))) == 0 for p in pngs_old)
+
+
+def test_candle_aggregation_8m15_to_1_ohlc_and_body_px(tmp_path: Path):
+    # §17: 8 M15 -> 1 vela de 120min no render (mesma contagem do TV ao vivo)
+    idx = pd.DatetimeIndex(pd.date_range("2026-12-01 00:00", periods=16,
+                                         freq="15min"))
+    o = [100.0] * 8 + [110.0] * 8
+    h = [106.0] * 8 + [112.0] * 8
+    lo = [99.0] * 8 + [98.0] * 8
+    c = [105.0] * 8 + [100.0] * 8
+    h[3], lo[5] = 110.0, 90.0        # extremos do grupo 0 (alta)
+    h[10], lo[12] = 115.0, 95.0      # extremos do grupo 1 (baixa)
+    bars = pd.DataFrame({"open": o, "high": h, "low": lo, "close": c,
+                         "volume": [1000.0] * 16}, index=idx)
+    anchor = float(conv._index_epoch_sec(idx)[0])
+    cb = conv._aggregate_candles(bars, 7200.0, anchor)
+    assert len(cb) == 2
+    g0, g1 = cb.iloc[0], cb.iloc[1]
+    assert (int(g0["i0"]), int(g0["i1"])) == (0, 7)
+    assert (int(g1["i0"]), int(g1["i1"])) == (8, 15)
+    assert (g0["open"], g0["high"], g0["low"], g0["close"]) == \
+        (100.0, 110.0, 90.0, 105.0)
+    assert (g1["open"], g1["high"], g1["low"], g1["close"]) == \
+        (110.0, 115.0, 95.0, 100.0)
+
+    # render na escala de zona: 16 M15 em 160px -> px_bar=10; a vela de
+    # 8 M15 ocupa 80px -> corpo 79px (>= 3px) com borda (bw >= 3)
+    x_map = lambda pos: float(pos) * 10.0
+    img = conv._render_slice(bars, _CANDLE_ZM, [], [], x_map=x_map,
+                             width=160, height=200, b0=0, b1=16,
+                             title="t", candles=_TV_STYLE,
+                             candle_bars=cb)
+    # y = 200 - preco; grupo 0 (alta): corpo 95..100 centrado em x=35
+    assert tuple(img[97, 10]) == (0, 0, 255)      # vermelho (up)
+    assert tuple(img[97, 74]) == (255, 0, 0)      # borda direita (x_left=-4, bw=79)
+    assert tuple(img[90, 35]) == (0, 255, 255)    # wick topo (high=110)
+    n_red = int(np.count_nonzero((img[97] == (0, 0, 255)).all(axis=1)))
+    assert n_red >= 3
+    # grupo 1 (baixa): corpo 90..100 centrado em x=115
+    assert tuple(img[95, 100]) == (0, 255, 0)     # verde (down)
+    assert tuple(img[95, 76]) == (255, 0, 0)      # borda esquerda
+
+    # fiação end-to-end: captura 120min -> fator 8 e o PNG muda de verdade
+    # (rect full-window: as velas entram na zona e são visíveis)
+    bars2 = _synthetic_bars()
+    dr = _write_drawings(
+        tmp_path / "tv_20261229_120000_agg_drawings.json",
+        _full_window_rect_drawings(bars2))
+    meta8 = conv.convert_capture(dr, bars2, map_name="mapaA",
+                                 out_dir=tmp_path / "out_agg",
+                                 px_per_bar=4.0)
+    assert meta8["candle_factor"] == 8
+    assert meta8["candle_interval"] == 120
+
+    data15 = _full_window_rect_drawings(bars2)
+    data15["interval"] = "15"
+    dr15 = _write_drawings(
+        tmp_path / "tv_20261229_120001_plain_drawings.json", data15)
+    meta15 = conv.convert_capture(dr15, bars2, map_name="mapaA",
+                                  out_dir=tmp_path / "out_plain",
+                                  px_per_bar=4.0)
+    png8 = tmp_path / "out_agg" / meta8["zones_png"][0]["file"]
+    png15 = tmp_path / "out_plain" / meta15["zones_png"][0]["file"]
+    # velas presentes na zona (cores do fallback tingidas pelo retângulo)
+    assert (_count_color(png8, _tinted(conv._BUY))
+            + _count_color(png8, _tinted(conv._SELL))) > 0
+    img8, img15 = cv2.imread(str(png8)), cv2.imread(str(png15))
+    assert img8 is not None and img15 is not None
+    # abaixo do header (o título cita interval=) a agregação muda os pixels
+    assert not (img8[conv._HEADER_H:] == img15[conv._HEADER_H:]).all()
+
+
+def test_no_interval_tv_factor_1_keeps_current_render(tmp_path: Path):
+    # negativo: sem `interval` no JSON (ou não múltiplo do passo CSV) ->
+    # fator 1 = M15 por M15, pixel a pixel o render de sempre (sem candle_bars)
+    bars = _synthetic_bars()
+
+    def _run(data: dict, name: str) -> tuple[dict, np.ndarray]:
+        p = _write_drawings(tmp_path / f"{name}_drawings.json", data)
+        meta = conv.convert_capture(p, bars, map_name="mapaA",
+                                    out_dir=tmp_path / name,
+                                    px_per_bar=4.0)
+        img = cv2.imread(str(tmp_path / name / meta["zones_png"][0]["file"]))
+        assert img is not None
+        return meta, img
+
+    data_no = _full_window_rect_drawings(bars)
+    del data_no["interval"]
+    meta_no, img_no = _run(data_no, "no_interval")
+
+    data_15 = _full_window_rect_drawings(bars)
+    data_15["interval"] = "15"          # ratio 1 < 2: nada a agregar
+    meta_15, img_15 = _run(data_15, "interval_15")
+
+    assert meta_no["candle_factor"] == 1
+    assert meta_no["candle_interval"] is None
+    assert meta_15["candle_factor"] == 1
+    assert meta_15["candle_interval"] is None
+    # velas M15 visíveis nas duas (o caminho de sempre está renderizando)
+    assert (_count_color(str(tmp_path / "no_interval"
+                             / meta_no["zones_png"][0]["file"]),
+                         _tinted(conv._BUY))
+            + _count_color(str(tmp_path / "no_interval"
+                               / meta_no["zones_png"][0]["file"]),
+                           _tinted(conv._SELL))) > 0
+    # mesmo render M15 de sempre: idêntico pixel a pixel (fora do header,
+    # que cita o campo `interval` diferente nas duas capturas)
+    assert (img_no[conv._HEADER_H:] == img_15[conv._HEADER_H:]).all()

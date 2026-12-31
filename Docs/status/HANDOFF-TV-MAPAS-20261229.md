@@ -1119,3 +1119,75 @@ Medido com `cv2.imread` (sem MT5):
 
 `DECISIONS.md` (D57 pendente), `MQL5/**` pausada, API `:8000`,
 `*_state.json`, sujo alheio; `sync.ps1` NAO rodado neste STOP.
+---
+
+## 17. FIX 2026-12-31 - VELAS DO RENDER AGREGADAS AO INTERVALO DO TV (120min)
+
+> Problema reportado na conferencia dos 17 PNGs: as velas saiam em M15
+> (px/bar ~0,44 -> corpo 1px, "rabisco") e nao batiam com o grafico do TV
+> ao vivo (referencia `magic/tv_mapas/ideia/ideia2.png`). A sessao B
+> (Fortuna) homologou as 2 perguntas: (1) SIM agregar a 120min; (2) docs
+> agora, commit so com `PEDIDO`.
+
+### 17.1 Analise (AGENTS 4.1) - alternativas
+
+- **(A) AGREGAR M15 -> intervalo do TV antes de desenhar** - ESCOLHIDA:
+  reproduz a ideia2 (mesma contagem de velas do chart ao vivo).
+- (B) aumentar o bw minimo - REJEITADA: continua rabisco e nao bate com o
+  TV (a largura sem a agregacao mente sobre o tempo de cada vela).
+- (C) render em resolucao maior - REJEITADA: D57 fixou 1366x641.
+
+### 17.2 Codigo (`VisionMap/python/tv_drawings_to_zonemap.py`)
+
+- **`_aggregate_candles(bars, interval_sec, anchor_sec)`** (nova, antes de
+  `_render_slice`): 1 vela por intervalo do TV com OHLC (open 1a, high max,
+  low min, close ultima) + `i0/i1` (indices M15 inclusos). Fronteiras de
+  **TEMPO** ancoradas na 1a barra TV visível (`t_arr[0]+delta_sec`) - gaps/
+  fim de semana nao desalinham as velas das do chart (agrupar por indice
+  desalinharia: no fixture sintetico, p. ex., so ha 4 barras por 2h).
+- `convert_capture`: `factor = interval(step_min_csv)` so se `interval` do
+  JSON for numerico, >=2x o passo do CSV e **inteiro**; senao **fator 1 =
+  comportamento de sempre** (sem `candle_bars`, byte a byte). Passa
+  `candle_bars` para `_render_zones` -> `_render_slice`; `meta` ganha
+  **`candle_interval`** (min da vela desenhada, null se sem agregacao) e
+  **`candle_factor`** (8 nas 3 capturas atuais).
+- `_render_slice`: param opcional `candle_bars`; x da vela no **centro do
+  grupo** em espaco M15 (toques/linhas continuam no indice M15 e caem
+  dentro da vela que os contem); corpo `bw = round(px_bar * span) - 1`
+  (span=1 = formula de sempre; 8 M15 -> ~3px com borda na escala das
+  zonas atuais) + cull pela extensao do corpo so no caminho agregado.
+  Marcadores/itens intactos (espaco M15).
+
+### 17.3 Prova
+
+- Testes novos em `test_tv_drawings_to_zonemap.py` (11 -> **13**):
+  `test_candle_aggregation_8m15_to_1_ohlc_and_body_px` (8 M15 -> 1 vela,
+  OHLC exato nos 2 grupos, corpo 79px >= 3px com borda no fixture de
+  escala + fiação e2e: fator 8/120 e PNG diferente do M15) e
+  `test_no_interval_tv_factor_1_keeps_current_render` (sem `interval` ou
+  `interval=15` -> fator 1, pixels identicos ao M15 abaixo do header).
+- **Suíte completa 536 passed / 0 failed** (baseline da arvore 534 + 2
+  novos; o 529 do D57 era de antes do trabalho de gates que segue
+  uncommitted). Conversor: 13 passed.
+- Lote 4a regeneracao (`--all`, aviso `TREINO:` em `dica.txt`): 3
+  capturas · **17/17 PNGs** (641,1366,3) · todas com
+  `candle_interval=120`/`candle_factor=8`.
+- Conferencia da sessao: zoom pixel do Z0 do mapa2 (corpos ~3px com
+  borda, nao rabisco) + conta: span 3058 M15 -> px_bar 0,44 (M15 bw=1)
+  vs agregado 8x0,44=3,6 -> **bw=3** = ideia2. **Conferencia VISUAL
+  completa do usuario dos 17 PNGs continua pendente** (16.3 item 2).
+
+### 17.4 Follow-ups SEPARADOS (nao misturar neste commit)
+
+1. **Viewport do teste_bigmap**: caiu no fallback `viewport=janela`
+   (falta `bar_spacing` no JSON da captura) - investigar no `tv.js`.
+2. **Zonas "vazias" por faixa de preco = CORRETO**: quando o preco sai de
+   `price_bottom..price_top` da zona (ex. Z0 do mapa2 cai para fora em
+   4064.9), as velas somem - comportamento do full-bleed, nao bug.
+
+### 17.5 Estado
+
+Código+testes+docs prontos (uncommitted). **Commit/push SO COM PEDIDO**,
+stage seletivo (`VisionMap/python/` + docs; PNGs so se o usuario pedir),
+nunca `*_state.json`. Intactos: `MQL5/**` pausada, API `:8000`, sujo
+alheio.

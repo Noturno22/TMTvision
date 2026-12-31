@@ -507,11 +507,46 @@ def _clip_segment(x1: float, y1: float, x2: float, y2: float,
             x1 + t1 * dx, y1 + t1 * (y2 - y1))
 
 
+def _aggregate_candles(bars: pd.DataFrame, interval_sec: float,
+                       anchor_sec: float) -> pd.DataFrame:
+    """1 vela por intervalo do TV, ancorado em `anchor_sec` (1ª barra TV).
+
+    Fronteiras de TEMPO (não de índice): barras ausentes (fim de semana,
+    gap de feed) não desalinham as velas agregadas das do chart. Colunas:
+    open (1ª), high (máx), low (mín), close (última), i0/i1 = índices M15
+    inclusos do grupo (posição/lançura no espaço M15 do `x_map`).
+    """
+    n = len(bars)
+    if n == 0:
+        return pd.DataFrame(columns=["open", "high", "low", "close",
+                                     "i0", "i1"])
+    t = _index_epoch_sec(bars.index)
+    grp = np.floor((t - float(anchor_sec)) / float(interval_sec)).astype(np.int64)
+    df = pd.DataFrame({
+        "i": np.arange(n, dtype=np.int64),
+        "grp": grp,
+        "open": bars["open"].to_numpy(dtype=float),
+        "high": bars["high"].to_numpy(dtype=float),
+        "low": bars["low"].to_numpy(dtype=float),
+        "close": bars["close"].to_numpy(dtype=float),
+    })
+    g = df.groupby("grp", sort=True)
+    return pd.DataFrame({
+        "open": g["open"].first(),
+        "high": g["high"].max(),
+        "low": g["low"].min(),
+        "close": g["close"].last(),
+        "i0": g["i"].min(),
+        "i1": g["i"].max(),
+    }).reset_index(drop=True)
+
+
 def _render_slice(bars: pd.DataFrame, zm: dict, rows: list[dict],
                   items: list[dict], *, x_map, width: int, height: int,
                   b0: int, b1: int, title: str,
                   markers: bool = True,
-                  candles: dict | None = None) -> np.ndarray:
+                  candles: dict | None = None,
+                  candle_bars: pd.DataFrame | None = None) -> np.ndarray:
     a, b = float(zm["price_scale"]["a"]), float(zm["price_scale"]["b"])
     img = np.full((height, width, 3), 255, dtype=np.uint8)
     ps = zm["price_scale"]
@@ -523,29 +558,55 @@ def _render_slice(bars: pd.DataFrame, zm: dict, rows: list[dict],
             if 0 <= gy < height:
                 cv2.line(img, (0, gy), (width, gy), _GRID, 1)
 
-    o = bars["open"].to_numpy(dtype=float)
-    h = bars["high"].to_numpy(dtype=float)
-    lo = bars["low"].to_numpy(dtype=float)
-    c = bars["close"].to_numpy(dtype=float)
+    if candle_bars is not None:
+        # velas agregadas ao intervalo do TV (§17): 1 vela por grupo,
+        # x no CENTRO do grupo em espaço M15 (toques/linhas continuam
+        # no índice M15 e caem dentro da vela que os contém).
+        i0_a = candle_bars["i0"].to_numpy(dtype=int)
+        i1_a = candle_bars["i1"].to_numpy(dtype=int)
+        refs = 0.5 * (i0_a.astype(float) + i1_a.astype(float))
+        spans = (i1_a - i0_a + 1).astype(float)
+        src = candle_bars
+    else:
+        refs = np.arange(len(bars), dtype=float)
+        spans = np.ones(len(bars), dtype=float)
+        src = bars
+    o = src["open"].to_numpy(dtype=float)
+    h = src["high"].to_numpy(dtype=float)
+    lo = src["low"].to_numpy(dtype=float)
+    c = src["close"].to_numpy(dtype=float)
     cs = candles if isinstance(candles, dict) else _DEFAULT_CANDLES
     px_bar = abs(x_map(1.0) - x_map(0.0))
-    # Largura do corpo proporcional (§12.4.4 - DECISÃO 2b): sem modo
-    # "thin" de só-pavio. px/bar=4 -> 3px (igual ao antigo); 1,69 -> 1px;
-    # 0,44 -> 1px + pavio (envelope cheio, não linha).
-    bw = max(1, int(round(px_bar)) - 1)
-    for j in range(max(0, int(b0)), min(len(bars), int(b1))):
-        x = int(round(x_map(float(j))))
-        if x < -2 or x > width + 2:
+    for k in range(len(refs)):
+        # janela em barras M15: a vela agregada aparece se o grupo
+        # (i0..i1) sobrepõe [b0, b1); sem agregar, span=1 = sempre foi.
+        if candle_bars is not None:
+            if not (i0_a[k] < int(b1) and i1_a[k] >= int(b0)):
+                continue
+        elif not (int(b0) <= k < int(b1)):
             continue
-        up = c[j] >= o[j]
+        # Largura do corpo proporcional (§12.4.4 - DECISÃO 2b): sem modo
+        # "thin" de só-pavio. px/bar=4 -> 3px (igual ao antigo); 1,69 -> 1px;
+        # 0,44 -> 1px + pavio (envelope cheio, não linha). Vela agregada
+        # ocupa span*px_bar px (8 M15 -> corpo 31px com borda na escala).
+        bw = max(1, int(round(px_bar * spans[k])) - 1)
+        x = int(round(x_map(float(refs[k]))))
+        x_left = x - bw // 2
+        x_right = x_left + bw - 1
+        if candle_bars is not None:
+            # cull pela EXTENSÃO do corpo: a vela agregada é larga e pode
+            # entrar no PNG mesmo com o centro fora.
+            if x_right < -2 or x_left > width + 2:
+                continue
+        elif x < -2 or x > width + 2:
+            continue
+        up = c[k] >= o[k]
         col = cs["up"] if up else cs["down"]
         if cs["draw_wick"]:
             wick = cs["wick_up"] if up else cs["wick_down"]
-            yh, yl = int(round((h[j] - b) / a)), int(round((lo[j] - b) / a))
+            yh, yl = int(round((h[k] - b) / a)), int(round((lo[k] - b) / a))
             cv2.line(img, (x, yh), (x, yl), wick, 1)
-        x_left = x - bw // 2
-        x_right = x_left + bw - 1
-        yo, yc = int(round((o[j] - b) / a)), int(round((c[j] - b) / a))
+        yo, yc = int(round((o[k] - b) / a)), int(round((c[k] - b) / a))
         y0, y1 = min(yo, yc), max(yo, yc)
         if cs["draw_body"]:
             cv2.rectangle(img, (x_left, y0), (x_right, y1), col, -1)
@@ -787,6 +848,28 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
                            bars.index)
     if p_vis0 is None or p_vis1 is None:
         raise ValueError("barras visíveis do TV fora do range de barras carregadas")
+    # Velas do render agregadas ao intervalo do TV (§17 do handoff): 1 vela
+    # por `factor` barras M15 reproduz o chart ao vivo (120min = 8 M15).
+    # Sem `interval` no JSON, não múltiplo do passo do CSV ou ratio < 2 ->
+    # fator 1 = comportamento de sempre (candle_bars None, byte a byte).
+    factor = 1
+    interval_tv_sec = 0.0
+    try:
+        interval_raw = raw.get("interval")
+        interval_tv_min = float(interval_raw) if interval_raw is not None else None
+    except (TypeError, ValueError):
+        interval_tv_min = None
+    if interval_tv_min is not None and interval_tv_min > 0:
+        ratio = interval_tv_min / float(step_min_csv)
+        if ratio >= 2 and abs(ratio - round(ratio)) < 1e-9:
+            factor = int(round(ratio))
+            interval_tv_sec = interval_tv_min * 60.0
+    candle_bars = None
+    if factor > 1:
+        # âncora = 1ª barra TV visível (mesma de p_vis0): as fronteiras de
+        # tempo das velas agregadas caem nas do chart do TV.
+        candle_bars = _aggregate_candles(
+            bars, interval_tv_sec, float(tv["t_arr"][0]) + align["delta_sec"])
     interval_sec = float(align.get("step_tv_sec", 7200.0))
     extra_bars = max(0, int(round(interval_sec / (step_min_csv * 60.0))) - 1)
     pad = max(0, int(window_pad_bars))
@@ -1011,7 +1094,8 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
 
     zone_pngs, zone_warns = _render_zones(
         bars, zm, rows, items, out_dir, map_name, raw, cal=cal,
-        candles=candles, vp_b0=vp_b0, vp_b1=vp_b1)
+        candles=candles, vp_b0=vp_b0, vp_b1=vp_b1,
+        candle_bars=candle_bars)
     warnings.extend(zone_warns)
 
     meta = {
@@ -1019,6 +1103,11 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
         "drawings_file": str(drawings_path),
         "symbol": raw.get("symbol"),
         "interval_tv": raw.get("interval"),
+        # agregação das velas do render (§17): minutos da vela desenhada
+        # (null = sem agregação, fator 1 = M15 como antes)
+        "candle_interval": (int(round(interval_tv_min))
+                            if factor > 1 else None),
+        "candle_factor": factor,
         "captured_page_url": raw.get("captured_page_url"),
         "bar_time_source": tv["source"],
         "mt5_clock_shift_min": mt5_clock_shift_min,
@@ -1118,8 +1207,9 @@ def _zm_for_height(zm: dict, height: int, *,
 def _render_zones(bars: pd.DataFrame, zm: dict, rows: list[dict],
                   items: list[dict], out_dir: Path, map_name: str,
                   raw: dict, *, cal, candles: dict | None = None,
-                  vp_b0: int = 0, vp_b1: int = 0) -> tuple[list[dict],
-                                                           list[str]]:
+                  vp_b0: int = 0, vp_b1: int = 0,
+                  candle_bars: pd.DataFrame | None = None
+                  ) -> tuple[list[dict], list[str]]:
     """1 PNG por zona (`rect`) da janela, 1366x641 = 1 zona por tela (§15.1).
 
     A caixa tempo da zona preenche a largura e a caixa de preço dela preenche
@@ -1174,7 +1264,8 @@ def _render_zones(bars: pd.DataFrame, zm: dict, rows: list[dict],
                  + (" | viewport" if in_vp else ""))
         img = _render_slice(bars, zm_z, rows, items, x_map=_x_map,
                             width=ZONE_W, height=ZONE_H, b0=b0, b1=b1,
-                            title=title, candles=candles)
+                            title=title, candles=candles,
+                            candle_bars=candle_bars)
         fname = f"zone_{z['id']}.png"
         _write_png(img, zones_dir / fname)
         out.append({

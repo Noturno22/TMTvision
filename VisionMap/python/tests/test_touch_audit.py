@@ -12,6 +12,7 @@ from VisionMap.python.touch_audit import (
     XFit,
     fit_x_by_bar,
     iter_touches,
+    parse_kinds,
     render_touch_overlay,
     touch_legend,
     touch_point,
@@ -395,6 +396,25 @@ def test_kinds_invalido_levanta_value_error():
     with pytest.raises(ValueError, match="kinds vazio"):
         iter_touches(m15, src, kinds=())
     assert set(TOUCH_KINDS) == {"diagonal", "horizontal"}
+
+
+def test_parse_kinds_default_e_csv():
+    """POSITIVO: None/branco → default; csv → tupla na ordem dada."""
+    assert parse_kinds(None) == ("diagonal",)
+    assert parse_kinds("") == ("diagonal",)
+    assert parse_kinds("  ") == ("diagonal",)
+    assert parse_kinds("diagonal,horizontal") == ("diagonal", "horizontal")
+    assert parse_kinds("horizontal") == ("horizontal",)
+
+
+def test_parse_kinds_erros():
+    """NEGATIVE: kind desconhecido e entrada vazia no csv → ValueError."""
+    with pytest.raises(ValueError, match="kinds invalido"):
+        parse_kinds("vertical")
+    with pytest.raises(ValueError, match="kinds invalido"):
+        parse_kinds("diagonal,")
+    with pytest.raises(ValueError, match="kinds invalido"):
+        parse_kinds(",")
 
 
 def test_touch_legend_sem_horizontal_mantem_legenda_antiga():

@@ -32,7 +32,7 @@ from VisionMap.python.diag_exit import exit_for
 from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.labels import LABEL_BREAK, LABEL_NONE, LABEL_REJECT
 from VisionMap.python.market_data import atr as atr_series
-from VisionMap.python.touch_audit import iter_touches
+from VisionMap.python.touch_audit import iter_touches, parse_kinds
 from VisionMap.python.zone_sources import build_source
 from VisionMap.python.zone_walker import _load_ohlcv
 
@@ -152,13 +152,16 @@ def _next_line(zones, i: int, entry: float, direction: int, kind: str) -> dict:
     return {"id": best[1], "dist": float(best[0]), "price": float(best[2])}
 
 
-def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40) -> list[dict]:
+def study_rows(m15: pd.DataFrame, zonemap: str, horizon: int = 40, *,
+               kinds: tuple[str, ...] | list[str] = ("diagonal",),
+               warmup: int = 0) -> list[dict]:
     source = build_source(zonemap, m15)
     atr = atr_series(m15, 14).to_numpy(float)
     builder = FeatureBuilder(m15, None)
     close = builder.close; high = builder.high; low = builder.low
     rows = []
-    for t in iter_touches(m15, source, n_label=horizon):
+    for t in iter_touches(m15, source, n_label=horizon,
+                          kinds=kinds, warmup=warmup):
         i = int(t["bar_index"])
         side = 1.0 if t["lado"] == "acima" else -1.0
         direction = _direcao(t["label"], side)
@@ -214,12 +217,19 @@ def main() -> None:
     ap.add_argument("--m15", required=True)
     ap.add_argument("--since", default=None)
     ap.add_argument("--horizon", type=int, default=40)
+    ap.add_argument("--kinds", default=None,
+                    help="csv de TOUCH_KINDS (default: diagonal); "
+                         "ex.: diagonal,horizontal")
+    ap.add_argument("--warmup", type=int, default=0,
+                    help="descarta toques com âncora antes desta barra "
+                         "(dataset usou 850)")
     ap.add_argument("--out", default="VisionMap/output/diag_leg_study.csv")
     a = ap.parse_args()
     m15 = _load_ohlcv(a.m15)
     if a.since:
         m15 = m15.loc[pd.Timestamp(a.since):]
-    rows = study_rows(m15, a.zonemap, a.horizon)
+    rows = study_rows(m15, a.zonemap, a.horizon,
+                      kinds=parse_kinds(a.kinds), warmup=a.warmup)
     out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)

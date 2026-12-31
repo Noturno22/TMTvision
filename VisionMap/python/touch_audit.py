@@ -201,6 +201,22 @@ def touch_xy(bar_index: float, price: float, zm: dict, fit: XFit) -> tuple[float
 TOUCH_KINDS = ("diagonal", "horizontal")
 
 
+def parse_kinds(spec: str | None) -> tuple[str, ...]:
+    """CLI `--kinds`: None/branco → default `("diagonal",)`; csv por vírgula.
+
+    Entrada vazia no meio do csv (ex. `"diagonal,"`) vira ValueError com as
+    mesmas mensagens de `iter_touches` (rota da API já responde 422 antes).
+    """
+    if spec is None or not spec.strip():
+        return ("diagonal",)
+    kinds = tuple(k.strip() for k in spec.split(","))
+    desconhecidos = frozenset(kinds) - set(TOUCH_KINDS)
+    if desconhecidos:
+        raise ValueError(
+            f"kinds invalido: {sorted(desconhecidos)} (aceitos: {list(TOUCH_KINDS)})")
+    return kinds
+
+
 def iter_touches(
     m15: pd.DataFrame,
     source,
@@ -539,6 +555,9 @@ def main(argv=None) -> int:
                     help="descarta toques com âncora antes desta barra "
                          "(dataset usou 850)")
     ap.add_argument("--n-label", type=int, default=N_LABEL_BARS)
+    ap.add_argument("--kinds", default=None,
+                    help="csv de TOUCH_KINDS (default: diagonal); "
+                         "ex.: diagonal,horizontal")
     ap.add_argument("--image", default=None,
                     help="imagem p/ o overlay (default: source do zonemap)")
     ap.add_argument("--no-overlay", action="store_true")
@@ -584,6 +603,7 @@ def main(argv=None) -> int:
 
     rows = iter_touches(
         m15, source, n_label=args.n_label, warmup=args.warmup,
+        kinds=parse_kinds(args.kinds),
     )
     csv_path = write_catalog(rows, args.out)
 
@@ -595,7 +615,7 @@ def main(argv=None) -> int:
         direcoes[r.get("direcao", "none")] = direcoes.get(r.get("direcao", "none"), 0) + 1
         zones[r["zone_id"]] = zones.get(r["zone_id"], 0) + 1
     total = len(rows) or 1
-    print(f"toques: {len(rows)} em {len(zones)} diagonais "
+    print(f"toques: {len(rows)} em {len(zones)} linhas "
           f"({', '.join(f'{k}={v}' for k, v in sorted(zones.items()))})",
           file=sys.stderr)
     print("reacoes: " + " ".join(

@@ -31,9 +31,10 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
 
 from VisionMap.python.diag_confluence import confluence_score, rsi14
 from VisionMap.python.diag_exit import exit_for
+from VisionMap.python.d55_causal_gate import price_rising_at
 from VisionMap.python.feature_builder import FeatureBuilder
 from VisionMap.python.market_data import atr as atr_series
-from VisionMap.python.touch_audit import iter_touches
+from VisionMap.python.touch_audit import iter_touches, parse_kinds
 from VisionMap.python.zone_sources import build_source
 from VisionMap.python.zone_walker import _load_ohlcv
 
@@ -119,14 +120,25 @@ def _dir_from_name(name: str | None) -> int:
     return 1 if name == "buy" else (-1 if name == "sell" else 0)
 
 
-def evaluate(m15: pd.DataFrame, zonemap: str, source_name: str) -> list[dict]:
+def _zone_by_id(source, i: int, zid: str):
+    """Zona `zid` ativa na barra `i` (p/ `price_rising_at`); None se não achar."""
+    for z in source.zones_at(i):
+        if z.id == zid:
+            return z
+    return None
+
+
+def evaluate(m15: pd.DataFrame, zonemap: str, source_name: str, *,
+             kinds: tuple[str, ...] | list[str] = ("diagonal",),
+             warmup: int = 0) -> list[dict]:
     source = build_source(zonemap, m15)
     atr = atr_series(m15, 14).to_numpy(float)
     builder = FeatureBuilder(m15, None)
     close = builder.close; high = builder.high; low = builder.low; vol = builder.volume
     rsi = rsi14(close)
     rows = []
-    touches = list(iter_touches(m15, source, n_label=40))
+    touches = list(iter_touches(m15, source, n_label=40,
+                                kinds=kinds, warmup=warmup))
     for t in touches:
         i = int(t["bar_index"])
         if i < 200 or i + WALK >= len(close):
@@ -135,13 +147,26 @@ def evaluate(m15: pd.DataFrame, zonemap: str, source_name: str) -> list[dict]:
         if not (np.isfinite(atr_i) and atr_i > 0):
             continue
         lado = t["lado"]  # acima/abaixo
-        rising = bool(t.get("price_rising"))
-        # quadrant rule (D55)
+        zone_kind = t.get("zone_kind", "diagonal")
+        # quadrant rule (D55) com guard de kind (decisão 2026-12-31): uma
+        # horizontal nunca decide quadrante (lado="abaixo" viraria "sell"
+        # indevidamente — bool("")=False bugava o evaluate); diagonal usa
+        # price_rising_at causal (angle_deg → fallback slope), mesma fonte
+        # de d55_causal_gate.d55_decision (que fica intacto).
         quadrant = None
-        if rising and lado == "acima":
-            quadrant = "buy"
-        elif (not rising) and lado == "abaixo":
-            quadrant = "sell"
+        if zone_kind == "diagonal":
+            zone = _zone_by_id(source, i, t["zone_id"])
+            if zone is not None:
+                rising = price_rising_at(zone, i)
+            else:
+                rising = bool(t.get("price_rising"))
+            if rising and lado == "acima":
+                quadrant = "buy"
+            elif (not rising) and lado == "abaixo":
+                quadrant = "sell"
+        else:
+            pr = t.get("price_rising")
+            rising = bool(pr) if pr != "" and pr is not None else False
         # naive baseline: follow approach side
         naive = "buy" if lado == "acima" else "sell"
         # breakout direction: close beyond line
@@ -163,7 +188,8 @@ def evaluate(m15: pd.DataFrame, zonemap: str, source_name: str) -> list[dict]:
         conf_s = int(conf["conf_score"])
         rec = {
             "timestamp": t["timestamp"], "bar_index": i, "source": source_name,
-            "zone_id": t["zone_id"], "lado": lado, "price_rising": rising,
+            "zone_id": t["zone_id"], "zone_kind": zone_kind,
+            "lado": lado, "price_rising": rising,
             "quadrant": quadrant or "", "naive": naive, "breakout": breakout or "",
             "breakout_filtered": brk_filtered or "", "combined": combined or "",
             "rsi14": rsi_v, "poc": poc, "conf_score": conf_s,
@@ -239,8 +265,23 @@ def main() -> None:
     ap.add_argument("--zonemaps", nargs="+", required=True, help="label=path pairs or paths")
     ap.add_argument("--out", default="VisionMap/output/d55_direction_test_20261228.md")
     ap.add_argument("--csv", default="VisionMap/output/d55_direction_test_20261228.csv")
+    ap.add_argument("--kinds", default=None,
+                    help="csv de TOUCH_KINDS (default: diagonal); "
+                         "ex.: diagonal,horizontal")
+    ap.add_argument("--since", default=None,
+                    help="recorta M15 a partir desta data (YYYY-MM-DD) — "
+                         "mesmo corte do touch_audit")
+    ap.add_argument("--warmup", type=int, default=0,
+                    help="descarta toques com âncora antes desta barra "
+                         "(dataset usou 850)")
     args = ap.parse_args()
     m15 = _load_ohlcv(args.m15)
+    if args.since:
+        cut = pd.Timestamp(args.since)
+        m15 = m15[m15.index >= cut]
+        if len(m15) < 1000:
+            raise SystemExit(f"--since {args.since} deixa so {len(m15)} barras")
+    kinds = parse_kinds(args.kinds)
     all_rows: list[dict] = []
     per_source = []
     for spec in args.zonemaps:
@@ -249,7 +290,7 @@ def main() -> None:
         else:
             path = spec
             name = Path(spec).stem
-        rows = evaluate(m15, path, name)
+        rows = evaluate(m15, path, name, kinds=kinds, warmup=args.warmup)
         for r in rows:
             ts = pd.Timestamp(r["timestamp"])
             r["month"] = ts.strftime("%Y-%m")
@@ -309,6 +350,14 @@ def main() -> None:
     lines.append("## By source (combined)")
     lines.append(to_md_table([r for r in by_source if r["rule"]=="combined"], ["source","touches","entries","dir_n2","dir_acc2","netR","meanR","winrate","pf"]))
     lines.append("")
+    lines.append("## By kind (quadrant)")
+    lines.append(to_md_table(agg(all_rows, "quadrant", "zone_kind"),
+                             ["zone_kind","touches","entries","dir_n2","dir_acc2","netR","meanR","winrate","pf"]))
+    lines.append("")
+    lines.append("## By kind (combined)")
+    lines.append(to_md_table(agg(all_rows, "combined", "zone_kind"),
+                             ["zone_kind","touches","entries","dir_n2","dir_acc2","netR","meanR","winrate","pf"]))
+    lines.append("")
     lines.append("## Sources")
     for s in per_source:
         lines.append(f"- {s['source']}: {s['touches']} touches (`{s['path']}`)")
@@ -318,6 +367,9 @@ def main() -> None:
     lines.append("- `quadrant` enters only preferred LTA/LTB quadrant (others skipped).")
     lines.append("- `breakout_filtered` enters only non-quadrant touches where breakout passes RSI+POC filter.")
     lines.append("- `combined` = quadrant else breakout_filtered (the D55 rule).")
+    lines.append("- Guard de kind (2026-12-31): `zone_kind=horizontal` nunca recebe `quadrant` "
+                 "(só diagonal usa `price_rising_at` com fallback de slope); "
+                 "`zone_kind` está em cada linha do CSV.")
     lines.append("- Confirm promotion only if combined beats naive on netR and dir_acc across BOTH halves and most months; else keep as study (D55 caution).")
 
     out = Path(args.out); out.parent.mkdir(parents=True, exist_ok=True)

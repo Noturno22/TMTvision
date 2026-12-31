@@ -170,7 +170,8 @@ def line_quality(gray: np.ndarray, p1, p2, samples: int = 60):
 
 
 def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig, *,
-                     h_step_px=None, v_step_px=None, progress=None):
+                     h_step_px=None, v_step_px=None, progress=None,
+                     gann_filter: bool = True):
     w, h = roi.width, roi.height
     patch = gray[roi.y0:roi.y1 + 1, roi.x0:roi.x1 + 1]
     binary = ((patch < cfg.line_dark_threshold).astype(np.uint8)) * 255
@@ -221,14 +222,22 @@ def detect_diagonals(gray: np.ndarray, roi, cfg: ExtractConfig, *,
             )
         )
     scale = None
-    if h_step_px and v_step_px and out:
+    # gann_filter=False = modo B2 (decisão do usuário 2026-12-31): a escala
+    # Gann é obtida mesmo sem os DOIS steps (prior = v/h quando existe,
+    # senão endpoint_gann_scale, senão None) e as linhas não-Gann NÃO são
+    # descartadas — entram com ratio_estimated=true. Com o filtro ligado
+    # (default), gate e comportamento são idênticos aos antigos (exige
+    # h_step_px AND v_step_px; ver HANDOFF-DH-ANGLE-REEXTRACT-20261231 §3).
+    if out and (not gann_filter or (h_step_px and v_step_px)):
         slopes = [d["pixel_slope"] for d in out]
-        prior = v_step_px / h_step_px
+        prior = v_step_px / h_step_px if (h_step_px and v_step_px) else None
         ep = endpoint_gann_scale(out)
-        if ep and _gann_snap_count(slopes, ep) >= _gann_snap_count(slopes, prior) + 2:
+        if prior is None:
+            prior = ep
+        elif ep and _gann_snap_count(slopes, ep) >= _gann_snap_count(slopes, prior) + 2:
             prior = ep
         scale = consensus_gann_scale(slopes, prior)
-        if scale:
+        if scale and gann_filter:
             out = [d for d in out
                    if not snap_gann_ratio(abs(d["pixel_slope"]) * scale)[1]]
     for d in out:
@@ -411,6 +420,7 @@ def extract_zones(
     cfg: ExtractConfig | None = None,
     progress=None,
     map_name=None,
+    gann_filter: bool = True,
 ) -> dict:
     """Extrai zonemap v1; `progress(pct, stage)` opcional reporta fases reais.
 
@@ -421,6 +431,10 @@ def extract_zones(
 
     `time_anchors_bar_shift` = offset índice imagem↔CSV (S3.4); None =
     deriva do dispatch do ref_levels pelo mesmo nome da calibração.
+
+    `gann_filter=False` = modo B2 (decisão 2026-12-31): escala Gann
+    calculada mesmo sem os dois steps e linhas não-Gann mantidas
+    (`ratio_estimated=true`); ver `detect_diagonals`.
     """
     def _report(pct: float, stage: str) -> None:
         if progress is not None:
@@ -524,6 +538,7 @@ def extract_zones(
     diagonals = []
     for idx, d in enumerate(detect_diagonals(
             gray, roi, cfg, h_step_px=h_step_px, v_step_px=v_step_px,
+            gann_filter=gann_filter,
             progress=(lambda f: _report(48 + 37 * f, "Detectando diagonais (Gann ±20%)"))
             if progress is not None else None)):
         ratio = None
@@ -892,6 +907,9 @@ def main(argv=None):
     parser.add_argument(
         "--add-nodes", metavar="ZONEMAP", default=None,
         help="(re)calcula nodes[] de um zonemap JSON existente e sai")
+    parser.add_argument(
+        "--no-gann-filter", action="store_true",
+        help="modo B2: popula angle_deg sem descartar diagonais não-Gann")
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT / "PythonAI"))
     if args.add_nodes:
@@ -908,6 +926,7 @@ def main(argv=None):
         args.image,
         ref_levels=ref_levels,
         time_anchors=time_anchors,
+        gann_filter=not args.no_gann_filter,
     )
     try:
         overlay_path = write_overlay(

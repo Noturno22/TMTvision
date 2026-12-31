@@ -298,6 +298,51 @@ def test_gann_gate_rejects_non_gann_diagonal(cfg):
     assert len(detect_diagonals(gray, _roi(img), cfg)) == 1
 
 
+def test_gann_filter_off_keeps_non_gann_with_steps(cfg):
+    """POSITIVO (B2): com gann_filter=False a escala é calculada mas a
+    linha não-Gann é mantida; o default (ligado) continua descartando."""
+    img = _draw(_blank(), (((100, 50), (150, 450)),))
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    kept = detect_diagonals(gray, _roi(img), cfg, h_step_px=40.0,
+                            v_step_px=40.0, gann_filter=False)
+    assert len(kept) == 1
+    assert kept[0]["gann_scale"] == pytest.approx(1.0)
+    assert detect_diagonals(gray, _roi(img), cfg,
+                            h_step_px=40.0, v_step_px=40.0) == []
+
+
+def test_gann_filter_off_computes_scale_without_v_step(cfg):
+    """POSITIVO (B2): v_step_px ausente (mapa com 1 vertical) não impede a
+    escala quando o filtro está desligado — todos os candidatos saem com
+    gann_scale preenchido."""
+    img = _draw(_blank(), FIVE_LINES)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    diags = detect_diagonals(gray, _roi(img), cfg, h_step_px=40.0,
+                             gann_filter=False)
+    assert len(diags) == 5
+    assert all(d["gann_scale"] for d in diags)
+
+
+def test_extract_zones_no_gann_filter_passthrough(cfg):
+    """POSITIVO (B2): extract_zones(gann_filter=False) mantém a diagonal
+    não-Gann que o default descartaria, com ratio_estimated=true."""
+    img = _grid_with_diagonal()
+    cv2.line(img, (0, 250), (400, 390), (0, 0, 0), 1, cv2.LINE_8)
+    kw = dict(
+        price_scale=(3900.0, 3500.0),
+        time_anchors=[(1, "2026-11-25T00:00:00+00:00"),
+                      (400, "2026-12-25T00:00:00+00:00")],
+        cfg=cfg,
+    )
+    zm_def = extract_zones(img, **kw)
+    zm_off = extract_zones(img, **kw, gann_filter=False)
+    assert len(zm_def["diagonals"]) == 1
+    assert len(zm_off["diagonals"]) == 2
+    est = [d for d in zm_off["diagonals"] if d["ratio_estimated"]]
+    assert len(est) == 1
+    assert all(d["angle_deg"] is not None for d in zm_off["diagonals"])
+
+
 def test_map_calibration_dispatch_por_imagem():
     refs, anchors = map_calibration("magic/mapa big view.png")
     assert refs is REF_LEVELS_BIG_VIEW

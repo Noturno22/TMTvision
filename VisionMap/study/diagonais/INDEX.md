@@ -124,6 +124,20 @@ Fonte: `python -m VisionMap.python.touch_audit` / `diag_leg_study` sobre
 `zones/zonemap_minmap_m15big.json` + `XAUUSD_M15_window.csv` (2268 barras
 20/11 → 24/12 19:30 exportadas do MT5 — dataset canônico termina 20/12).
 
+## 7.1 D vs H (`kinds_dh/`) — 31/12
+
+Re-extração do mapa `continue` com **B2** (`--no-gann-filter`: `angle_deg`
+14/14, `ratio_estimated` em D6/D7/D8/D12, REF 5/5, H=5 V=1) + guard de
+kind no `d55_direction_test.evaluate` (horizontal nunca vira `quadrant`).
+Catálogo `output/diagonais_m15/kinds_dh/touch_catalog.csv`: **89 toques =
+46 D + 43 H** (≠98 do probe: `time_anchors` novo → preço da diagonal no
+índice de barra, 9 toques D de borda mudam — detalhe na §2.1 da
+`Docs/status/ANALISE-DH-DIRECAO-FORCA-20261231.md`). Veredito: hipótese
+«horizontais se comportam tipo D55» **REJEITADA** (ret_med −0.79 vs +2.73
+ATR; combined H −0.54R/PF0.96 vs D +7.69R/PF1.45); D55 não vence naive
+em netR → segue estudo. Saídas: `kinds_dh/{touch_catalog.csv,
+touch_overlay.png, legs_dh.csv, direction_dh.md, direction_dh.csv}`.
+
 ## Origem das cópias
 
 ```powershell

@@ -1,17 +1,24 @@
 """Testes de _leg_metrics e _first_touch (diag_leg_study)."""
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 _ROOT = Path(__file__).resolve().parents[3]
 for _p in (_ROOT, _ROOT / "PythonAI"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from VisionMap.python.diag_leg_study import _first_touch, _leg_metrics, _next_line
+from VisionMap.python.diag_leg_study import (
+    _first_touch,
+    _leg_metrics,
+    _next_line,
+    study_rows,
+)
 
 
 def _arrays():
@@ -124,3 +131,70 @@ def test_next_line_picks_nearest_ahead_by_direction():
     # no line ahead -> empty
     none_up = _next_line([_Z("D9","diagonal",90.0)], 0, 100.0, 1, "diagonal")
     assert none_up["id"] == "" and none_up["dist"] == ""
+
+
+def _bars_hd(n=300, start="2026-11-20") -> pd.DataFrame:
+    """Mesma base do test_touch_audit._bars: 2 visitas à zona 3600."""
+    idx = pd.date_range(start, periods=n, freq="15min")
+    close = np.full(n, 3610.0)
+    close[100:103] = 3600.0
+    close[103:150] = 3620.0
+    close[150:152] = 3600.0
+    close[152:] = 3580.0
+    return pd.DataFrame(
+        {"open": np.roll(close, 1), "high": close + 1.5,
+         "low": close - 1.5, "close": close,
+         "volume": np.full(n, 1000.0)},
+        index=idx,
+    )
+
+
+def _zonemap_hd(tmp_path) -> str:
+    """Zonemap sintético H0 (3600) + D0 (3600) — 2 toques em cada kind."""
+    zm = {
+        "$schema": "visionmap.zonemap.v1",
+        "version": 1,
+        "source": "<synthetic>",
+        "created_at": "2026-01-01T00:00:00Z",
+        "price_scale": {"min": 3400.0, "max": 4000.0, "step": 10.0,
+                        "y_top": 0, "y_bottom": 600, "a": -1.0, "b": 4000.0},
+        "time_range": {"start": "2026-11-20T00:00:00Z",
+                       "end": "2026-11-24T00:00:00Z"},
+        "time_scale": {"start": "2026-11-20T00:00:00Z",
+                       "end": "2026-11-24T00:00:00Z",
+                       "x_left": 0, "x_right": 1000,
+                       "step_px": 10.0, "step_bars": 4.0},
+        "horizontals": [{"id": "H0", "price": 3600.0, "pixel_y": 400.0,
+                         "support_px": 900, "confidence": 1.0}],
+        "verticals": [],
+        "diagonals": [{"id": "D0",
+                       "from": {"x": 0.0, "y": 400.0},
+                       "to": {"x": 1000.0, "y": 400.0},
+                       "ratio": 1.0}],
+        "zones": [],
+        "validation": {"ref_levels_matched": 1, "ref_levels_total": 1,
+                       "match_rate": 1.0, "passed": True,
+                       "discarded_candidates": 0},
+    }
+    p = tmp_path / "zonemap_hd.json"
+    p.write_text(json.dumps(zm), encoding="utf-8")
+    return str(p)
+
+
+def test_study_rows_default_so_diagonal(tmp_path):
+    """POSITIVO: kinds default devolve só linhas zone_kind=diagonal."""
+    m15 = _bars_hd()
+    rows = study_rows(m15, _zonemap_hd(tmp_path), 40)
+    assert rows
+    assert all(r["zone_kind"] == "diagonal" for r in rows)
+    assert {r["zone_id"] for r in rows} == {"D0"}
+
+
+def test_study_rows_kinds_inclui_horizontal(tmp_path):
+    """POSITIVO: kinds=("diagonal","horizontal") traz as 2 pernas de H0."""
+    m15 = _bars_hd()
+    rows = study_rows(m15, _zonemap_hd(tmp_path), 40,
+                      kinds=("diagonal", "horizontal"))
+    assert {r["zone_kind"] for r in rows} == {"diagonal", "horizontal"}
+    assert sum(1 for r in rows if r["zone_kind"] == "horizontal") == 2
+    assert sum(1 for r in rows if r["zone_kind"] == "diagonal") == 2

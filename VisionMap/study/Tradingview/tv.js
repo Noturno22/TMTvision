@@ -107,15 +107,37 @@ const DUMP_DRAWINGS = () => {
     const m = cw && cw._modelWV && cw._modelWV._value;
     if (!m) return { ok: false, error: 'chartWidget not ready' };
     const out = { ok: true, symbol: null, interval: null, drawings: [], bars: [], bar_time_source: null };
+    let pr = null;
     try {
       const ms = m.mainSeries();
-      const pr = ms && ms.properties && ms.properties();
+      pr = ms && ms.properties && ms.properties();
       if (pr) {
         const sym = unwrap(pr.symbol);
         if (typeof sym === 'string') out.symbol = sym;
       }
     } catch (e) { /* ignore */ }
     try { out.interval = String(unwrap(m.interval && m.interval())); } catch (e) { /* ignore */ }
+    try {
+      // Estilo ativo das velas (mainSeriesProperties): o conversor usa para
+      // pintar corpo/borda/wick iguais aos do TV (fallback: verde/vermelho).
+      const st = unwrap(pr.style);
+      const cs = pr.candleStyle;
+      if (cs) {
+        const gc = (k) => { try { return unwrap(cs[k]); } catch (e) { return null; } };
+        out.series_style = {
+          style: typeof st === 'number' ? st : null,
+          upColor: gc('upColor'),
+          downColor: gc('downColor'),
+          borderUpColor: gc('borderUpColor'),
+          borderDownColor: gc('borderDownColor'),
+          wickUpColor: gc('wickUpColor'),
+          wickDownColor: gc('wickDownColor'),
+          drawBody: gc('drawBody'),
+          drawBorder: gc('drawBorder'),
+          drawWick: gc('drawWick')
+        };
+      }
+    } catch (e) { /* ignore */ }
     try {
       const bd = extractBars(m);
       out.bars = bd.bars;
@@ -126,9 +148,16 @@ const DUMP_DRAWINGS = () => {
       if (ts) {
         const bs = unwrap(ts.barSpacing ? ts.barSpacing() : (ts._barSpacing));
         if (typeof bs === 'number' && isFinite(bs)) out.bar_spacing = bs;
+        // cadeia de fallbacks do range lógico visível: neste embed
+        // getVisibleLogicalRange/visibleLogicalRange nao existem (§12.4.5
+        // do HANDOFF-TV-MAPAS) - manter ts.logicalRange como ultima tentativa
         const lr = unwrap(ts.getVisibleLogicalRange
           ? ts.getVisibleLogicalRange()
-          : (ts.visibleLogicalRange ? ts.visibleLogicalRange() : ts._visibleLogicalRange));
+          : (ts.visibleLogicalRange
+            ? ts.visibleLogicalRange()
+            : (ts._visibleLogicalRange !== undefined
+              ? ts._visibleLogicalRange
+              : (ts.logicalRange ? ts.logicalRange() : null))));
         if (lr && typeof lr === 'object') {
           const from = unwrap(lr.from !== undefined ? lr.from : lr[0]);
           const to = unwrap(lr.to !== undefined ? lr.to : lr[1]);

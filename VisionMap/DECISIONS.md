@@ -2042,3 +2042,123 @@ apenas como regra visual/estudo documentado em D55 (sem wiring). Evidencia:
 `VisionMap/python/d55_causal_gate.py`,
 `VisionMap/python/tests/test_d55_causal_gate.py` (suíte VisionMap
 **497 passed**). Nada commitado (só com PEDIDO).
+
+## D58 - Gate `top_down`: definicao minima do viés diario D1 top-down (2026-12-31)
+
+Pergunta: filtrar os sinais da R1 contra a direcao do mercado (top-down:
+D1 -> H1 -> M15) melhora o bot sob o protocolo D24? Contexto: feedback
+Cort 1 — 10/11 trades CONTRA o bias diario do D50 eram SELL contra alta
+(sonda read-only: alinhadas 67t +7,79R vs contra 11t -7,76R); caveat:
+D51 teve 3 alinhadas que perderam — alinhamento e necessario, nao
+suficiente (gate filtra contra-tendencia, nao garante win).
+
+**Definicao minima (pre-registrada ANTES do sweep; veredito em D59):**
+
+- `TopDownCtx` (`heur_gates.py`): viés D1 = `market_data.bias_direction`
+  (SMA fast/slow + dead-zones do repo) sobre o D1 resample do **proprio
+  M15** (open first / high max / low min / close last; dias vazios
+  dropados). Defaults `TOP_DOWN_FAST=10` / `TOP_DOWN_SLOW=30` dias
+  (calibraveis via `--top-down-fast/--top-down-slow` no sweep).
+- **Mapeamento causal por fecho diario** (espelho de
+  `feature_builder._map_h1_bias`, paridade D29): o dia D so entra a
+  partir do fecho da 1a M15 de D+1 (D+1 00:00); a barra M15 i usa o
+  ultimo dia FECHADO <= fecho de i (a M15 que fecha exatamente na
+  virada ve o proprio dia fechado — causal, mesma paridade do H1).
+- **Neutro/sem dado = fechado nos DOIS lados**: dead-zones do
+  `bias_direction`, ATR D1 <= 0, ou historia < slow barras D1 → bias 0
+  → gate fechado (precedente D28 "neutro nao passa" / D29 "sem dado =
+  fechado"). `zone`/`level` ignorados (propriedade de mercado, como
+  `liq_sweep`/`ma_cross`).
+- AND sobre a R1 (só restringe, nunca troca lado); NAO entra em
+  `DEFAULT_HEUR_GATES` sem KEEP do sweep (D36 intacto).
+
+**Metodo do sweep (congelado, `sweep_gates.py`):** M15 canonico
+`dataset/XAUUSD_M15.csv`, zonemap_ref, spread 0.20, baseline R1 pura
+unica; veredito individual `--gate top_down` e depois fase 2
+`--gate ma_cross,ltf,top_down`; criterios KEEP D24 (netR >= baseline
+E PF >= baseline, n >= 50, maxDD <= 1.2x baseline); n < 50 =
+INCONCLUSIVO (calibrar grade fast/slow antes de DROP).
+
+**Riscos registrados:** (1) n_trades pode cair < 50; (2) neutros e
+feriados fecham dias inteiros; (3) warmup de slow=30 dias bloqueia o
+inicio da amostra (comportamento esperado).
+
+**Cobertura:** 10 testes novos (unit bull/bear/neutro/historia curta,
+invariante de truncamento, dia crashado so apos o fecho, factory/
+registry, subset de integracao, no-lookahead com spike futuro que
+propaga so no FUTURO); suite VisionMap **518 passed** (arquivo
+`test_tv_drawings_to_zonemap.py` excluido — WIP da sessao TV MAPAS,
+sujo alheio intocado). Nada commitado (so com PEDIDO).
+
+## D59 - Veredito D58 do gate `top_down` (isolado + combo): DROP (2026-12-31)
+
+Pergunta D58: o gate AND `top_down` (viés D1 causal, fast=10/slow=30
+dias) filtra os trades contra a tendencia do dia e melhora o bot?
+
+**Metodo (o congelado em D58):** M15 canonico `dataset/XAUUSD_M15.csv`
+(33.691 barras, 2025-07-18 -> 2026-12-20), zonemap_ref, spread 0.20,
+baseline R1 pura unica, criterios KEEP D24.
+
+**Resultado (sweep_gates.py):**
+
+| Run | n | PF | netR | maxDD | Veredito |
+|---|---|---|---|---|---|
+| baseline R1 pura | 209 | 1.14 | +19.46 | 21.62 | — |
+| `--gate top_down` | 137 | 1.03 | +2.72 | 13.89 | **DROP** |
+| `--gate ma_cross,ltf,top_down` | 53 | 0.84 | -6.68 | 16.78 | **DROP** |
+
+- Isolado: n=137 >= 50 (CONCLUSIVO) mas netR 2.72 < 19.46 e PF
+  1.03 < 1.14 — o gate corta 72 trades e **86% do lucro** da baseline;
+  win rate cai 33.0% -> 28.5%.
+- Combo fase 2: n=53 >= 50 (CONCLUSIVO) mas netR -6.68 (negativo) e PF
+  0.84 — pior que `ma_cross,ltf` sozinho (D36 KEEP) em TODAS as
+  metricas; o viés D1 alinhado NAO e confluencia (D51 ja alertou: as 3
+  alinhadas do D51 perderam).
+- Sem grade: n >= 50 em ambos -> nao ha INCONCLUSIVO que justifique
+  calibrar fast/slow (regra D48/D45 so entra em INCONCLUSIVO).
+
+**Por que a sonda do dia anterior (Cort 1) nao se confirmou:** a sonda
+usava bias do MESMO dia (leak intradiario) numa janela de 2 dias (D50/
+D51); o gate causal usa o dia FECHADO anterior em 17 meses de dado — a
+alinhacao diaria filtra tanto vencedor quanto perdedor na R1, sem poder
+discriminativo.
+
+**Consequencia:** `DEFAULT_HEUR_GATES` = `("ma_cross", "ltf")` intacto
+(D36), `/score` e EA inalterados; `top_down` fica registrado como gate
+utilizavel sob pedido (como D41/D44), mas NAO promovido. Evidencia:
+`Docs/status/SWEEP-GATES-top_down-20261231.md`,
+`Docs/status/SWEEP-GATES-ma_cross_ltf_top_down-20261231.md`, 10 testes
+novos em `test_heur_gates.py`/`test_no_lookahead.py` (suíte VisionMap
+**518 passed**). Nada commitado (so com PEDIDO).
+
+
+## D57 - Render por zona no conversor TV mapas (2026-12-31; decisoes do usuario na janela STOP)
+
+Pergunta: como deve ser a saida de imagem do `tv_drawings_to_zonemap.py`
+(capturas `magic/tv_mapas/`) apos a decisao de matar `pages/`?
+
+**Decisoes (question tool, 4 da sec 15.1 do handoff TV MAPAS):**
+
+1. **1 PNG por zona** = TODOS os `rect`/Z da janela (nao so 1), em `zones/zone_<id>.png`.
+2. **Canvas 1366x641** por zona = tela cheia real do Exness (prova:
+   `magic/tv_mapas/ideia/ideia.png` e `ideia2.png`).
+3. **`overview.png` REMOVIDO** (supera a decisao 2a da sec 12.1: sem recorte
+   ao viewport — o render por zona ja e a tela); `pages/` continua removida.
+4. `zonemap.json` / `touch_catalog.csv` / `meta.window` continuam com a
+   **janela inteira** — so a saida de imagem muda.
+
+**Implementacao:** `_render_zones()` (x_map pela caixa tempo da zona, escala
+de preco full-bleed `y0=_HEADER_H..ZONE_H-1`, `in_viewport` vs
+`vp_b0/vp_b1`, zonas futuras sem velas + aviso); `_zm_for_height(y0=,y1=)`;
+`convert_capture` sem `overview_height`, limpa `pages/`+`overview.png`,
+`meta["zones_png"]` + `meta["viewport"]`; CLI sem `--overview-height`.
+Label cosmético `...T03:59:59.999999Z` (float ns do `_pos_to_iso`)
+arredondado ao segundo **so no render** via `_iso_round_second` (o
+`_pos_to_iso` que alimenta `verticals` fica intacto).
+
+**Prova:** suíte VisionMap **529 passed / 0 failed** (11 no arquivo do
+conversor, incluso `test_iso_round_second_cosmetic_label`); lote
+regenerado 3x com `--all` — 3 capturas, **17/17 PNGs** (641,1366,3),
+0 labels com fracao de segundo, nenhuma com `overview.png`/`pages/`.
+Evidencia: `Docs/status/HANDOFF-TV-MAPAS-20261229.md` sec 16.
+Nada commitado (so com PEDIDO).

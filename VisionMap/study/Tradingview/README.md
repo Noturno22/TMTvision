@@ -29,15 +29,16 @@ Saida (em `-OutDir`, por run):
 | `tv_*_full.png` | print da janela inteira |
 | `tv_*_chart.png` | so a area do grafico (iframe TV; limitado ao viewport) |
 | `tv_*_page.txt` | texto da pagina (OHLC, symbolo, bid/ask) |
-| `tv_*_drawings.json` | **coordenadas exatas de todos os desenhos** (`points`: `index`/`price`/`time_utc`, `color`, `linewidth`, `linestyle`, `visible`, `tool`, `id`; `LineToolText` tambem traz `text`) + **`bars` (`[{index, time_utc}]` = indice do model TV -> abertura da barra)** + `bar_time_source` (de qual API interna saiu) + `captured_page_url` |
+| `tv_*_drawings.json` | **coordenadas exatas de todos os desenhos** (`points`: `index`/`price`/`time_utc`, `color`, `linewidth`, `linestyle`, `visible`, `tool`, `id`; `LineToolText` tambem traz `text`) + **`bars` (`[{index, time_utc}]` = indice do model TV -> abertura da barra)** + `bar_time_source` (de qual API interna saiu) + **`series_style`** (`style` + `upColor`/`downColor`/`border*`/`wick*`/`draw*` do `candleStyle` ativo — o conversor pinta as velas iguais ao TV; capturas antigas sem o campo caem no fallback verde/vermelho) + `captured_page_url` |
 | `tv_*_state.json` | storage state (cookies) p/ reuso headless |
 
 ## Proxima etapa planejada (handoff STOP 2026-12-29)
 
 Conversor `VisionMap/python/tv_drawings_to_zonemap.py` (a criar) lendo `magic/tv_mapas/`
 e gerando, por mapa: zonemap `visionmap.zonemap.v1` (linear em indice de barra, sem
-OCR/`ref_levels.py`), `touch_catalog.csv` (`iter_touches`), overlay em paginas super
-ampliadas + `overview.png` + `meta.json`.
+OCR/`ref_levels.py`), `touch_catalog.csv` (`iter_touches`), **1 PNG por zona
+em `zones/zone_<id>.png` (1366x641, sem `overview.png`/`pages/` — decisão
+D57)** + `meta.json`.
 Especificacao completa, estado exato e proximos passos:
 `Docs/status/HANDOFF-TV-MAPAS-20261229.md`.
 

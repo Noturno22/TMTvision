@@ -23,6 +23,7 @@ import argparse
 import json
 import math
 import re
+import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,6 +39,7 @@ for _p in (_ROOT, _ROOT / "PythonAI"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
+from VisionMap.python import tv_viewport
 from VisionMap.python.market_data import atr as _atr
 from VisionMap.python.touch_audit import (
     DIRECAO_COLORS,
@@ -57,9 +59,11 @@ PAD_TOP = 70.0
 PAD_BOTTOM = 70.0
 PAD_RIGHT = 80.0
 CANVAS_H = 800
-OVERVIEW_H = 1600
-OVERVIEW_MAX_W = 8000
-PAGE_OVERLAP = 0.05
+# PNG por zona (DECISÃO do usuário 2026-12-31, §15 do HANDOFF-TV-MAPAS):
+# 1 zona por tela com a proporção do gráfico Exness em modo tela cheia.
+ZONE_W = 1366
+ZONE_H = 641
+_HEADER_H = 28
 TZ_SEARCH_MIN = 14 * 60
 MIN_TZ_MATCHES = 20
 MIN_TZ_FRACTION = 0.2
@@ -68,12 +72,22 @@ DRAWING_PREFIX = "tv_"
 DRAWING_SUFFIX = "_drawings.json"
 CAPTURE_RE = re.compile(r"^tv_(\d{8}_\d{6})(?:_(.+))?$")
 RGBA_RE = re.compile(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)")
+HEX_RE = re.compile(r"^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$")
 _NAV = (0, 0, 180)
 _BUY = (0, 180, 0)
 _SELL = (0, 0, 220)
 _HEADER = (40, 40, 40)
 _GRID = (235, 235, 235)
 _TEXT = (20, 20, 20)
+# Estilo das velas: fallback identico ao comportamento antigo (corpo cheio
+# verde/vermelho, sem borda) quando a captura nao traz `series_style`.
+_DEFAULT_CANDLES = {
+    "source": "default",
+    "up": _BUY, "down": _SELL,
+    "border_up": _BUY, "border_down": _SELL,
+    "wick_up": _BUY, "wick_down": _SELL,
+    "draw_body": True, "draw_border": False, "draw_wick": True,
+}
 
 
 def _epoch_utc(value: str | float | pd.Timestamp) -> float:
@@ -129,6 +143,18 @@ def _pos_to_iso(index: pd.DatetimeIndex, pos: float,
         if unit:
             ts = ts.as_unit(unit)
     return _iso_wall(ts)
+
+
+def _iso_round_second(iso: str) -> str:
+    """Arredonda um label de `_pos_to_iso` para o segundo (cosmético).
+
+    A interpolação em float ns deixa ~256ns de erro e o rótulo de zona
+    futura sai `...T03:59:59.999999Z`. Só usado no `_render_zones`
+    (título + `meta.zones_png`); o `_pos_to_iso` em si continua intacto
+    porque alimenta os `verticals` com teste de tolerância.
+    """
+    ts = pd.Timestamp(iso[:-1] if iso.endswith("Z") else iso)
+    return ts.round("s").isoformat() + "Z"
 
 
 def _session_labels(index: pd.DatetimeIndex,
@@ -194,11 +220,51 @@ def _build_cal_index(index: pd.DatetimeIndex, min_sec: float, max_sec: float,
 
 
 def _rgba_to_bgr(color: Any, default: tuple[int, int, int] = _NAV) -> tuple[int, int, int]:
-    m = RGBA_RE.search(str(color or ""))
-    if not m:
-        return default
-    r, g, b = (int(m.group(k)) for k in (1, 2, 3))
-    return (b, g, r)
+    s = str(color or "").strip()
+    m = RGBA_RE.search(s)
+    if m:
+        r, g, b = (int(m.group(k)) for k in (1, 2, 3))
+        return (b, g, r)
+    m = HEX_RE.match(s)
+    if m:
+        h = m.group(1)
+        if len(h) == 3:
+            h = "".join(ch * 2 for ch in h)
+        return (int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16))
+    return default
+
+
+def _candle_style(raw: dict) -> dict:
+    """Cores das velas lidas do `series_style` capturado pelo tv.js.
+
+    `style == 1` = candles (SeriesStyle do TradingView); outros estilos
+    (linha/HA/...) ficam com o fallback `_DEFAULT_CANDLES`. As cores do TV
+    chegam em `rgba()`/`#hex` e viram BGR p/ cv2.
+    """
+    ss = raw.get("series_style")
+    if not isinstance(ss, dict):
+        return _DEFAULT_CANDLES
+    try:
+        style = ss.get("style")
+        if style is not None and int(style) != 1:
+            return _DEFAULT_CANDLES
+    except (TypeError, ValueError):
+        return _DEFAULT_CANDLES
+    up = _rgba_to_bgr(ss.get("upColor"), _BUY)
+    down = _rgba_to_bgr(ss.get("downColor"), _SELL)
+    return {
+        "source": "tv_series_style",
+        "style": 1,
+        "up": up,
+        "down": down,
+        "border_up": _rgba_to_bgr(ss.get("borderUpColor"), up),
+        "border_down": _rgba_to_bgr(ss.get("borderDownColor"), down),
+        "wick_up": _rgba_to_bgr(ss.get("wickUpColor"), up),
+        "wick_down": _rgba_to_bgr(ss.get("wickDownColor"), down),
+        "draw_body": ss.get("drawBody", True) is not False,
+        "draw_border": ss.get("drawBorder", True) is not False,
+        "draw_wick": ss.get("drawWick", True) is not False,
+    }
 
 
 def _load_drawings(path: Path) -> dict:
@@ -259,7 +325,9 @@ def _load_bars(csv_path: str | Path | None, *, symbol: str | None = None,
         if csv.exists():
             local = _load_ohlcv(str(csv))
             fresh, clock_shift_min = _align_mt5_clock(fresh, local)
-            bars = pd.concat([local, fresh]).sort_index()
+            # ordem estável: `fresh` (MT5) depois de `local` + keep="last"
+            # faz o MT5 vencer no overlap - determinístico (§13.3.2)
+            bars = pd.concat([local, fresh]).sort_index(kind="stable")
             bars = bars[~bars.index.duplicated(keep="last")]
         else:
             bars = fresh
@@ -442,7 +510,8 @@ def _clip_segment(x1: float, y1: float, x2: float, y2: float,
 def _render_slice(bars: pd.DataFrame, zm: dict, rows: list[dict],
                   items: list[dict], *, x_map, width: int, height: int,
                   b0: int, b1: int, title: str,
-                  markers: bool = True) -> np.ndarray:
+                  markers: bool = True,
+                  candles: dict | None = None) -> np.ndarray:
     a, b = float(zm["price_scale"]["a"]), float(zm["price_scale"]["b"])
     img = np.full((height, width, 3), 255, dtype=np.uint8)
     ps = zm["price_scale"]
@@ -458,19 +527,31 @@ def _render_slice(bars: pd.DataFrame, zm: dict, rows: list[dict],
     h = bars["high"].to_numpy(dtype=float)
     lo = bars["low"].to_numpy(dtype=float)
     c = bars["close"].to_numpy(dtype=float)
+    cs = candles if isinstance(candles, dict) else _DEFAULT_CANDLES
     px_bar = abs(x_map(1.0) - x_map(0.0))
-    thin = px_bar < 1.5
+    # Largura do corpo proporcional (§12.4.4 - DECISÃO 2b): sem modo
+    # "thin" de só-pavio. px/bar=4 -> 3px (igual ao antigo); 1,69 -> 1px;
+    # 0,44 -> 1px + pavio (envelope cheio, não linha).
+    bw = max(1, int(round(px_bar)) - 1)
     for j in range(max(0, int(b0)), min(len(bars), int(b1))):
         x = int(round(x_map(float(j))))
         if x < -2 or x > width + 2:
             continue
-        col = _BUY if c[j] >= o[j] else _SELL
-        yh, yl = int(round((h[j] - b) / a)), int(round((lo[j] - b) / a))
-        cv2.line(img, (x, yh), (x, yl), col, 1)
-        if not thin:
-            yo, yc = int(round((o[j] - b) / a)), int(round((c[j] - b) / a))
-            cv2.rectangle(img, (x - 1, min(yo, yc)), (x + 1, max(yo, yc)),
-                          col, -1)
+        up = c[j] >= o[j]
+        col = cs["up"] if up else cs["down"]
+        if cs["draw_wick"]:
+            wick = cs["wick_up"] if up else cs["wick_down"]
+            yh, yl = int(round((h[j] - b) / a)), int(round((lo[j] - b) / a))
+            cv2.line(img, (x, yh), (x, yl), wick, 1)
+        x_left = x - bw // 2
+        x_right = x_left + bw - 1
+        yo, yc = int(round((o[j] - b) / a)), int(round((c[j] - b) / a))
+        y0, y1 = min(yo, yc), max(yo, yc)
+        if cs["draw_body"]:
+            cv2.rectangle(img, (x_left, y0), (x_right, y1), col, -1)
+        if cs["draw_border"] and bw >= 3:
+            border = cs["border_up"] if up else cs["border_down"]
+            cv2.rectangle(img, (x_left, y0), (x_right, y1), border, 1)
 
     for it in items:
         col = it["bgr"]
@@ -534,9 +615,9 @@ def _render_slice(bars: pd.DataFrame, zm: dict, rows: list[dict],
             else:
                 cv2.circle(img, (x, y), 4, col, 2, cv2.LINE_AA)
 
-    cv2.rectangle(img, (0, 0), (width - 1, 28), _HEADER, -1)
-    cv2.putText(img, title, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
-                (255, 255, 255), 1, cv2.LINE_AA)
+    cv2.rectangle(img, (0, 0), (width - 1, _HEADER_H), _HEADER, -1)
+    cv2.putText(img, title, (8, _HEADER_H - 8), cv2.FONT_HERSHEY_SIMPLEX,
+                0.55, (255, 255, 255), 1, cv2.LINE_AA)
     return img
 
 
@@ -548,21 +629,32 @@ def _write_png(img: np.ndarray, path: Path) -> None:
     buf.tofile(str(path))
 
 
+def _chart_png_path(drawings_path: Path) -> Path | None:
+    stem = drawings_path.stem
+    if stem.endswith("_drawings"):
+        return drawings_path.with_name(stem[:-len("_drawings")] + "_chart.png")
+    return None
+
+
 def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
                     map_name: str, out_dir: Path, px_per_bar: float = 4.0,
                     include_hidden: bool = False, with_touches: bool = True,
-                    max_page_width: int = 6000,
                     mt5_clock_shift_min: int = 0,
-                    window_pad_bars: int = 16,
-                    overview_height: int = OVERVIEW_H) -> dict:
+                    window_pad_bars: int = 16) -> dict:
     drawings_path = Path(drawings_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    min_ov_h = 2 * int(PAD_BOTTOM) + 100
-    if int(overview_height) < min_ov_h:
-        raise ValueError(
-            f"overview_height invalido: {overview_height} (minimo {min_ov_h})")
+    # DECISÕES do usuário (§12.1 + §15 do HANDOFF-TV-MAPAS): pages e
+    # overview.png removidos - apaga lixo de capturas antigas; a saída de
+    # imagem agora é 1 PNG por zona (`zones/`), 1 zona por tela.
+    pages_dir = out_dir / "pages"
+    if pages_dir.exists():
+        shutil.rmtree(pages_dir)
+    stale_overview = out_dir / "overview.png"
+    if stale_overview.exists():
+        stale_overview.unlink()
     raw = _load_drawings(drawings_path)
+    candles = _candle_style(raw)
     tv = _tv_bar_table(raw)
     align = _align_tz_and_fit(tv, bars.index)
     n = len(bars)
@@ -577,6 +669,28 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
         if p.get("time_utc") is not None)
     cal = _build_cal_index(bars.index, min(t_corr_all), max(t_corr_all),
                            step_min=step_min_csv)
+
+    # Viewport do chart real (§12.4.2): recorte igual ao *_chart.png. serve
+    # (a) para marcar em meta quais zonas estavam na tela do usuário e
+    # (b) documentar a escala panada do chart (§13.1). Primária = calibração
+    # x do screenshot; fallback = logicalRange do JSON; senão warning.
+    viewport: dict | None = None
+    viewport_warnings: list[str] = []
+    chart_png = _chart_png_path(drawings_path)
+    if chart_png is not None and chart_png.exists():
+        try:
+            viewport = tv_viewport.compute_viewport(raw, chart_png)
+        except (tv_viewport.ViewportError, OSError) as exc:
+            viewport_warnings.append(
+                f"viewport do chart.png indisponível ({exc})")
+    if viewport is None:
+        lr_vp = tv_viewport.viewport_from_logical_range(raw)
+        if lr_vp is not None:
+            viewport = lr_vp
+    if viewport is None:
+        viewport_warnings.append(
+            "viewport do chart indisponível: meta.viewport nulo "
+            "(zonemap/atalhos seguem com a janela carregada)")
 
     tools: dict[str, int] = {}
     skipped_hidden = 0
@@ -680,6 +794,44 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
     i1_win = min(n, int(math.ceil(p_vis1 + extra_bars + pad)) + 1)
     if i1_win - i0_win < 2:
         i0_win, i1_win = 0, n
+
+    # Janela do viewport em barras (pode exceder len(bars): o futuro vazio
+    # fica marcado em meta.viewport.future_bars). Só serve para dizer quais
+    # zonas estavam na tela do chart (meta.viewport.bar_from/bar_to).
+    vp_b0, vp_b1 = i0_win, i1_win
+    if viewport is not None:
+        pos0 = _point_pos({"time_utc": viewport["t_from"]},
+                          align, tv, bars.index, cal)
+        pos1 = _point_pos({"time_utc": viewport["t_to"]},
+                          align, tv, bars.index, cal)
+        a0 = int(math.floor(pos0)) if pos0 is not None else -1
+        a1 = int(math.ceil(pos1)) if pos1 is not None else -1
+        if a1 - a0 >= 2:
+            vp_b0, vp_b1 = max(0, a0), a1
+        else:
+            viewport_warnings.append(
+                "viewport do chart sem janela válida em barras: "
+                "meta.viewport sem bar_from/bar_to")
+            viewport = None
+    # escala de preço visível no chart (auto-scale das velas do recorte;
+    # a escala do chart real pode estar panada - §13.1)
+    n_vis = min(vp_b1, n) - max(0, vp_b0)
+    vp_p_lo = vp_p_hi = None
+    if n_vis >= 1:
+        seg = bars.iloc[max(0, vp_b0):min(vp_b1, n)]
+        vp_p_lo = float(seg["low"].min())
+        vp_p_hi = float(seg["high"].max())
+        if not (math.isfinite(vp_p_lo) and math.isfinite(vp_p_hi)
+                and vp_p_hi > vp_p_lo):
+            vp_p_lo = vp_p_hi = None
+    if viewport is not None:
+        viewport = {
+            **viewport,
+            "bar_from": vp_b0, "bar_to": min(vp_b1, n - 1),
+            "future_bars": max(0, vp_b1 - n),
+            "price_scale": ({"min": vp_p_lo, "max": vp_p_hi}
+                            if vp_p_lo is not None else None),
+        }
 
     ohlc_prices = np.concatenate([
         bars["high"].to_numpy(dtype=float)[i0_win:i1_win],
@@ -839,7 +991,7 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
         rows = iter_touches(bars, source, kinds=("diagonal", "horizontal"))
         write_catalog(rows, out_dir)
 
-    warnings: list[str] = []
+    warnings: list[str] = list(viewport_warnings)
     if align["matched_bars"] < len(tv["t_arr"]):
         miss = len(tv["t_arr"]) - align["matched_bars"]
         warnings.append(
@@ -857,12 +1009,10 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
     n_touches_d = sum(1 for r in rows if r["zone_kind"] == "diagonal")
     n_touches_h = sum(1 for r in rows if r["zone_kind"] == "horizontal")
 
-    overview = _render_overview(bars, zm, rows, items, out_dir, map_name, raw,
-                                b0_win=i0_win, b1_win=i1_win,
-                                height=overview_height)
-    pages = _render_pages(bars, zm, rows, items, out_dir, map_name, raw,
-                          px_per_bar=px_per_bar, max_page_width=max_page_width,
-                          b0_win=i0_win, b1_win=i1_win)
+    zone_pngs, zone_warns = _render_zones(
+        bars, zm, rows, items, out_dir, map_name, raw, cal=cal,
+        candles=candles, vp_b0=vp_b0, vp_b1=vp_b1)
+    warnings.extend(zone_warns)
 
     meta = {
         "map": map_name,
@@ -874,16 +1024,31 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
         "mt5_clock_shift_min": mt5_clock_shift_min,
         "bars_tv": len(tv["t_arr"]),
         "bars_csv": n,
-        "csv_range": [t_start, t_end],
+        # range COMPLETO do array carregado (§13.3.1; a janela está em
+        # "window"/ts_start/ts_end - o antigo csv_range era a janela)
+        "csv_range": [_iso_wall(bars.index[0]), _iso_wall(bars.index[-1])],
         "window": {"i0": i0_win, "i1": min(i1_win, n - 1),
                    "ts_start": t_start, "ts_end": t_end,
                    "pad_bars": int(window_pad_bars)},
+        "viewport": viewport,
         "counts_by_tool": tools,
         "drawn": {"H": len(horizontals), "D": len(diagonals),
                   "V": len(verticals), "Z": len(zones),
                   "T": len(annotations), "nodes": len(kept_nodes)},
         "skipped_hidden": skipped_hidden,
         "skipped_nopoints": skipped_nopoints,
+        "candle_style": {
+            "source": candles["source"],
+            "up": _bgr_to_css(candles["up"]),
+            "down": _bgr_to_css(candles["down"]),
+            "border_up": _bgr_to_css(candles["border_up"]),
+            "border_down": _bgr_to_css(candles["border_down"]),
+            "wick_up": _bgr_to_css(candles["wick_up"]),
+            "wick_down": _bgr_to_css(candles["wick_down"]),
+            "draw_body": bool(candles["draw_body"]),
+            "draw_border": bool(candles["draw_border"]),
+            "draw_wick": bool(candles["draw_wick"]),
+        },
         "n_extrapolated_points": n_extrapolated_points,
         "tz_offset_min": align["tz_offset_min"],
         "matched_bars": align["matched_bars"],
@@ -895,9 +1060,7 @@ def convert_capture(drawings_path: Path, bars: pd.DataFrame, *,
         "touches": {"total": len(rows), "diagonal": n_touches_d,
                     "horizontal": n_touches_h},
         "annotations": annotations,
-        "overview": str(overview),
-        "overview_height": int(overview_height),
-        "pages": pages,
+        "zones_png": zone_pngs,
         "warnings": warnings,
     }
     (out_dir / "meta.json").write_text(
@@ -919,83 +1082,114 @@ def _common_header(zm: dict, raw: dict) -> str:
             f"{zm['time_range']['start']} .. {zm['time_range']['end']}")
 
 
-def _zm_for_height(zm: dict, height: int) -> dict:
+def _zm_for_height(zm: dict, height: int, *,
+                   p_lo: float | None = None,
+                   p_hi: float | None = None,
+                   y0: float | None = None,
+                   y1: float | None = None) -> dict:
+    """Reescala o eixo de preço para um canvas de `height` px.
+
+    `y0`/`y1` = linhas do canvas onde ficam `p_hi`/`p_lo` (full-bleed da
+    caixa de preço: `y0=_HEADER_H`, `y1=height-1`); default = margens do
+    canvas (`PAD_TOP`/`height-PAD_BOTTOM`). Identidade só quando nada mudou.
+    """
     height = int(height)
-    if height == int(CANVAS_H):
+    if (height == int(CANVAS_H) and p_lo is None and p_hi is None
+            and y0 is None and y1 is None):
         return zm
     ps = zm["price_scale"]
-    p_lo, p_hi = float(ps["min"]), float(ps["max"])
-    y0, y1 = PAD_TOP, float(height) - PAD_BOTTOM
-    a = -(p_hi - p_lo) / (y1 - y0)
-    b = p_hi - a * y0
+    lo = float(ps["min"]) if p_lo is None else float(p_lo)
+    hi = float(ps["max"]) if p_hi is None else float(p_hi)
+    if not (math.isfinite(lo) and math.isfinite(hi) and hi > lo):
+        lo, hi = float(ps["min"]), float(ps["max"])
+    ry0 = PAD_TOP if y0 is None else float(y0)
+    ry1 = float(height) - PAD_BOTTOM if y1 is None else float(y1)
+    if not (math.isfinite(ry0) and math.isfinite(ry1) and ry1 > ry0):
+        ry0, ry1 = PAD_TOP, float(height) - PAD_BOTTOM
+    a = -(hi - lo) / (ry1 - ry0)
+    b = hi - a * ry0
     out = dict(zm)
-    out["price_scale"] = {**ps, "a": a, "b": b}
-    out["roi"] = {**zm.get("roi", {}), "y0": y0, "y1": y1}
+    out["price_scale"] = {**ps, "a": a, "b": b, "min": lo, "max": hi}
+    out["roi"] = {**zm.get("roi", {}), "y0": ry0, "y1": ry1}
     out["image_size"] = {**zm.get("image_size", {}), "h": height}
     return out
 
 
-def _render_overview(bars: pd.DataFrame, zm: dict, rows: list[dict],
-                     items: list[dict], out_dir: Path, map_name: str,
-                     raw: dict, *, b0_win: int, b1_win: int,
-                     height: int = OVERVIEW_H) -> Path:
-    b0, b1 = int(b0_win), int(min(b1_win, len(bars)))
-    if b1 - b0 < 2:
-        b0, b1 = 0, len(bars)
-    step_px = float(zm["time_scale"]["step_px"])
-    full_w = PAD_X * 2 + (b1 - b0 - 1) * step_px
-    sx = min(1.0, OVERVIEW_MAX_W / max(1.0, full_w))
-    width = max(320, int(math.ceil(full_w * sx)))
-    origin = PAD_X + b0 * step_px
-    x_map = lambda pos: (PAD_X + float(pos) * step_px - origin) * sx
-    zm_ov = _zm_for_height(zm, height)
-    img = _render_slice(bars, zm_ov, rows, items, x_map=x_map, width=width,
-                        height=int(height), b0=b0, b1=b1,
-                        title=_common_header(zm, raw) + " | OVERVIEW")
-    path = out_dir / "overview.png"
-    _write_png(img, path)
-    return path
+def _render_zones(bars: pd.DataFrame, zm: dict, rows: list[dict],
+                  items: list[dict], out_dir: Path, map_name: str,
+                  raw: dict, *, cal, candles: dict | None = None,
+                  vp_b0: int = 0, vp_b1: int = 0) -> tuple[list[dict],
+                                                           list[str]]:
+    """1 PNG por zona (`rect`) da janela, 1366x641 = 1 zona por tela (§15.1).
 
-
-def _render_pages(bars: pd.DataFrame, zm: dict, rows: list[dict],
-                  items: list[dict], out_dir: Path, map_name: str, raw: dict,
-                  *, px_per_bar: float, max_page_width: int,
-                  b0_win: int, b1_win: int) -> list[dict]:
+    A caixa tempo da zona preenche a largura e a caixa de preço dela preenche
+    a altura (full-bleed a partir da linha `_HEADER_H`), como a tela cheia do
+    gráfico Exness de referência. Zona fora do range de barras carregado é
+    renderizada mesmo assim (sem velas) - o `x_map` é da caixa da zona, não
+    do índice. `in_viewport` diz se a zona cruzava o recorte do chart.png
+    (diagnóstico, `meta.viewport`).
+    """
+    zones_dir = out_dir / "zones"
+    if zones_dir.exists():
+        shutil.rmtree(zones_dir)
+    zones_dir.mkdir(parents=True, exist_ok=True)
     n = len(bars)
-    start = int(b0_win)
-    end = int(min(b1_win, n))
-    usable_w = max(600, int(max_page_width) - 2 * int(PAD_X))
-    page_bars = max(20, int(usable_w / px_per_bar))
-    overlap_bars = max(1, int(round(PAGE_OVERLAP * page_bars)))
-    step = max(1, page_bars - overlap_bars)
-    pages_dir = out_dir / "pages"
-    pages_dir.mkdir(parents=True, exist_ok=True)
-    for stale in pages_dir.glob("page_*.png"):
-        stale.unlink()
     out: list[dict] = []
-    k = 0
-    for b0 in range(start, end, step):
-        b1 = min(end, b0 + page_bars)
-        k += 1
-        width = int(math.ceil((b1 - b0 - 1) * px_per_bar)) + 2 * int(PAD_X)
-        x_offset = b0 * px_per_bar
-        x_map = lambda pos: PAD_X + float(pos) * px_per_bar - x_offset
-        title = (f"{_common_header(zm, raw)} | PAGE {k:03d} | "
-                 f"bars {b0}..{b1 - 1} | "
-                 f"{bars.index[b0]} .. {bars.index[b1 - 1]}")
-        img = _render_slice(bars, zm, rows, items, x_map=x_map,
-                            width=max(320, width), height=CANVAS_H,
-                            b0=b0, b1=b1, title=title)
-        path = pages_dir / f"page_{k:03d}.png"
-        _write_png(img, path)
+    warns: list[str] = []
+    vp_lo, vp_hi = int(vp_b0), int(vp_b1)
+    for z in items:
+        if z.get("kind") != "rect":
+            continue
+        pos1, pos2 = float(z["pos1"]), float(z["pos2"])
+        p_top, p_bot = float(z["price_top"]), float(z["price_bottom"])
+        span = pos2 - pos1
+        if not (math.isfinite(span) and span >= 1.0
+                and math.isfinite(p_top) and math.isfinite(p_bot)
+                and p_top > p_bot):
+            warns.append(
+                f"zona {z['id']} degradada ignorada "
+                f"(span={span:.3f} barras, preco={p_bot}..{p_top})")
+            continue
+        # intervalo de velas (clamp no range carregado; zona futura fica
+        # sem velas - o loop de candles do _render_slice pula x fora do PNG)
+        b0 = max(0, min(n, int(math.floor(pos1))))
+        b1 = max(b0, min(n, int(math.ceil(pos2)) + 1))
+        if b1 <= b0:
+            warns.append(
+                f"zona {z['id']} sem velas na janela carregada "
+                f"(pos {pos1:.2f}..{pos2:.2f} de {n} barras): PNG sem candles")
+
+        def _x_map(pos: float, _a: float = pos1,
+                   _s: float = span) -> float:
+            return (float(pos) - _a) / _s * (ZONE_W - 1)
+
+        zm_z = _zm_for_height(zm, ZONE_H, p_lo=p_bot, p_hi=p_top,
+                              y0=float(_HEADER_H), y1=float(ZONE_H - 1))
+        t0 = _iso_round_second(_pos_to_iso(bars.index, pos1, cal))
+        t1 = _iso_round_second(_pos_to_iso(bars.index, pos2, cal))
+        in_vp = not (pos2 < vp_lo or pos1 >= vp_hi)
+        title = (_common_header(zm, raw)
+                 + f" | ZONE {z['id']} {t0}..{t1} "
+                 f"{p_bot:.6g}..{p_top:.6g}"
+                 + (" | viewport" if in_vp else ""))
+        img = _render_slice(bars, zm_z, rows, items, x_map=_x_map,
+                            width=ZONE_W, height=ZONE_H, b0=b0, b1=b1,
+                            title=title, candles=candles)
+        fname = f"zone_{z['id']}.png"
+        _write_png(img, zones_dir / fname)
         out.append({
-            "file": str(path), "bar_start": b0, "bar_end": b1 - 1,
-            "ts_start": _iso_wall(bars.index[b0]),
-            "ts_end": _iso_wall(bars.index[b1 - 1]),
+            "id": z["id"], "file": f"zones/{fname}",
+            "tv_id": z.get("tv_id"), "tv_tool": z.get("tv_tool"),
+            "bar_from": b0, "bar_to": max(b0, b1 - 1),
+            "bar_start": t0, "bar_end": t1,
+            "price_top": p_top, "price_bottom": p_bot,
+            "width": ZONE_W, "height": ZONE_H,
+            "in_viewport": bool(in_vp),
         })
-        if b1 >= end:
-            break
-    return out
+    if not out:
+        warns.append("nenhuma zona (rect) renderizada: "
+                     "zonemap sem retângulos utilizáveis")
+    return out, warns
 
 
 def main(argv=None) -> int:
@@ -1011,12 +1205,8 @@ def main(argv=None) -> int:
                     help="opt-in: mescla barras frescas do MT5 (M15) ao CSV")
     ap.add_argument("--mt5-count", type=int, default=50000)
     ap.add_argument("--px-per-bar", type=float, default=4.0)
-    ap.add_argument("--max-page-width", type=int, default=6000)
     ap.add_argument("--window-pad-bars", type=int, default=16,
                     help="margem M15 simétrica além das barras visíveis do TV")
-    ap.add_argument("--overview-height", type=int, default=OVERVIEW_H,
-                    help="altura em px do overview.png (pages ficam em "
-                         f"{CANVAS_H}; default {OVERVIEW_H})")
     ap.add_argument("--include-hidden", action="store_true")
     ap.add_argument("--no-touches", action="store_true")
     ap.add_argument("--all", action="store_true",
@@ -1049,15 +1239,14 @@ def main(argv=None) -> int:
                     out_dir=out_dir, px_per_bar=args.px_per_bar,
                     include_hidden=args.include_hidden,
                     with_touches=not args.no_touches,
-                    max_page_width=args.max_page_width,
                     mt5_clock_shift_min=mt5_shift,
-                    window_pad_bars=args.window_pad_bars,
-                    overview_height=args.overview_height)
+                    window_pad_bars=args.window_pad_bars)
+                vp = (meta.get("viewport") or {}).get("source", "janela")
                 print(f"[{g['key']}] {cap['path'].name} -> {out_dir} "
                       f"(H={meta['drawn']['H']} D={meta['drawn']['D']} "
-                      f"V={meta['drawn']['V']} "
+                      f"V={meta['drawn']['V']} Z={len(meta['zones_png'])} "
                       f"toques={meta['touches']['total']} "
-                      f"paginas={len(meta['pages'])})")
+                      f"viewport={vp})")
                 processed += 1
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         raise SystemExit(f"tv_drawings_to_zonemap: {exc}") from None

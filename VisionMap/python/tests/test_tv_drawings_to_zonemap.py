@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from pathlib import Path
 
 import cv2
@@ -135,8 +136,7 @@ def test_convert_synthetic_end_to_end(tmp_path: Path):
     )
     out_dir = tmp_path / "out"
     meta = conv.convert_capture(dr_path, bars, map_name="mapaA",
-                                out_dir=out_dir, px_per_bar=4.0,
-                                max_page_width=1200)
+                                out_dir=out_dir, px_per_bar=4.0)
 
     assert meta["tz_offset_min"] == 60
     assert meta["matched_bars"] >= 0.9 * meta["bars_tv"]
@@ -184,8 +184,15 @@ def test_convert_synthetic_end_to_end(tmp_path: Path):
 
     assert (out_dir / "touch_catalog.csv").exists()
     assert (out_dir / "meta.json").exists()
-    assert (out_dir / "overview.png").exists()
-    assert len(list((out_dir / "pages").glob("page_*.png"))) >= 1
+    # DECISÃO 2026-12-31 (§15.1): 1 PNG por zona, sem overview/pages
+    assert not (out_dir / "overview.png").exists()
+    assert not (out_dir / "pages").exists()
+    zp = meta["zones_png"]
+    assert len(zp) == meta["drawn"]["Z"] == 1
+    assert zp[0]["width"] == conv.ZONE_W and zp[0]["height"] == conv.ZONE_H
+    assert zp[0]["file"] == f"zones/zone_{zp[0]['id']}.png"
+    img_z = cv2.imread(str(out_dir / zp[0]["file"]))
+    assert img_z is not None and img_z.shape == (conv.ZONE_H, conv.ZONE_W, 3)
     with (out_dir / "touch_catalog.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert rows and any(r["zone_kind"] == "diagonal" for r in rows)
@@ -198,7 +205,7 @@ def test_convert_synthetic_end_to_end(tmp_path: Path):
 
     meta_hidden = conv.convert_capture(
         dr_path, bars, map_name="mapaA", out_dir=tmp_path / "out_hidden",
-        include_hidden=True, max_page_width=1200)
+        include_hidden=True)
     assert meta_hidden["skipped_hidden"] == 0
     assert meta_hidden["drawn"]["H"] == 3
 
@@ -242,7 +249,7 @@ def test_batch_discovery_subfolder_and_loose_and_empty(tmp_path: Path):
 
     rc = conv.main([
         "--root", str(root), "--csv", str(csv_path),
-        "--px-per-bar", "2.0", "--max-page-width", "900",
+        "--px-per-bar", "2.0",
     ])
     assert rc == 0
     assert (root / "mapaA" / "zonemap"
@@ -305,13 +312,24 @@ def test_render_diagonals_and_rect_pixels_and_y_culling(tmp_path: Path):
     dr_path = _write_drawings(tmp_path / 'tv_20261229_120000_colors_drawings.json', data)
     out_dir = tmp_path / 'out_colors'
     meta = conv.convert_capture(dr_path, bars, map_name='colors',
-                                out_dir=out_dir, px_per_bar=4.0,
-                                max_page_width=1200)
+                                out_dir=out_dir, px_per_bar=4.0)
     assert meta['drawn']['D'] == 1 and meta['drawn']['Z'] == 2
-    pngs = [Path(meta['overview'])] + [Path(pg['file']) for pg in meta['pages']]
-    assert any(_count_color(p, (3, 2, 1)) > 0 for p in pngs)
-    assert any(_count_color(p, (13, 12, 11)) > 0 for p in pngs)
-    assert all(_count_color(p, (23, 22, 21)) == 0 for p in pngs)
+    # 1 PNG por zona (1366x641); cada zona define a própria escala de preço
+    zp = meta['zones_png']
+    assert len(zp) == 2 and all(p['width'] == conv.ZONE_W for p in zp)
+    pngs = [out_dir / p['file'] for p in zp]
+    assert all(cv2.imread(str(p)).shape == (conv.ZONE_H, conv.ZONE_W, 3)
+               for p in pngs)
+    # culling Y: o rect fora da escala da janela só aparece na ZONA DELE
+    # (eixo próprio 8000..9000), nunca na zona vizinha com preço ~3900
+    z_in = next(out_dir / p['file'] for p in zp if p['price_bottom'] < 5000.0)
+    z_out = next(out_dir / p['file'] for p in zp if p['price_bottom'] >= 5000.0)
+    # diagonal dentro da zona, tingida pelo retângulo dela (blend 0.88/0.12)
+    assert _count_color(z_in, _tinted((3, 2, 1), (13, 12, 11))) > 0
+    assert _count_color(z_out, _tinted((3, 2, 1), (23, 22, 21))) == 0
+    assert _count_color(z_in, (13, 12, 11)) > 0   # borda do próprio rect
+    assert _count_color(z_out, (23, 22, 21)) > 0
+    assert _count_color(z_in, (23, 22, 21)) == 0
 
 
 def test_window_no_lookahead_touches(tmp_path: Path):
@@ -337,14 +355,13 @@ def test_window_no_lookahead_touches(tmp_path: Path):
     dr_path = _write_drawings(tmp_path / 'tv_20261229_120000_win_drawings.json', data)
     out_dir = tmp_path / 'out_win'
     meta = conv.convert_capture(dr_path, bars, map_name='win',
-                                out_dir=out_dir, px_per_bar=4.0,
-                                max_page_width=1200)
+                                out_dir=out_dir, px_per_bar=4.0)
     win = meta['window']
     assert win['i0'] > 0
     assert win['i1'] < n
-    assert meta['pages'][0]['bar_start'] == win['i0']
-    assert meta['pages'][-1]['bar_end'] <= win['i1']
-    assert len(meta['pages']) <= 3
+    # sem rects na captura -> nenhuma zona PNG (só zonemap/toques)
+    assert meta['zones_png'] == []
+    assert not (out_dir / 'zones' / 'zone_Z0.png').exists()
 
     source = build_source(out_dir / 'zonemap.json', bars)
     t0, t1 = bars.index[win['i0']], bars.index[win['i1']]
@@ -384,8 +401,7 @@ def test_future_extrapolation_calendar(tmp_path: Path):
     dr_path = _write_drawings(tmp_path / 'tv_20261229_120000_fut_drawings.json', data)
     out_dir = tmp_path / 'out_fut'
     meta = conv.convert_capture(dr_path, bars, map_name='fut',
-                                out_dir=out_dir, px_per_bar=4.0,
-                                max_page_width=1200)
+                                out_dir=out_dir, px_per_bar=4.0)
     zm = json.loads((out_dir / 'zonemap.json').read_text(encoding='utf-8'))
     fut = [v for v in zm['verticals'] if v.get('time_utc', '') > '2026-12-18T23:59:59Z']
     assert len(fut) == 3
@@ -408,42 +424,233 @@ def test_future_extrapolation_calendar(tmp_path: Path):
     assert span_bars > wall_days * 5 * 4 * 0.5
 
 
-def test_overview_height_custom(tmp_path: Path):
+def test_zone_png_fullbleed_and_stale_cleanup(tmp_path: Path):
     bars = _synthetic_bars()
     dr_path = _write_drawings(
         tmp_path / "tv_20261229_120000_mapaH_drawings.json",
         _synthetic_drawings(bars),
     )
     out_dir = tmp_path / "out_h"
+    # lixo de capturas antigas (overview/pages) apagado pela conversão
+    (out_dir / "pages").mkdir(parents=True)
+    (out_dir / "overview.png").write_bytes(b"old")
+    (out_dir / "pages" / "page_001.png").write_bytes(b"old")
     meta = conv.convert_capture(dr_path, bars, map_name="mapaH",
-                                out_dir=out_dir, px_per_bar=4.0,
-                                max_page_width=1200,
-                                overview_height=1440)
-    assert meta["overview_height"] == 1440
-    ov = cv2.imread(str(Path(meta["overview"])))
-    assert ov is not None and ov.shape[0] == 1440
-    pg = cv2.imread(meta["pages"][0]["file"])
-    assert pg is not None and pg.shape[0] == conv.CANVAS_H
+                                out_dir=out_dir, px_per_bar=4.0)
+    assert not (out_dir / "overview.png").exists()
+    assert not (out_dir / "pages").exists()
+    assert "overview" not in meta and "overview_height" not in meta
+    assert "overview_window" not in meta and "overview_price_scale" not in meta
 
+    zp = meta["zones_png"]
+    assert len(zp) == meta["drawn"]["Z"] == 1
+    img = cv2.imread(str(out_dir / zp[0]["file"]))
+    assert img is not None and img.shape == (conv.ZONE_H, conv.ZONE_W, 3)
+    assert zp[0]["width"] == conv.ZONE_W and zp[0]["height"] == conv.ZONE_H
+    # labels sem fração de segundo (cosmético `.999999` do float ns)
+    for z in zp:
+        for key in ("bar_start", "bar_end"):
+            assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
+                                z[key]), (key, z[key])
+
+    # eixo full-bleed: p_hi cai na linha _HEADER_H, p_lo na última linha
     zm_file = json.loads((out_dir / "zonemap.json").read_text(encoding="utf-8"))
-    zr = conv._zm_for_height(zm_file, 1440)
+    p_bot, p_top = zp[0]["price_bottom"], zp[0]["price_top"]
+    zr = conv._zm_for_height(zm_file, conv.ZONE_H, p_lo=p_bot, p_hi=p_top,
+                             y0=float(conv._HEADER_H),
+                             y1=float(conv.ZONE_H - 1))
     a, b = zr["price_scale"]["a"], zr["price_scale"]["b"]
-    ps = zm_file["price_scale"]
-    assert abs((float(ps["max"]) - b) / a - conv.PAD_TOP) < 1e-6
-    assert abs((float(ps["min"]) - b) / a
-               - (1440 - conv.PAD_BOTTOM)) < 1e-6
-    assert zr["image_size"]["h"] == 1440
+    assert abs((p_top - b) / a - conv._HEADER_H) < 1e-6
+    assert abs((p_bot - b) / a - (conv.ZONE_H - 1)) < 1e-6
+    assert zr["image_size"]["h"] == conv.ZONE_H
+    # identidade só com o canvas canônico e sem overrides
     assert conv._zm_for_height(zm_file, conv.CANVAS_H) is zm_file
+    # margens default (PAD_TOP/PAD_BOTTOM) continuam valendo
+    zr2 = conv._zm_for_height(zm_file, 1440)
+    a2, b2 = zr2["price_scale"]["a"], zr2["price_scale"]["b"]
+    ps = zm_file["price_scale"]
+    assert abs((float(ps["max"]) - b2) / a2 - conv.PAD_TOP) < 1e-6
+    assert abs((float(ps["min"]) - b2) / a2
+               - (1440 - conv.PAD_BOTTOM)) < 1e-6
+    assert zr2["image_size"]["h"] == 1440
 
-    with pytest.raises(ValueError, match="overview_height"):
-        conv.convert_capture(dr_path, bars, map_name="mapaH",
-                             out_dir=tmp_path / "out_bad_h",
-                             overview_height=10)
-    assert not (tmp_path / "out_bad_h" / "zonemap.json").exists()
+    # negativo: rect degenerado (2 pontos na mesma barra) -> sem PNG + aviso
+    deg = _synthetic_drawings(bars)
+    deg["drawings"] = [d for d in deg["drawings"]
+                       if d["tool"] == "LineToolRectangle"]
+    rect = deg["drawings"][0]
+    p0 = dict(rect["points"][0])
+    p1 = dict(rect["points"][1])
+    p1["time_utc"] = p0["time_utc"]
+    rect["points"] = [p0, p1]
+    dr_deg = _write_drawings(
+        tmp_path / "tv_20261229_120002_degen_drawings.json", deg)
+    meta_deg = conv.convert_capture(dr_deg, bars, map_name="degen",
+                                    out_dir=tmp_path / "out_degen",
+                                    px_per_bar=4.0)
+    assert meta_deg["zones_png"] == []
+    assert any("degradada" in w for w in meta_deg["warnings"])
 
-    meta_def = conv.convert_capture(dr_path, bars, map_name="mapaH",
-                                    out_dir=tmp_path / "out_def",
-                                    px_per_bar=4.0, max_page_width=1200)
-    assert meta_def["overview_height"] == conv.OVERVIEW_H
-    ov_def = cv2.imread(str(Path(meta_def["overview"])))
-    assert ov_def is not None and ov_def.shape[0] == conv.OVERVIEW_H
+
+def test_iso_round_second_cosmetic_label():
+    # bug de cosmético do STOP 2026-12-31: float ns -> .999999 no label
+    assert conv._iso_round_second(
+        "2027-01-09T03:59:59.999999Z") == "2027-01-09T04:00:00Z"
+    assert conv._iso_round_second(
+        "2027-01-09T03:59:59.400000Z") == "2027-01-09T03:59:59Z"
+    # label já limpo passa adiante (idempotente)
+    assert conv._iso_round_second(
+        "2027-01-09T04:00:00Z") == "2027-01-09T04:00:00Z"
+
+
+def _candle_bars() -> pd.DataFrame:
+    """2 barras: [0] alta, [1] baixa (OHLC controlado p/ pixel exato)."""
+    idx = pd.DatetimeIndex(["2026-12-01 00:00", "2026-12-01 00:15"],
+                           tz="UTC")
+    return pd.DataFrame({
+        "open": [100.0, 110.0],
+        "high": [115.0, 115.0],
+        "low": [95.0, 95.0],
+        "close": [110.0, 100.0],
+        "volume": [1000.0, 1000.0],
+    }, index=idx)
+
+
+_CANDLE_ZM = {
+    "price_scale": {"a": -1.0, "b": 200.0, "min": 90.0, "max": 120.0,
+                    "step": 5.0, "y_top": 70.0, "y_bottom": 730.0},
+}
+
+_TV_STYLE = {
+    "source": "tv_series_style", "style": 1,
+    "up": (0, 0, 255),        # BGR vermelho (corpo alta)
+    "down": (0, 255, 0),      # BGR verde (corpo baixa)
+    "border_up": (255, 0, 0),  # BGR azul (borda)
+    "border_down": (255, 0, 0),
+    "wick_up": (0, 255, 255),  # BGR amarelo (wick)
+    "wick_down": (0, 255, 255),
+    "draw_body": True, "draw_border": True, "draw_wick": True,
+}
+
+
+def test_candle_style_render_unit():
+    bars = _candle_bars()
+    # px_bar=4 -> bw=3 (§12.4.4): corpo em x=20 (borda 19/21) e x=24
+    # (borda 23/25) - bate com a largura de corpo proporcional
+    x_map = lambda pos: 20.0 + float(pos) * 4.0
+
+    img = conv._render_slice(bars, _CANDLE_ZM, [], [], x_map=x_map,
+                             width=80, height=200, b0=0, b1=2, title="t",
+                             candles=_TV_STYLE)
+    # y = (p - 200) / (-1) = 200 - p: corpo 90..100, wick topo y=85
+    assert tuple(img[95, 20]) == (0, 0, 255)     # alta: corpo vermelho
+    assert tuple(img[95, 19]) == (255, 0, 0)     # alta: borda azul
+    assert tuple(img[85, 20]) == (0, 255, 255)   # alta: wick amarelo
+    assert tuple(img[95, 24]) == (0, 255, 0)     # baixa: corpo verde
+    assert tuple(img[95, 23]) == (255, 0, 0)     # baixa: borda azul
+    assert tuple(img[85, 24]) == (0, 255, 255)   # baixa: wick amarelo
+
+    # fallback (sem candles): verde/vermelho cheio, sem borda (comportamento
+    # antigo byte a byte: wick e corpo com a mesma cor)
+    img_fb = conv._render_slice(bars, _CANDLE_ZM, [], [], x_map=x_map,
+                                width=80, height=200, b0=0, b1=2, title="t")
+    assert tuple(img_fb[95, 20]) == conv._BUY
+    assert tuple(img_fb[95, 19]) == conv._BUY      # sem borda: corpo cheio
+    assert tuple(img_fb[85, 20]) == conv._BUY
+    assert tuple(img_fb[95, 24]) == conv._SELL
+    assert tuple(img_fb[85, 24]) == conv._SELL
+
+
+def test_candle_style_parse_from_series_style():
+    # ausente -> fallback
+    assert conv._candle_style({})["source"] == "default"
+    # estilo diferente de candles (style=1) -> fallback
+    ss = {"style": 2, "upColor": "rgba(1, 2, 3, 1)"}
+    assert conv._candle_style({"series_style": ss})["source"] == "default"
+    # estilo invalido (nao numerico) -> fallback
+    assert conv._candle_style(
+        {"series_style": {"style": "x"}})["source"] == "default"
+    # series_style valido: rgba + hex + defaults de borda/wick
+    ss = {"style": 1, "upColor": "rgba(255, 255, 255, 1)",
+          "downColor": "rgba(0, 0, 0, 1)",
+          "borderUpColor": "#123456", "borderDownColor": "#abc",
+          "drawBody": True, "drawBorder": False, "drawWick": True}
+    cs = conv._candle_style({"series_style": ss})
+    assert cs["source"] == "tv_series_style"
+    assert cs["up"] == (255, 255, 255)
+    assert cs["down"] == (0, 0, 0)
+    assert cs["border_up"] == (0x56, 0x34, 0x12)
+    assert cs["border_down"] == (0xcc, 0xbb, 0xaa)
+    assert cs["wick_up"] == cs["up"]       # ausente -> default = up
+    assert cs["draw_body"] is True and cs["draw_border"] is False
+    assert cs["draw_wick"] is True
+    # hex curto #abc
+    assert conv._rgba_to_bgr("#abc") == (0xcc, 0xbb, 0xaa)
+
+
+def _tinted(color_bgr: tuple[int, int, int],
+            rect_bgr: tuple[int, int, int] = (255, 128, 0)) -> tuple:
+    """Cor após o blend 0.88/0.12 do retângulo da zona (§12.4.4)."""
+    out = cv2.addWeighted(np.array([[color_bgr]], np.uint8), 0.88,
+                          np.array([[rect_bgr]], np.uint8), 0.12, 0)
+    return tuple(int(v) for v in out[0, 0])
+
+
+def _full_window_rect_drawings(bars: pd.DataFrame, *,
+                               style: dict | None = None) -> dict:
+    """Só 1 rect cobrindo tempo+preço da janela: as velas entram na zona."""
+    data = _synthetic_drawings(bars)
+    utc = bars.index - pd.Timedelta(minutes=60)
+    t0 = utc[0].tz_localize("UTC")
+    t1 = utc[-1].tz_localize("UTC")
+    data["drawings"] = [{
+        "id": "zfull", "tool": "LineToolRectangle", "visible": True,
+        "color": "rgba(0, 128, 255, 1)", "linewidth": 2,
+        "points": [_tv_point(t0, 4300.0), _tv_point(t1, 3100.0)],
+    }]
+    if style is not None:
+        data["series_style"] = style
+    return data
+
+
+def test_series_style_end_to_end_and_fallback(tmp_path: Path):
+    bars = _synthetic_bars()
+    # cores do TV real (preto/branco): alta corpo branco+borda preta, baixa
+    # corpo preto; sem verde/vermelho do fallback
+    style = {
+        "style": 1, "upColor": "rgba(255, 255, 255, 1)",
+        "downColor": "rgba(0, 0, 0, 1)",
+        "borderUpColor": "rgba(0, 0, 0, 1)",
+        "borderDownColor": "rgba(0, 0, 0, 1)",
+        "wickUpColor": "rgba(0, 0, 0, 1)",
+        "wickDownColor": "rgba(0, 0, 0, 1)",
+        "drawBody": True, "drawBorder": True, "drawWick": True,
+    }
+    dr_tv = _write_drawings(
+        tmp_path / "tv_20261229_120000_style_drawings.json",
+        _full_window_rect_drawings(bars, style=style))
+    out_tv = tmp_path / "out_style"
+    meta_tv = conv.convert_capture(dr_tv, bars, map_name="style",
+                                   out_dir=out_tv, px_per_bar=4.0)
+    assert meta_tv["candle_style"]["source"] == "tv_series_style"
+    pngs_tv = [out_tv / p["file"] for p in meta_tv["zones_png"]]
+    assert len(pngs_tv) == 1
+    # sem verde/vermelho do fallback em lugar nenhum (as cores vêm tingidas
+    # pelo retângulo da zona; corpo preto das baixas = fonte única aqui)
+    assert all(_count_color(p, _tinted(conv._BUY)) == 0 for p in pngs_tv)
+    assert all(_count_color(p, _tinted(conv._SELL)) == 0 for p in pngs_tv)
+    assert any(_count_color(p, _tinted((0, 0, 0))) > 0 for p in pngs_tv)
+
+    # captura antiga sem series_style -> fallback verde/vermelho
+    dr_old = _write_drawings(
+        tmp_path / "tv_20261229_120001_old_drawings.json",
+        _full_window_rect_drawings(bars))
+    out_old = tmp_path / "out_old"
+    meta_old = conv.convert_capture(dr_old, bars, map_name="old",
+                                    out_dir=out_old, px_per_bar=4.0)
+    assert meta_old["candle_style"]["source"] == "default"
+    pngs_old = [out_old / p["file"] for p in meta_old["zones_png"]]
+    assert pngs_old
+    # 879/880 barras são de baixa -> corpo vermelho do fallback presente
+    assert any(_count_color(p, _tinted(conv._SELL)) > 0 for p in pngs_old)
+    assert all(_count_color(p, _tinted((0, 0, 0))) == 0 for p in pngs_old)

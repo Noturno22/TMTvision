@@ -820,3 +820,302 @@ Medido com `cv2.imread` (sem MT5):
   - **D desenhadas (prova por pixels):** D0/D8/D11/D12 = 100% de pixels escuros ao longo da polilinha esperada na page_001, D13 = 88%; antes do Fix 1 era 0. **V vermelha BGR (69,54,242):** coluna com **726 px** em `x_local=942` na `page_001` (posicao exata de V1 `pixel_x=191648`, `x_local=944`), sem artefato de rect cullado. **V futuras** em `zonemap.json` com `time` distintos e coerentes com `time_utc + 60min` (V2 `2027-02-11T09:00Z`, V4 `2027-01-09T01:00Z`, V6 `2027-01-20T05:00Z`, V7 `2027-01-31T01:00Z`, V13 `2027-01-28T19:00Z`), nao mais clampadas em `2026-12-29T17:00Z`.
 - **Pendente:** conferencia VISUAL do usuario comparando `overview.png` + `pages/page_001..002.png` contra `tv_20261229_161603_teste_bigmap_chart.png` (este modelo nao le imagem). A janela default `raw["bars"]` (`23/11..29/12`) inclui ~3 semanas de barras carregadas na timeScale do TV mas fora do recorte visivel do `_chart.png` (que comeca em ~`k=123`, `07/12 20Z`, por `barSpacing=4.592593 px/H2`, §8.9.1) -> por isso `page_001` mostra a V vermelha `25/11` e 10 D que o usuario nao ve no screenshot; se preferir `roi` identico ao recorte do screenshot, usar `--window-start-utc 2026-12-07T20:00:00Z` ou expor `--tv-visible-from-k`. H vermelha `4064.91`, rect `3940..4197` e texto `TMT` `4127.4` ficam acima da `price_scale` e sao culladas por Y (como no TV).
 - **Commit/push SO com pedido explicito** (stage seletivo: `VisionMap/python/tv_drawings_to_zonemap.py`, `VisionMap/python/tests/test_tv_drawings_to_zonemap.py`, `Docs/status/HANDOFF-TV-MAPAS-20261229.md`, `Colaboradores/CEO/README.md`, `dica.txt`; nunca `*_state.json`). **Nao tocar:** sujo alheio (`MQL5/**` pausada, `Dashboard/**`, `Config/**`, `magic/**` deletions), `DECISIONS.md` D56 (proximo D57), `d55_*`, API `:8000`, `*_state.json` (ja ignorados e 3 removidos do indice em `15ee1cb`).
+
+## 9. STOP 2026-12-30 ~13:25 — "salva tudo e pare vamos rodar um mapa novo!" (APROVACAO VISUAL DO USUARIO + OVERVIEW MAIS ALTO = 1600px; SUITE 515 PASSED; NADA COMMITADO)
+
+### 9.1 Aprovacao visual do usuario (fechou a §8.12)
+- Usuario: **"parece que a ideia do tv funcionou, overview.png agora temos uma view enorme com testes!"** = aprovou o `overview.png` regenerado (12:37, conteudo identico ao run das 00:05: janela `[47676,50000]` 23/11..29/12, 2 paginas, 162 toques). Confirmacao registrada em `dica.txt`.
+- Checagem programatica deste modelo (sem MT5, so JSON/CSV/PNG — este modelo NAO le imagem): overview **8000x800**, pages 5996x800 / 3904x800, **162 toques 0 fora da janela** (D=49 H=113; REJECT=84 BREAK=57 NONE=21; buy=61 sell=80 none=21), `price_scale 3398.13..3927.44`, `anchors_fit max_resid=5.82e-11`, V futuras `2027-01-09..2027-02-11` sem clamp.
+
+### 9.2 Pergunta "esta achatado ou e so parte do mapa?" — medicoes (nao adivinhar)
+- Overview = **janela INTEIRA do mapa desenhado** (2.324 barras M15 23/11..29/12, todas 14 D/18 H/14 V); so e parte do **CSV completo** (50.004 barras / 2 anos) — por design (Fix 2).
+- **Horizontal:** 3,39 px/barra no overview (sx=0,846 de full_w=9452; nativo 4,0) — 2.324 barras em 8.000px = corpos M15 viram fio (achatado real, esperado no indice).
+- **Vertical:** 1,25 px/dolar; velas 3426..3854 (427 USD) ocupam **534 de 660px uteis (81%)** da faixa 3398..3927 — NAO ha bug de escala; 9 H acima de 3927 + rect 3940..4197 + texto TMT ficam cullados (igual ao TV).
+- Escolha do usuario (question tool): **"Overview mais alto"** (pages continuam 800).
+
+### 9.3 Implementado (uncommitted, working tree)
+- `VisionMap/python/tv_drawings_to_zonemap.py`:
+  - Nova constante **`OVERVIEW_H = 1600`** (ao lado de `CANVAS_H=800`, `OVERVIEW_MAX_W=8000`).
+  - `convert_capture(..., overview_height: int = OVERVIEW_H)` com **fail-closed**: `ValueError("overview_height invalido...")` se `< 2*PAD_BOTTOM+100` (=240), antes de escrever qualquer saida.
+  - Novo **`_zm_for_height(zm, height)`**: recomputa `price_scale.a/b` (`a=-(p_hi-p_lo)/(y1-y0)`, `b=p_hi-a*y0`), `roi.y0/y1` (`PAD_TOP` .. `height-PAD_BOTTOM`) e `image_size.h` para a altura pedida; **identidade** (`is zm`) quando `height==CANVAS_H` (pages intactas). So o PNG do overview usa o zm escalado — `zonemap.json` salvo continua com o price_scale canonico 800.
+  - `_render_overview(..., height=OVERVIEW_H)` usa `_zm_for_height` + `height=int(height)` no `_render_slice` (candles/H/D/V/marcadores/grid calculados por `a/b` — escalonam juntos; header 28px fixo ok).
+  - `meta["overview_height"]` novo; CLI **`--overview-height`** (default 1600) repassado em `main`.
+- `VisionMap/python/tests/test_tv_drawings_to_zonemap.py`: novo **`test_overview_height_custom`** — `overview_height=1440` → `meta["overview_height"]==1440`, `overview.png` 1440px de altura, `pages[0]` continua 800, mapeamento de preco exato (`max->PAD_TOP`, `min->height-PAD_BOTTOM` com tol 1e-6), `_zm_for_height(zm,CANVAS_H) is zm`, `ValueError` com `overview_height=10` sem gravar `zonemap.json`, default `== OVERVIEW_H` com overview 1600px.
+
+### 9.4 Verificacao (suites — esta janela)
+- `py_compile` OK; `pytest test_tv_drawings_to_zonemap.py -q` → **7 passed** (6 + 1 novo).
+- Regressao `test_zone_sources`+`test_touch_audit` → **33 passed**.
+- **Suite completa `pytest VisionMap/python/tests -q` → 515 passed, 2 warnings (129,77s)** (baseline 514 + 1; warnings sklearn `C` pre-existentes da Fase A). `PythonAI/` nao tocado.
+
+### 9.5 Estado no STOP / PROXIMO (pedido do usuario: "vamos rodar um mapa novo!")
+- **Nada commitado** (HEAD `15ee1cb`); stage seletivo p/ PEDIDO: `VisionMap/python/tv_drawings_to_zonemap.py`, `VisionMap/python/tests/test_tv_drawings_to_zonemap.py`, `Docs/status/HANDOFF-TV-MAPAS-20261229.md`, `Colaboradores/CEO/README.md`, `dica.txt`; **nunca `*_state.json`**. Sujo alheio intacto; `DECISIONS.md` D56 (proximo D57), `d55_*`, MQL5 pausada, API `:8000` intocados. `sync.ps1` rodou no inicio da sessao (up-to-date).
+- **Lote atual do teste_bigmap foi gerado com overview 800px** (regenerado 12:37 ANTES desta mudanca) — na proxima regeneracao ele sai com **1600px**.
+- **PROXIMO EXATO («minha vez» / mapa novo):**
+  1. `.\sync.ps1` + `git status --short` + anuncio `STREAM A` em `dica.txt`.
+  2. Captura do mapa novo no TV: `.\VisionMap\study\Tradingview\tv.ps1 -Tag <nome_do_mapa> -OutDir magic\tv_mapas\<nome_do_mapa>` (perfil CDP `%LOCALAPPDATA%\Quan5TV\cdp_profile` ja logado; exit 5 `NEED_LOGIN` = pedir login ao usuario; a aba do TV/Exness precisa estar aberta com o mapa desenhado).
+  3. Converter: `.\PythonAI\.venv\Scripts\python.exe -m VisionMap.python.tv_drawings_to_zonemap --root magic/tv_mapas --mt5 --mt5-count 50000` (default = ultima captura por mapa; `--all` = todas; alternativa sem MT5 `--csv dataset/XAUUSD_M15.csv --since 2026-11-01`; `--overview-height` default ja 1600).
+  4. Mostrar caminhos do `overview.png` (agora 1600px) + `pages/page_*.png` para conferencia visual do usuario; se ele pedir, commit `[VISIONMAP]` stage seletivo.
+- `DECISIONS.md` D56 intacto (proximo D57); nenhum gate/estrategia/risco alterado nesta janela.
+
+## 10. MAPA NOVO "mapa2" RODADO (2026-12-30 14:12-14:15) - captura + conversor --mt5 OK, OVERVIEW 1600px; conferencia visual pendente; NADA COMMITADO
+
+- **Captura:** `tv.ps1 -Tag mapa2 -OutDir magic\tv_mapas\mapa2` -> `tv_20261230_141240_mapa2_*` (CHART_READY; DRAWINGS ok n=63, symbol=XAUUSDm, bars=1744, bar_src=timeScale._points). CDP logado, sem NEED_LOGIN.
+- **Conversor:** `python -m VisionMap.python.tv_drawings_to_zonemap --root magic/tv_mapas --mt5 --mt5-count 50000` processou as 2 pastas (default = ultima captura por mapa; **teste_bigmap tambem regenerado** com overview 1600px agora: 167 toques, 2 paginas).
+- **Saida `magic/tv_mapas/mapa2/zonemap/tv_20261230_141240_mapa2/`:**
+  - `overview.png` **8000x1600** (OVERVIEW_H=1600 da 9.3 funcionando; `meta.overview_height=1600`), `pages/page_001..010.png` (5996x800 x9 + 3692x800), `zonemap.json`, `touch_catalog.csv`, `meta.json`.
+  - Janela: `window i0=36637 i1=50003` = **2026-06-08 10Z .. 2026-12-30 13Z** (~7 meses, mapa bem maior que o teste_bigmap); `pad_bars=16`.
+  - Mapeamento: `tz_offset_min=0`, `matched=1702/1744` (42 barras TV sem M15 exata - interpoladas por indice), `mt5_clock_shift_min=-60`, `n_extrapolated_points=22`.
+  - `anchors_fit`: slope=4.0, intercept=80.0, **max_resid=1.75e-10**, n_anchors=12 (geometria x exata).
+  - `drawn`: H=18 D=14 V=22 Z=8 T=1 nodes=286; **touches=729** (D=194 diagonal, H=535 horizontal), **0 fora da janela** (ts 2026-06-09T15:30 .. 2026-12-30T01:00).
+  - `price_scale` canonico (800): a=-2.16218, b=4928.42, y0=70 y1=730.
+  - warnings (3): (1) 42/1744 barras interpoladas por indice; (2) fit linear residuo 8.10 barras = **diagnostico, nao usado** (pontos mapeados por timestamp); (3) 22 pontos fora do range do CSV -> calendario de negociacao estendido (futuros).
+- **PENDENTE:** conferencia VISUAL do usuario: `magic/tv_mapas/mapa2/zonemap/tv_20261230_141240_mapa2/overview.png` + `pages/page_001..010.png` vs `magic/tv_mapas/mapa2/tv_20261230_141240_mapa2_chart.png`.
+- **Commit/push SO com PEDIDO** (stage seletivo; nunca `*_state.json`); HEAD `15ee1cb`; DECISIONS D56 (proximo D57), d55_*, MQL5 pausada, API :8000, sujo alheio intactos.
+
+## 11. CORES DAS VELAS IGUAIS AO TV (2026-12-30 14:46-15:00) - series_style capturado + conversor renderiza estilo TV; SUITE 518 passed; LOTE mapa2 REGERADO; NADA COMMITADO
+
+- **Reclamacao do usuario:** "nao parece o mesmo grafico aberto (as cores das velas sao diferentes)" — o overview do mapa2 saiu com velas verde/vermelho fixas (`_BUY`/`_SELL` em `tv_drawings_to_zonemap.py`) enquanto o TV mostra velas **monochrome: alta = corpo branco + borda preta, baixa = corpo preto, wicks pretos**.
+- **Diagnostico (probe CDP %TEMP%\opencode\probe_colors.js, so leitura):** `mainSeries().properties().candleStyle` ativo (`style: 1` = candles): `upColor rgba(255,255,255,1)`, `downColor rgba(0,0,0,1)`, `borderUp/borderDown rgba(0,0,0,1)`, `wickUp/wickDown rgba(0,0,0,1)`, `drawBody/drawBorder/drawWick true`. Confirmado no screenshot `tv_20261230_141240_mapa2_chart.png` (velas pretas/brancas).
+- **Fix 1 — `VisionMap/study/Tradingview/tv.js`:** `DUMP_DRAWINGS` agora grava `series_style` no drawings.json (`style`, `upColor/downColor/borderUpColor/borderDownColor/wickUpColor/wickDownColor`, `drawBody/drawBorder/drawWick`); `pr` iada para o escopo da funcao; `node --check` OK.
+- **Fix 2 — `VisionMap/python/tv_drawings_to_zonemap.py`:**
+  - `HEX_RE` + `_rgba_to_bgr` aceita `#rgb`/`#rrggbb` alem de `rgba()` (hex das bordas do TV).
+  - Novo `_candle_style(raw)`: `series_style` presente e `style==1` -> cores TV em BGR (`source: tv_series_style`); ausente/estilo diferente/invalido -> `_DEFAULT_CANDLES` byte-identico ao comportamento antigo (corpo cheio `_BUY`/`_SELL`, sem borda, wick = cor do corpo).
+  - `_render_slice(..., candles=None)`: corpo (fill + borda 1px quando `draw_border`) e wick com as cores do dict; `_render_overview`/`_render_pages` recebem e repassam; `convert_capture` calcula 1x e grava `meta["candle_style"]` (source + cores css + flags) p/ verificacao.
+- **Testes (3 novos; alvo 10 passed):** `test_candle_style_render_unit` (pixel exato: corpo/borda/wick alta e baixa com cores sinteticas + fallback identico ao antigo), `test_candle_style_parse_from_series_style` (ausente/estilo 2/style invalido -> default; rgba+hex; borda default = up), `test_series_style_end_to_end_and_fallback` (e2e: TV preto/branco -> **0 px** exato de `_BUY`/`_SELL` em overview+pages e corpos pretos presentes; captura sem `series_style` -> fallback com verde/vermelho; `meta["candle_style"]["source"]`).
+- **Suites:** alvo `test_tv_drawings_to_zonemap.py` = **10 passed**; regressao zone_sources+touch_audit = **33 passed**; **SUITE COMPLETA `VisionMap/python/tests -q` = 518 passed, 2 warnings em 101.44s** (baseline 515 + 3). `PythonAI/` nao tocado.
+- **Re-captura + lote regenerado:** `tv.ps1 -Tag mapa2` 14:46:33 (`tv_20261230_144633_mapa2_*`, 65 desenhos, bars=2374, `series_style` preto/branco gravado) -> conversor `--mt5 --mt5-count 50000`:
+  - `magic/tv_mapas/mapa2/zonemap/tv_20261230_144633_mapa2/`: `candle_style.source=tv_series_style` (branco/preto), overview **8000x1600**, **14 pages** 800px, janela **2026-03-24..2026-12-30** (~9 meses, bars=2374), **1049 toques 0 fora da janela** (D=195 H=854), H=19 D=14 V=23 Z=8 T=1 nodes=304.
+  - Pixel: 0 px exato de `_BUY`/`_SELL` (so ~100s de px esparsos de AA de marcador sobre corpo preto, nao corpos); corpo preto confirmado sob tint de rect (preto+12% roxo = (21,5,19) observado).
+  - `teste_bigmap` regenerado tb (167 toques, 2 pages; 1a tentativa falhou com `[Errno 22]` em `overview.png` = arquivo lockado, retry OK).
+- **Aviso:** `magic/tv_mapas/mapa2/zonemap/` tem **2 subpastas** — `tv_20261230_141240_mapa2` (ANTIGA, velas verde/vermelho) e `tv_20261230_144633_mapa2` (**ATUAL** com cores do TV); entregar so a atual ao usuario.
+- **PENDENTE:** conferencia visual do usuario (overview 1600px + 14 pages vs `_chart.png`); README do kit TV atualizado com `series_style`. **Commit/push SO com PEDIDO** (stage seletivo: `VisionMap/study/Tradingview/tv.js`, `VisionMap/study/Tradingview/README.md`, `VisionMap/python/tv_drawings_to_zonemap.py`, `VisionMap/python/tests/test_tv_drawings_to_zonemap.py`, handoff, `dica.txt`; nunca `*_state.json`). HEAD `15ee1cb`; DECISIONS D56 (proximo D57), d55_*, MQL5 pausada, API :8000, sujo alheio intactos.
+
+## 12. STOP 2026-12-30 ~16:00 - "salve tudo detalhado e para! tudo(stop) vamos continuar depois em outro chat!!!" (RECLAMACAO PAGES/OVERVIEW, 2 DECISOES OBTIDAS, GEOMETRIA DO chart.png MEDIDA; **NADA CODIFICADO; NADA COMMITADO**)
+
+### 12.1 Reclamacao do usuario + 2 decisoes obtidas (question tool)
+
+- Reclamacao literal: `mapa2\zonemap\tv_20261230_144633_mapa2\overview.png` **"ate passa so grafico um pouco falso"**, mais `...\pages` **"esta horrivel tudo achatado, desnecessario"**.
+- **DECISAO 1 - pages: REMOVER** (opcao escolhida "Remover as pages (Recomendado)"). Nada consome as pages hoje: so geradas pelo conversor + asserts de teste + menoes em docs (`grep` de `pages`/`overview` em `*.py` so achou o proprio conversor, `wyckoff_charts.py` (independente) e os testes).
+- **DECISAO 2 - overview falso:** resposta literal do usuario: *"Ele deve realmente capturar o grafico real da exness se nao teremos problemas e grafico e perfeito minimo erro e temos resultados errados"*. Apos o diagnostico da 12.2 perguntou-se o que "capturar o grafico real" deve mudar; usuario escolheu **"Ambos"**:
+  - (a) **recortar o overview ao viewport do screenshot** (mesmo tempo + mesmo preco do `chart.png` -> identico ao grafico real), e
+  - (b) **fidelidade das velas** (corpo de verdade, nao linha);
+  - **`zonemap.json` / `touch_catalog.csv` / `meta.window` continuam com a janela inteira - so o PNG do overview muda.**
+
+### 12.2 Diagnostico MEDIDO (nao adivinhar)
+
+**Saida atual** `magic/tv_mapas/mapa2/zonemap/tv_20261230_144633_mapa2/`:
+- `overview.png` **8000x1600**; **14 pages 5996x800** (page_014 = 824x800) -> razao **7,5:1** = o "achatado".
+- Janela do mapa (`meta.window`): `i0=31806 i1=50003` = **2026-03-24..2026-12-30** (18.197 barras M15), `step_px=4` -> `full_w = 72.944 px` -> `sx = 0,1097` -> **px/barra = 0,44**.
+- `zonemap.price_scale` = **3338,68..4977,67** (1.639 USD) -> em 1600px (1.460 uteis) = **0,89 px/USD** -> vela M15 tipica com 2-4 px de altura.
+- `tv_drawings_to_zonemap.py` `_render_slice` (~linha 514): `thin = px_bar < 1.5` -> **nao desenha corpo**, so `cv2.line` de pavio por barra; 2,3 barras caem na mesma coluna -> **linha fina = "grafico falso"** que o usuario viu. (Os pontos verde/vermelho na imagem sao **marcadores de toque**, nao velas.)
+
+**chart.png real** `magic/tv_mapas/mapa2/tv_20261230_144633_mapa2_chart.png` (1314x441) - geometria medida por script nesta janela:
+- **ROI do plot: x=[56,1177], y=[46,412]**. Evidencias: toolbar esquerda escura ocupa x=0..55 (`g[100,0..55]` escuro); faixa do eixo de tempo preta y=413..436 (`darkfrac` 0,79) termina em **x=1177**; escala de precos com fundo branco comeca em **x=1178** (`img[200,1115..1300]=(255,255,255)`); toolbar flutuante de desenhos do TV cobre **y=46..62** (parece linha H em y=61-62 - **nao e H**).
+- `bar_spacing = 1.0450245808001895 px/barra H2` (do `drawings.json`).
+- **Calibracao x -> indice TV** - ancoras = colunas de altura total no plot (V pretas + bordas de rect roxo `#9c27b0`), todas com `index` conhecido no `drawings.json`:
+  `107`(V idx1929 06/11) `276`(rect idx2091 25/11) `379`(V 2188 08/12) `442`(V 2249 15/12) `484`(V 2288 18/12) `553`(V 2355 29/12) `691`(rect idx2487-2490 09/01) `831`(V 2621 20/01) `939`(V 2724 28/01) `966`(V 2751 31/01) `1039`(V 2819 05/02) `1110`(V 2887/rect 2888 11/02).
+  Ajuste com slope fixo = `bar_spacing` (so intercepto): **`x = 1,0450246*idx - 1907,9`** (b por ancora em `-1908,8..-1906,9`, residuo <=1 px). Cross-check independente: rotulo **vermelho** do eixo de tempo = `"qua, 25 Nov '26"` centrado em x≈256..276 = idx2091 25/11 ✓.
+- **Viewport derivado**: `idx_from = (56+1907,9)/1,0450246 = 1879,3 (~01/11/2026)`; `idx_to = (1177+1907,9)/1,0450246 = 2951,9 (~17/02/2027)`. Velas visiveis = idx **1879..2373** (01/11..30/12) + **~579 barras de futuro vazio** (30/12..17/02) = o chart real mostra **~54% da largura como futuro vazio** (batem x=572 onde as velas terminam).
+- **Calibracao y -> preco** - linhas H de largura total detectadas em `y=122,171,240,301,5,361` <-> H `3682,983 / 3642,137 / 3585,791 / 3535,615 / 3486,592` (do drawings.json):
+  **`preco = 3783,23 - 0,82172*y`** (residuo <1 USD). Confirmacao independente: linha vermelha do ultimo preco detectada em `y=308` -> **3530,14** vs rotulo vermelho da escala **3.530,826** (erro 0,7 USD). Logo `y=46 -> 3745,4` e `y=412 -> 3444,6` (bate com os rotulos 3.747,529 / 3.450,000 da escala de precos).
+- **Faixa de preco visivel do grafico real = 3444,6 .. 3745,4.**
+
+### 12.3 PENDENCIA CRITICA (NAO CONFIRMADA) - SUSPEITA: os dados do CSV nao batem com o chart
+
+- Chart real (janela 01/11..30/12): envelope visivel **≈3445..3745**; em 06/11 (idx1929, x≈107) as marcas escuras ficam em `y=98..361` -> ≈**3703..3487** (*mediacao contaminada por H/diagonais - ver 12.5*).
+- `dataset/XAUUSD_M15.csv` (load **sem** `--mt5`: 33.691 barras, 2025-07-18..2026-12-20, arquivo gravado 21/12): 06/11 high/low = **4106,99 / 4026,71**; pico **4148,65 em 09/11**; minimo **3426,48 em 25/11**; ultimo 3662,49 em 20/12. Janela 01/11..20/12 = **3426..4148** -> **nao casa com 3445..3745 do chart**.
+- Janelas do CSV testadas (01/11..30/12, 18/11.., 20/11.., 25/11.., 01/12.., 14/12..20/12): **nenhuma** reproduz o envelope do chart (o CSV tem highs 3778-3854 em 03-13/12, acima do topo visivel 3745,4).
+- Nao ha shift de datas que resolva: o CSV contem 4000-4150 em nov/2026 e o chart **nunca** mostra esses precos na janela visivel (escala toda = 3445..3745).
+- **Por que e grave:** se o CSV nao e o feed do chart, toques/zonemap/qualquer resultado derivado estao errados - exatamente "temos resultados errados" do usuario. **Tratar como BLOQUEANTE antes de confiar em numero algum.**
+- Hipoteses a testar no proximo chat, nesta ordem: (a) CSV e de outro feed/symbol/stale (termina 20/12); (b) **o run usou `--mt5 --mt5-count 50000`** e o `meta` mostra `bars_csv=50004` com `csv_range 2026-03-24..2026-12-30` = **178 barras M15/dia - impossivel para M15 (max 96/dia, ~48 em sessao)** -> investigar `_load_bars` (linha 300) e o merge MT5 (duplicatas/overlap?); (c) MT5 (Exness) e o feed certo e bate com o chart - conferir no MT5 o fechamento de **30/12 = 3530,826** (valor do chart) e o high de 09/11.
+
+### 12.4 Plano exato de implementacao (NADA foi codificado nesta janela; ordem sugerida)
+
+1. **Remover pages (DECISAO 1):** apagar `_render_pages` (linhas 1034-1073), a chamada em `convert_capture` (~linha 923), `meta["pages"]` (~972), CLI `--max-page-width` + parametro `max_page_width` (servem so para pages) e trocar a limpeza de `pages/page_*.png` (1046-1049) por remocao do dir `pages/` (senao fica lixo velho). Atualizar os asserts de pages nos testes: linhas **139, 188, 201, 245, 309-311, 341, 345-347, 388, 420, 425, 446, 554, 572, 575** de `tests/test_tv_drawings_to_zonemap.py`.
+2. **Viewport do overview (DECISAO 2a):** novo modulo (ex. `VisionMap/python/tv_viewport.py`, funcoes puras + testes): `detect_plot_roi(chart_png)` (faixa preta do eixo -> x1; borda da toolbar -> x0; toolbar flutuante -> y0), `calibrate_x(drawings, chart_png)` (votacao/LS de `x = bar_spacing*idx + b` so sobre colunas de altura total = V pretas + bordas de rect - so falta `b`), `viewport_from(...)` -> `[idx_from, idx_to]` -> tempos via `bars[]`. Fallbacks: (i) `visible_logical_range`/`logicalRange` do `drawings.json` quando existir (12.6); (ii) sem ancora detectavel -> janela atual + `warnings` no meta.
+3. **`_render_overview` (DECISAO 2a):** usar a janela do viewport (`b0/b1` podem exceder `len(bars)` para incluir o futuro vazio - o loop ja faz clamp em `min(len(bars), b1)`) e **price_scale proprio = min low / max high so das velas visiveis** (auto-scale do TV; `_zm_for_height` ja recalcula `a/b` - estender para aceitar `p_lo/p_hi`). `zonemap.json`, `touch_catalog.csv`, `meta.window` **inalterados**.
+4. **Velas fiéis (DECISAO 2b):** substituir o flag `thin` por largura de corpo proporcional `bw = max(1, round(px_bar)-1)` (em px/bar=4 da 3px = igual hoje; em 1,69 da 1px = velas finas distintas como o TV; em 0,44 ainda desenha 1px + pavio = envelope cheio em vez de linha). Conferir `test_candle_style_render_unit`.
+5. **tv.js:** `visible_logical_range` (linhas 151-159) **nunca aparece** em nenhum dos 3 `*_drawings.json` (testado) - provavel `ts.getVisibleLogicalRange`/`visibleLogicalRange`/`_visibleLogicalRange` inexistentes neste embed; adicionar `ts.logicalRange` na cadeia. Porta CDP **9222 fechada** agora -> re-captura so quando o usuario abrir o Chrome com o chart.
+6. Testes novos: ROI/calibracao/viewport (fixture de `chart.png` sintetico com V/rect/H conhecidos), overview com janela reduzida + preco so das velas visiveis, ausencia de pages, largura de corpo.
+7. Regenerar o lote **1x** (com aviso em `dica.txt` antes de disparar) + conferencia visual do usuario; **suites verdes antes de qualquer commit**.
+
+### 12.5 Armadilhas de medicao ja descobertas (NAO repetir)
+
+- Envelope de "velas" contaminado por: **linhas H de largura total** (`y=122,171,240,301,5,361`), **diagonais**, **bordas de rect** (`x=276/691/1111`), **V pretas**. Regra usada: coluna com `dark.mean()>0.75` = linha vertical, **nao** vela; mascarar as 5 linhas H antes de medir min/max.
+- Toolbar flutuante de desenhos do TV cobre `y=46..62` -> a "linha" em `y=61-62` **nao e uma H**.
+- O rotulo **vermelho** do eixo de tempo e `"qua, 25 Nov '26"` (data da V/rect em x≈276), **nao** e o "hoje" - nao usar como marcador de tempo atual.
+- `detect_chart_roi()` de `axis_calibration.py` **nao serve** aqui (devolveu `ROI(1,1,273,412)`, confundiu a toolbar com a borda direita).
+- `raw["bars"]` (`timeScale._points`) = barras **carregadas** (24/03..30/12 = 2374 H2), **nao** o viewport visivel - por isso o overview atual mostra 9 meses.
+
+### 12.6 Estado no STOP
+
+- **Nenhuma linha de codigo alterada nesta janela** (so leituras + medicoes + scripts de diagnostico em memoria). Working tree = estado anterior: `VisionMap/python/tv_drawings_to_zonemap.py`, `tests/test_tv_drawings_to_zonemap.py`, `study/Tradingview/tv.js`, `study/Tradingview/README.md`, `Docs/status/HANDOFF-TV-MAPAS-20261229.md`, `Colaboradores/CEO/README.md`, `dica.txt`, `magic/tv_mapas/teste_bigmap/**` sujos + `magic/tv_mapas/mapa2/` **untracked**.
+- **`sync.ps1` NAO rodado** nesta janela (nao houve pull/push; STOP antes). HEAD = **`8d4e807`** (commit de integracao de 2026-12-30) com sujo por cima. Nada commitado; nenhum `*_state.json` tocado; DECISIONS D56 intacto (**proxima entrada D57: registrar la as 2 decisoes da 12.1 - append, reler o fim do arquivo imediatamente antes**).
+- **Proximo chat («minha vez»), nesta ordem:** (P1 = BLOQUEANTE) investigar a **12.3** (`_load_bars` + merge `--mt5` + conferir fechamento MT5 de 30/12 = 3530,826 vs chart); (P2) implementar **12.4.1** (remover pages) + **12.4.2-4** (overview = viewport + velas fiéis); (P3) suites verdes + regenerar lote 1x + conferencia visual; (P4) tv.js `logicalRange` + re-captura quando houver CDP; registrar D57.
+
+## 13. P1 CONCLUIDO (2026-12-30 ~16:40) - §12.3 DESFEITA: BLOQUEANTE REMOVIDO, MESMO FEED CONFIRMADO; NADA CODIFICADO, NADA COMMITADO
+
+> **§12.3 prevalecia como BLOQUEANTE; esta §13 a resolve e prevalece sobre ela.**
+> Diagnostico em `%TEMP%\opencode\diag_p1{,b,c}.py` (venv, so leitura; MT5 terminal vivo PID 14020).
+
+### 13.1 Veredito das 3 hipoteses da §12.3
+
+- **(a) CSV de outro feed/symbol/stale - REJEITADA.** CSV canonico e MT5 `XAUUSDm` sao o **mesmo feed**: envelope nov/26 **identico** nos dois (low 3426,481 / high 4148,654; high 09/11 = 4148,65 nos dois); overlap 33.687 barras com diffs de **arredondamento de tick** (close: 8.704 nao-zero, mediana **0,021**, p99 0,156; open/high/low idem, max 5,9). Unico achado real: **ultima linha do CSV (20/12 23:00) e barra incompleta** (open/low iguais ao MT5, high/close defasados 6,4/2,0 = bar gravada no meio) - nao afeta a janela do mapa.
+- **(b) merge com duplicatas / 178 barras por dia - REJEITADA (leitura errada da meta).** `meta.csv_range` **nao** e o range do array: e o range da **JANELA** (`t_start/t_end = _iso_wall(bars.index[i0_win/i1_win])`, linhas 794/937 do conversor). O array merged tem **50.004 barras UNICAS em 775 dias (2024-11-15 .. 2026-12-30) = 64,5 barras/dia, max 92/dia <= 96**. Merge `_load_bars` saudavel: `pd.concat([local, fresh])` 83.691 -> `duplicated(keep="last")` -> **50.004, 0 dups**; `clock_shift=-60min` estavel em todos os meses testados (2025-08..2026-12, err 0,00-0,02 = sem problema de DST). Cross-check: i0=31806 = 494 dias x 64,5/dia a partir de 2024-11-15 = 2026-03-24 ✓.
+- **(c) MT5 (Exness) e o feed do chart - CONFIRMADA.** Provas:
+  1. **Preco atual:** linha vermelha do chart = **3530,826** (30/12 ~14:46, captura) vs MT5 30/12: 14:30 close **3529,67** / 14:45 **3538,46** (tick do screenshot no meio) ✓.
+  2. **Densidade de velas no PNG** (`tv_20261230_144633_mapa2_chart.png`, ROI x=[56,1177] y=[46,412], dark<80): velas **AUSENTES em x=56..216** (dark 0,005-0,012) e **surgem em x≈216 = idx2032 ≈ 18/11**; MT5: 16-17/11 low 3832-3837 > topo da escala, **18/11 low 3719,7 < 3745 = primeira barra visivel**; 17/26 dias de nov/26 tem high>3745; 25/11 low 3426 -> y=434 (clipado abaixo do plot y=412). Transicao da densidade casa **exatamente** com o primeiro low MT5 dentro da escala.
+  3. Consequencia: a **escala de precos do chart esta PANADA/fixa em ~3445..3745** (nao auto-fit; labels 3.747,529/3.450,000 + vermelha y=308 = calibracao y da §12.2 **correta**). Por isso "nenhuma janela do CSV reproduz o envelope" (§12.3) - o viewport de preco mostra so ~3450..3747 DOS DADOS; os highs 3778-4148 de nov/dez estao **acima do topo visivel**, nao ausentes do feed.
+
+### 13.2 Implicacao para os "resultados errados" do usuario
+
+- **Toques/zonemap NAO estao errados por feed:** barras do run `--mt5` = mesmo feed do chart (Exness XAUUSDm ≈ webtrading); CSV canonico ≈ mesmo feed (ticks). A percepcao de "grafico falso/resultados errados" vem de (1) **render `thin`** = so pavios a 0,44 px/barra (§12.2) e (2) **comparar o overview full-window (envelope 3426..4890) contra o chart com escala panada (3445..3745)** - divergencia de ESCALA, nao de dado.
+- **§12.4 (P2) segue valida e sem bloqueante:** remover pages + overview c/ viewport + velas fiéis + tv.js logicalRange + testes + regenerar 1x.
+
+### 13.3 Achados colaterais (para o P2; nao bloqueiam)
+
+1. `meta.csv_range` enganoso (= janela) -> gravar o range completo `bars.index[[0,-1]]` (ou renomear para `window_ts`) no proximo passo de codigo.
+2. `keep="last"` apos `sort_index` (quicksort instavel) **mistura** CSV/MT5 nas 8.704 barras com diff (7.557 ficam com valor csv, 7.485 com mt5 - amarras de ~centavos) -> para determinismo, fazer `fresh` vencer no overlap (ex.: concat([fresh, local]) ou marcador de fonte).
+3. Ultima barra CSV 20/12 23:00 incompleta (6,4 de high/close vs bar fechado) - opcional: descartar a ultima linha do CSV em `_load_ohlcv`/export.
+
+### 13.4 Estado no fim do P1
+
+- **Nenhuma linha de codigo alterada** (so scripts de diagnostico em `%TEMP%`). Working tree = estado anterior da §12.6 (sujo TV MAPAS + `ref_levels.py` da Cort 1 + `zones/zonemap_cort1.json` untracked + `magic/tv_mapas/mapa2/` untracked - **intocados**).
+- `sync.ps1` rodou no inicio da sessao (pull+push up-to-date); HEAD **`8d4e807`**; nada commitado; DECISIONS D56 intacto (**D57 ainda nao registrado**); MQL5 pausada, API `:8000`, `*_state.json` intocados.
+- **Proximo («minha vez»):** (P2) implementar **§12.4** (1 remover pages -> 2 `tv_viewport.py` -> 3 overview c/ viewport + price_scale so das velas visiveis -> 4 `bw=max(1,round(px_bar)-1)` -> 5 tv.js `logicalRange` -> 6 testes -> 7 regenerar 1x com aviso) + os 3 itens colaterais da §13.3 se couber; (P3) suites verdes + conferencia visual; (P4) registrar **D57** em `DECISIONS.md` (append, reler o fim imediatamente antes) com as 2 decisoes da §12.1.
+
+## 14. STOP 2026-12-30 - "pare tudo vamos continuar depois em outro chat!!!" (P2 �12.4 NO MEIO: C�DIGO EDITADO, N�O TESTADO, NADA COMMITADO)
+
+> Detalhe completo na entrada STOP correspondente de `dica.txt` (prevalece junto com esta �14). Nada compilado/testado/executado nesta janela apos as edicoes.
+
+### 14.1 Feito (working tree, uncommitted)
+
+- **NOVO** `VisionMap/python/tv_viewport.py`: `detect_plot_roi` (sonda no chart real do mapa2 = x0=56 y0=46 y1=413..436 x1=1177, igual a �12.2), `calibrate_x` (bar_spacing do JSON + votacao de `b` por cluster deslizante tol 3px sobre colunas altura-total >0.75 x index V/rect - sonda: 11 colunas, b=-1907.85), `viewport_from`, `_index_time_table` (tabela `bars` se >=80% concorda com pares index+time dos pontos: mapa2 46/46; senao pares dos pontos), `time_at_index` (extrapola pelas extremas), `compute_viewport` (fonte primaria chart.png), `viewport_from_logical_range` (fallback i), `ViewportError` fail-closed.
+- **`tv_drawings_to_zonemap.py`**: �12.4.1 pages REMOVIDAS (`_render_pages` apagada, CLI/param/meta/print fora, `rmtree(pages/)`); �12.4.2/3 cadeia viewport (chart.png -> logicalRange -> janela carregada + warning) + overview com `ov_b0/ov_b1` (`_point_pos` nos tempos do viewport, `b1` pode exceder `n` = futuro vazio) + `price_scale` proprio `ov_p_lo/ov_p_hi` = min low/max high so das velas visiveis (`_zm_for_height(p_lo=,p_hi=)`); �12.4.4 `bw=max(1,round(px_bar)-1)` sem modo thin (borda so se bw>=3); �13.3.1 `csv_range` = range completo do array; �13.3.2 `sort_index(kind="stable")` no merge (MT5 vence); meta ganhou `viewport`/`overview_window`/`overview_price_scale` e perdeu `pages`; titulo do overview traz a faixa visivel.
+- **`tv.js`**: cadeia do range logico com `ts.logicalRange` como ultima tentativa (�12.4.5).
+
+### 14.2 NAO FEITO (ordem exata da retomada "minha vez")
+
+1. Atualizar `tests/test_tv_drawings_to_zonemap.py`: remover `max_page_width=1200` (linhas 139,201,309,341,388,420,446,554,572) e `--max-page-width` (245); asserts de pages 188 (`assert not (out_dir/'pages').exists()`), 311/345-347/425/556-557/574-575 (so overview); `test_candle_style_render_unit`: x_map step 20 -> 4.0 (bw=3 preserva asserts x�1).
+2. Testes NOVOS �12.4.6: fixture chart.png sintetico (toolbar+faixa eixo+3 colunas altura-total com V indices conhecidos) p/ ROI+calibracao+viewport; overview com janela reduzida + `overview_price_scale` so das velas visiveis; pages ausente/lixo removido; largura de corpo (px_bar 4->3px, 1.69->1px, 0.44->1px).
+3. `py_compile` nos 2 .py + `node --check tv.js` (EDICOES NAO VERIFICADAS).
+4. pytest alvo -> regressao zone_sources+touch_audit -> SUITE COMPLETA `VisionMap/python/tests -q` (baseline 518 passed).
+5. Regenerar lote 1x COM AVISO PREVIO em `dica.txt` (`TREINO: iniciando...`): `python -m VisionMap.python.tv_drawings_to_zonemap --root magic/tv_mapas --mt5 --mt5-count 50000`; conferir no JSON: `meta.viewport.source=chart_png`, `meta.overview_window` ~ idx 1879..2952 (01/11..17/02), `overview_price_scale`, `pages/` inexistente, titulo do overview com a faixa.
+6. Conferencia VISUAL do usuario; atualizar esta handoff + README CEO + dica; **P4: D57** em `DECISIONS.md` (append, reler o fim antes) com as 2 decisoes da �12.1.
+7. Commit/push SO COM PEDIDO, stage seletivo, nunca `*_state.json`.
+
+### 14.3 Armadilhas resolvidas nesta janela (nao redescobrir)
+
+- Colunas altura-total do chart real = **11** (nao 12): V1929 (x=107) e borda de rect2091 (x=276) nao passam no frac 0.75; votacao com os 11 bate b=-1907.85.
+- Votar `b` por **cluster deslizante tol 3px** (arredondar quebra o cluster em -1908/-1909).
+- Espaco de indice drawing == tabela `bars` no mapa2 (46/46), mas **nao** no teste_bigmap (�8.9.2) - por isso o fallback p/ pares index+time dos pontos.
+- Faixa do eixo tem gaps de texto (runs 413-425/427-429/432-436): merge de runs com gap<=5.
+
+---
+
+## 15. STOP 2026-12-31 - RENDER POR ZONA (decisoes do usuario) no meio; codigo PARCIAL, runtime QUEBRADO; nada commitado
+
+> Usuario: «pare tudo vamos continuar depois!!!». Detalhe em `dica.txt` (linha STOP) e
+> `Colaboradores/CEO/README.md`. Prevalece esta sec 15 sobre o plano da 14.2.
+
+### 15.1 Decisoes obtidas nesta janela (question tool)
+
+1. **1 PNG por zona** = TODOS os `rect`/Z da janela (nao so 1), gravados em `zones/`.
+2. **Canvas 1366x641** por zona = tela cheia real do Exness (prova: `magic/tv_mapas/ideia/ideia.png` 1366x641 e `ideia2.png`; gráfico Exness webtrading com 8 partes coloridas 4x2 = rects Z do zonemap).
+3. **`overview.png` REMOVIDO** (supera a decisao 2a da 12.1: sem recorte ao viewport - o render por zona ja e a tela); `pages/` continua removida (decisao 1).
+4. `zonemap.json` / `touch_catalog.csv` / `meta.window` continuam com a **janela inteira** - so a saida de imagem muda.
+
+### 15.2 Feito (uncommitted) em `VisionMap/python/tv_drawings_to_zonemap.py`
+
+- Constantes: `OVERVIEW_H`/`OVERVIEW_MAX_W` -> **`ZONE_W = 1366`, `ZONE_H = 641`, `_HEADER_H = 28`**; header de `_render_slice` usa `_HEADER_H`.
+- `convert_capture`: **sem** param `overview_height` e sem validacao `min_ov_h`; limpeza apaga `pages/` **e** `overview.png` velho.
+- Bloco viewport: `ov_*` -> `vp_*`; agora grava `bar_from`/`bar_to`/`future_bars`/`price_scale` dentro de `meta["viewport"]`; warnings reescritos (viewport vira so diagnostico/marcador de zona visivel).
+
+### 15.3 QUEBRADO NO RUNTIME (`py_compile` passa)
+
+- Linha ~986 ainda chama `_render_overview(..., height=overview_height)` -> **NameError**; `_render_overview` continua no arquivo.
+
+### 15.4 NAO FEITO (ordem de retomada «minha vez»)
+
+1. Remover a chamada + `_render_overview` + CLI `--overview-height` (e seu pass-through em `main`).
+2. `_zm_for_height` ganhar `y0`/`y1` opcionais (identidade exige os dois None).
+3. NOVA **`_render_zone`**: reusa `_render_slice`; `x_map(pos) = (pos-pos1)/(pos2-pos1)*(width-1)` pela caixa tempo da zona; `b0=max(0,floor(pos1))`, `b1=min(n,ceil(pos2)+1)`; escala de preco full-bleed com `y0=_HEADER_H`, `y1=ZONE_H-1`; titulo com `ZONE <id>`; saida `zones/zone_<id>.png` com limpeza de `zones/`; skip de zona degenerada com warning; meta `zones_png: [{id,file,bar_start,bar_end,price_top,price_bottom,width,height,in_viewport}]` (`in_viewport` = interseccao com `vp_b0`/`vp_b1`).
+4. Testes: tirar `max_page_width` (linhas 139/201/309/341/388/420/446 + 554/572 + `--max-page-width` 245); asserts de `pages`/`overview` -> `zones/` + `meta["zones_png"]`; trocar `test_overview_height_custom` por `test_zone_png_*` (1366x641 + `_zm_for_height` full-bleed); largura de corpo (px_bar 4->3px, 1.69->1px, 0.44->1px); negativo sem rect. Baseline do alvo hoje = **8 failed / 2 passed**.
+5. `py_compile` + `node --check` tv.js + pytest alvo -> regressao `test_zone_sources`+`test_touch_audit` -> **suite completa** (baseline 518 passed / 8 failed = WIP).
+6. Aviso `TREINO:` em `dica.txt` antes de regenerar lote 1x: `python -m VisionMap.python.tv_drawings_to_zonemap --root magic/tv_mapas --mt5 --mt5-count 50000`; conferir `zones/` + `meta["zones_png"]`.
+7. Docs: esta handoff + `Colaboradores/CEO/README.md` + `dica.txt` + **D57** em `DECISIONS.md` (append, reler o fim antes) com as 4 decisoes da 15.1.
+8. **Commit/push SO COM PEDIDO**, stage seletivo, nunca `*_state.json`.
+
+### 15.5 Intactos nesta janela
+
+`DECISIONS.md` (D57 pendente), `MQL5/**` pausada, API `:8000`, `*_state.json`, sujo alheio; `sync.ps1` NAO rodado no STOP.
+---
+
+## 16. STOP 2026-12-31 (2a vez) - RENDER POR ZONA CONCLUIDO (codigo+testes+lote); parado no .999999 e antes das docs
+
+> Usuario: «pare tudo vamos continuar depois!!!». A §15 ficou SUPERADA em 15.4
+> (tudo executado). Esta §16 prevalece sobre a 15.4. Detalhe em `dica.txt`.
+
+### 16.1 O que está pronto (uncommitted)
+
+- `VisionMap/python/tv_drawings_to_zonemap.py`: **`_render_zones()`** -
+  1 PNG por `rect` em `zones/zone_<Zid>.png`, **1366x641**, `x_map` da
+  caixa tempo da zona (`(pos-pos1)/span*(ZONE_W-1)`), escala de preço
+  full-bleed `y0=_HEADER_H .. y1=ZONE_H-1`, título com faixa + `viewport`,
+  `in_viewport` por posição vs `vp_b0/vp_b1`; **zonas futuras renderizam
+  SEM velas** (clamp do loop de candles + aviso `sem velas na janela
+  carregada`), rótulos por `_pos_to_iso(pos, cal)`; `zones/` é limpado a
+  cada conversão. `_zm_for_height(y0=,y1=)` (identidade só com tudo None);
+  `convert_capture` sem `overview_height`/validação, limpa `pages/` e
+  `overview.png`, `meta["zones_png"]` + `meta["viewport"]`
+  (`bar_from/bar_to/future_bars/price_scale`), **sem** `overview*`;
+  CLI sem `--overview-height` (print com `Z=`).
+- Testes `VisionMap/python/tests/test_tv_drawings_to_zonemap.py`: **10
+  passed** (`max_page_width` fora; asserts de pages/overview → `zones_png`;
+  `test_overview_height_custom` → `test_zone_png_fullbleed_and_stale_cleanup`
+  com negativo de rect degenerado; `test_candle_style_render_unit` com
+  `x_map` passo 4.0 (`bw=3`); série style via `_tinted()` (blend
+  0.88/0.12 do retângulo); culling Y por zona própria).
+- Prova: `py_compile` OK · `node --check tv.js` OK · regressão
+  `test_zone_sources`+`test_touch_audit` **33 passed** · **suíte completa
+  528 passed / 0 failed** (113s).
+- Lote regenerado 2x (aviso `TREINO:` em `dica.txt`), 2a com `--all`:
+  3 capturas · mapa2 144633 **8/8** · mapa2 141240 **8/8** · teste_bigmap
+  **1/1** · todas `(641,1366,3)` · **nenhuma** com `overview.png`/`pages`
+ /meta `overview*` · Z3/Z6 futuras (pos 50627..52789 de 50004) sem candles
+  + aviso · `in_viewport` True para zonas dentro do recorte do chart.png
+  (`future_bars=4383` → vp vai até 2027-02-16).
+
+### 16.2 Label cosmético CONCLUÍDO (2026-12-31, retomada)
+
+- `_pos_to_iso` (l.129-130 e 140-141) faz `int(round(ns))` em `float` ns
+  (~256ns de erro) → rótulo `2027-01-09T03:59:59.999999Z`.
+- **Fix:** nova `_iso_round_second(iso)` (arredonda p/ segundo com
+  `Timestamp.round("s")`), aplicada **só no `_render_zones`** em `t0`/`t1`
+  (título + `meta.zones_png.bar_start/bar_end`); `_pos_to_iso` intacto
+  (alimenta os `verticals` com tolerância).
+- Testes: `test_iso_round_second_cosmetic_label` (`.999999` → `:00`,
+  `.400000` → `:59`, idempotente) + regex `HH:MM:SSZ` em
+  `bar_start`/`bar_end` no `test_zone_png_fullbleed_and_stale_cleanup`.
+- Prova: alvo **11 passed** · **suíte completa 529 passed / 0 failed**
+  (217s) · `py_compile` OK.
+- Lote regenerado 3a vez (`--all`, aviso `TREINO:` em `dica.txt`): 3
+  capturas · **17/17 PNGs** (641,1366,3) · **0** labels com fração ·
+  nenhuma com `overview.png`/`pages`/meta `overview*` · Z3/Z6 futuras
+  sem candles + aviso · `in_viewport` 6/8+6/8+1/1.
+
+### 16.3 Pendências restantes
+
+1. ~~Fix do `.999999` (16.2) + pytest~~ **CONCLUÍDO**.
+2. **Conferência VISUAL do usuário** dos PNGs em
+   `magic/tv_mapas/<mapa>/zonemap/<cap>/zones/` (17 arquivos).
+3. ~~Docs~~ **CONCLUÍDO** (2026-12-31): handoff §16, README CEO,
+   `dica.txt`, `VisionMap/study/Tradingview/README.md` (linha do
+   overview → zones/) e **D57** em `VisionMap/DECISIONS.md` (append).
+4. **Commit/push SO COM PEDIDO**, stage seletivo (`VisionMap/python/` +
+   `magic/tv_mapas/` se o usuário quiser os PNGs), nunca `*_state.json`.
+
+### 16.4 Intactos
+
+`DECISIONS.md` (D57 pendente), `MQL5/**` pausada, API `:8000`,
+`*_state.json`, sujo alheio; `sync.ps1` NAO rodado neste STOP.

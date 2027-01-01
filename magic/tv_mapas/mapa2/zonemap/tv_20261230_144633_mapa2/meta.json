@@ -1,0 +1,238 @@
+{
+  "map": "mapa2",
+  "drawings_file": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\tv_mapas\\mapa2\\tv_20261230_144633_mapa2_drawings.json",
+  "symbol": "XAUUSDm",
+  "interval_tv": "120",
+  "candle_interval": 120,
+  "candle_factor": 8,
+  "captured_page_url": "https://my.exness.com/webtrading/",
+  "bar_time_source": "timeScale._points",
+  "mt5_clock_shift_min": -60,
+  "bars_tv": 2374,
+  "bars_csv": 50004,
+  "csv_range": [
+    "2024-11-18T03:30:00Z",
+    "2026-12-31T12:15:00Z"
+  ],
+  "window": {
+    "i0": 31720,
+    "i1": 49935,
+    "ts_start": "2026-03-24T19:15:00Z",
+    "ts_end": "2026-12-30T18:15:00Z",
+    "pad_bars": 16
+  },
+  "viewport": {
+    "source": "chart_png",
+    "chart_png": "C:\\Users\\Noturno\\AppData\\Roaming\\MetaQuotes\\Terminal\\53785E099C927DB68A545C249CDBCE06\\MQL5\\Quan5\\magic\\tv_mapas\\mapa2\\tv_20261230_144633_mapa2_chart.png",
+    "roi": {
+      "x0": 56,
+      "y0": 46,
+      "x1": 1177,
+      "y1": 432
+    },
+    "bar_spacing": 1.0450245808001895,
+    "intercept": -1907.8456950444483,
+    "n_anchors": 11,
+    "idx_from": 1879.2339731766933,
+    "idx_to": 2951.9360134881613,
+    "t_from": "2026-11-02T02:28:04Z",
+    "t_to": "2027-02-16T17:52:19Z",
+    "bar_from": 46132,
+    "bar_to": 50003,
+    "future_bars": 4349,
+    "price_scale": {
+      "min": 3426.481,
+      "max": 4148.654
+    }
+  },
+  "counts_by_tool": {
+    "LineToolHorzLine": 19,
+    "LineToolTrendLine": 14,
+    "LineToolVertLine": 23,
+    "LineToolText": 1,
+    "LineToolRectangle": 8
+  },
+  "drawn": {
+    "H": 19,
+    "D": 14,
+    "V": 23,
+    "Z": 8,
+    "T": 1,
+    "nodes": 304
+  },
+  "skipped_hidden": 0,
+  "skipped_nopoints": 0,
+  "candle_style": {
+    "source": "tv_series_style",
+    "up": "rgba(255, 255, 255, 1)",
+    "down": "rgba(0, 0, 0, 1)",
+    "border_up": "rgba(0, 0, 0, 1)",
+    "border_down": "rgba(0, 0, 0, 1)",
+    "wick_up": "rgba(0, 0, 0, 1)",
+    "wick_down": "rgba(0, 0, 0, 1)",
+    "draw_body": true,
+    "draw_border": true,
+    "draw_wick": true
+  },
+  "n_extrapolated_points": 22,
+  "tz_offset_min": 15,
+  "matched_bars": 2332,
+  "fit": {
+    "alpha": 7.660733565039466,
+    "beta": 31738.624911237806,
+    "max_resid_bars": 8.7236541252787,
+    "n_overlap_bars": 2374
+  },
+  "anchors_fit": {
+    "slope": 3.9999999999999982,
+    "intercept": 80.00000000011288,
+    "max_resid": 5.820766091346741e-11,
+    "n_anchors": 12
+  },
+  "touches": {
+    "total": 1052,
+    "diagonal": 195,
+    "horizontal": 857
+  },
+  "annotations": [
+    {
+      "id": "T0",
+      "tv_id": "zjc5iz",
+      "text": "TMT",
+      "pos": 47067.0,
+      "price": 4127.400333885658,
+      "pixel_x": 188348.0,
+      "time": "2026-11-16T06:15:00Z",
+      "color": "rgba(46, 46, 46, 1)"
+    }
+  ],
+  "zones_png": [
+    {
+      "id": "Z0",
+      "file": "zones/zone_Z0.png",
+      "tv_id": "FhGfco",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 41621,
+      "bar_to": 44679,
+      "bar_start": "2026-08-24T22:15:00Z",
+      "bar_end": "2026-10-09T06:15:00Z",
+      "price_top": 4702.681989437734,
+      "price_bottom": 4064.8969996901183,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": false
+    },
+    {
+      "id": "Z1",
+      "file": "zones/zone_Z1.png",
+      "tv_id": "n7VBjm",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 44695,
+      "bar_to": 47774,
+      "bar_start": "2026-10-09T10:15:00Z",
+      "bar_end": "2026-11-25T22:15:00Z",
+      "price_top": 4700.396557538197,
+      "price_bottom": 4067.010773350982,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": true
+    },
+    {
+      "id": "Z2",
+      "file": "zones/zone_Z2.png",
+      "tv_id": "gFUuv3",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 47759,
+      "bar_to": 50003,
+      "bar_start": "2026-11-25T18:15:00Z",
+      "bar_end": "2027-01-09T06:15:00Z",
+      "price_top": 4702.13398076816,
+      "price_bottom": 4059.653830932853,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": true
+    },
+    {
+      "id": "Z3",
+      "file": "zones/zone_Z3.png",
+      "tv_id": "pDZb19",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 50004,
+      "bar_to": 50004,
+      "bar_start": "2027-01-09T04:15:00Z",
+      "bar_end": "2027-02-11T10:15:00Z",
+      "price_top": 4700.020207107296,
+      "price_bottom": 4061.9605870375017,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": true
+    },
+    {
+      "id": "Z4",
+      "file": "zones/zone_Z4.png",
+      "tv_id": "w4URyW",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 41621,
+      "bar_to": 44679,
+      "bar_start": "2026-08-24T22:15:00Z",
+      "bar_end": "2026-10-09T06:15:00Z",
+      "price_top": 4062.7832260292544,
+      "price_bottom": 3430.6174882639975,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": false
+    },
+    {
+      "id": "Z5",
+      "file": "zones/zone_Z5.png",
+      "tv_id": "6zCClx",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 44695,
+      "bar_to": 47751,
+      "bar_start": "2026-10-09T10:15:00Z",
+      "bar_end": "2026-11-25T16:15:00Z",
+      "price_top": 4064.896999690118,
+      "price_bottom": 3428.8851361985717,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": true
+    },
+    {
+      "id": "Z6",
+      "file": "zones/zone_Z6.png",
+      "tv_id": "S7WoaP",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 50004,
+      "bar_to": 50004,
+      "bar_start": "2027-01-08T22:15:00Z",
+      "bar_end": "2027-02-11T12:15:00Z",
+      "price_top": 4061.0487661195007,
+      "price_bottom": 3429.9094143636535,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": true
+    },
+    {
+      "id": "Z7",
+      "file": "zones/zone_Z7.png",
+      "tv_id": "JNR9UZ",
+      "tv_tool": "LineToolRectangle",
+      "bar_from": 47759,
+      "bar_to": 50003,
+      "bar_start": "2026-11-25T18:15:00Z",
+      "bar_end": "2027-01-09T00:15:00Z",
+      "price_top": 4065.469295885013,
+      "price_bottom": 3427.284981639957,
+      "width": 1366,
+      "height": 641,
+      "in_viewport": true
+    }
+  ],
+  "warnings": [
+    "42 de 2374 barras TV sem barra M15 exata no CSV (gap/feriado ou pausa diaria); posição interpolada pelo índice",
+    "fit linear com resíduo 8.72 barras (diagnóstico; não usado para posicionar pontos mapeados por timestamp)",
+    "22 ponto(s) fora do range do CSV: posição por calendário de negociação estendido (fallback linear só se calendário não cobrir)",
+    "zona Z3 sem velas na janela carregada (pos 50593.13..52755.00 de 50004 barras): PNG sem candles",
+    "zona Z6 sem velas na janela carregada (pos 50593.01..52763.00 de 50004 barras): PNG sem candles"
+  ]
+}

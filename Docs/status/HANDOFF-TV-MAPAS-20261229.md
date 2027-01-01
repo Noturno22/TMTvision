@@ -1181,13 +1181,22 @@ Medido com `cv2.imread` (sem MT5):
 
 1. **Viewport do teste_bigmap**: caiu no fallback `viewport=janela`
    (falta `bar_spacing` no JSON da captura) - investigar no `tv.js`.
+   **CAUSA DIAGNOSTICADA 2026-12-31 (commit desta sessao):** nao e bug
+   do `tv.js` - a captura `tv_20261229_161603` (29/12 16:16) e
+   ANTERIOR ao fix que adicionou `bar_spacing`/`series_style` ao dump
+   (commit `15ee1cb`, 29/12 21:50); o `drawings.json` antigo nao tem
+   a chave. Proxima captura (com o `tv.js` atual) grava `bar_spacing`
+   e o viewport sai de `chart_png` como no mapa2. Sem codigo a mudar.
 2. **Zonas "vazias" por faixa de preco = CORRETO**: quando o preco sai de
    `price_bottom..price_top` da zona (ex. Z0 do mapa2 cai para fora em
    4064.9), as velas somem - comportamento do full-bleed, nao bug.
 
 ### 17.5 Estado
 
-Código+testes+docs prontos (uncommitted). **Commit/push SO COM PEDIDO**,
-stage seletivo (`VisionMap/python/` + docs; PNGs so se o usuario pedir),
-nunca `*_state.json`. Intactos: `MQL5/**` pausada, API `:8000`, sujo
-alheio.
+Codigo+testes+docs **commitados** (`6497018` render por zona, `57d2d48`
+agregacao 120min). **PNGs do lote (zones/ 17/17 + mapa2 + ideia)**
+commitados nesta janela junto com os sujos de `magic/tv_mapas/` (pedido
+do usuario "termine tudo que esta pendente"). **Conferencia VISUAL
+dos 17 PNGs pelo usuario ainda e o ultimo gate** (16.3 item 2).
+`*_state.json` nunca entra (gitignore). Intactos: `MQL5/**` pausada,
+API `:8000`, sujo alheio.

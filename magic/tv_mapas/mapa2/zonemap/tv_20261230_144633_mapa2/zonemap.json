@@ -1,0 +1,5551 @@
+{
+ "$schema": "visionmap.zonemap.v1",
+ "version": 1,
+ "source": "tv:mapa2:tv_20261230_144633_mapa2_drawings",
+ "created_at": "2026-12-31T12:18:51.168044Z",
+ "image_size": {
+  "w": 199900,
+  "h": 800
+ },
+ "roi": {
+  "x0": 126960.0,
+  "y0": 70.0,
+  "x1": 199820.0,
+  "y1": 730.0
+ },
+ "chart_center": {
+  "pixel_x": 196263.7,
+  "left": "passado",
+  "right": "futuro",
+  "vertical": null
+ },
+ "price_scale": {
+  "min": 3338.6779000000006,
+  "max": 4977.6691,
+  "step": 40.7019,
+  "y_top": 70.0,
+  "y_bottom": 730.0,
+  "a": -2.48332,
+  "b": 5151.5015
+ },
+ "time_range": {
+  "start": "2026-03-24T19:15:00Z",
+  "end": "2026-12-30T18:15:00Z"
+ },
+ "time_scale": {
+  "start": "2026-03-24T19:15:00Z",
+  "end": "2026-12-30T18:15:00Z",
+  "x_left": 126960.0,
+  "x_right": 199820.0,
+  "step_px": 4.0
+ },
+ "time_anchors": [
+  [
+   126960.0,
+   "2026-03-24T19:15:00Z"
+  ],
+  [
+   133584.0,
+   "2026-04-20T19:30:00Z"
+  ],
+  [
+   140208.0,
+   "2026-05-14T19:30:00Z"
+  ],
+  [
+   146832.0,
+   "2026-06-09T23:00:00Z"
+  ],
+  [
+   153456.0,
+   "2026-07-06T07:00:00Z"
+  ],
+  [
+   160080.0,
+   "2026-07-30T07:00:00Z"
+  ],
+  [
+   166700.0,
+   "2026-08-25T06:45:00Z"
+  ],
+  [
+   173324.0,
+   "2026-09-18T09:15:00Z"
+  ],
+  [
+   179948.0,
+   "2026-10-14T09:15:00Z"
+  ],
+  [
+   186572.0,
+   "2026-11-09T10:15:00Z"
+  ],
+  [
+   193196.0,
+   "2026-12-03T15:00:00Z"
+  ],
+  [
+   199820.0,
+   "2026-12-30T18:15:00Z"
+  ]
+ ],
+ "time_anchors_bar_shift": 0,
+ "horizontals": [
+  {
+   "id": "H0",
+   "price": 4700.609814489351,
+   "pixel_y": 181.5680965444039,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "CTldRd",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H1",
+   "price": 3427.5020947426992,
+   "pixel_y": 694.2316758441526,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "V5iBRP",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H2",
+   "price": 4064.9056945769507,
+   "pixel_y": 437.5577071916022,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "ali0cW",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H3",
+   "price": 4382.409334564998,
+   "pixel_y": 309.703205964194,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "LxuMgI",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H4",
+   "price": 3747.5289860425637,
+   "pixel_y": 565.3610948075304,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "N07mhQ",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H5",
+   "price": 3585.7913825340056,
+   "pixel_y": 630.4906808087538,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "KpFsqq",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H6",
+   "price": 4541.435332812344,
+   "pixel_y": 245.66554740736433,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "xNYlIA",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H7",
+   "price": 4276.0134529597135,
+   "pixel_y": 352.54741517012985,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "DVdIAN",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H8",
+   "price": 3853.1035361035324,
+   "pixel_y": 522.847624912,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "fCSj4K",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H9",
+   "price": 3642.13656850528,
+   "pixel_y": 607.8012223534301,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "p6ZCJY",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H10",
+   "price": 3937.7193661928964,
+   "pixel_y": 488.7739533395229,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "UhshE2",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H11",
+   "price": 4191.439931268009,
+   "pixel_y": 386.60404971247823,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "PykL2w",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H12",
+   "price": 4489.07367106766,
+   "pixel_y": 266.7508935345989,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "kwXwHX",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H13",
+   "price": 3535.614558200642,
+   "pixel_y": 650.6962219123425,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "255Hwx",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H14",
+   "price": 3812.4016174190156,
+   "pixel_y": 539.2377472822611,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "kednU9",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H15",
+   "price": 3486.591546273545,
+   "pixel_y": 670.4371380758239,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "ABAzBA",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H16",
+   "price": 4591.075107917263,
+   "pixel_y": 225.6762688991902,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "ZiN1la",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H17",
+   "price": 4646.425081393714,
+   "pixel_y": 203.38756930491684,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "YjE4Pa",
+   "tv_tool": "LineToolHorzLine"
+  },
+  {
+   "id": "H18",
+   "price": 3682.9832154846536,
+   "pixel_y": 591.3528198199776,
+   "support_px": 72860,
+   "confidence": 1.0,
+   "tv_id": "yyBzsN",
+   "tv_tool": "LineToolHorzLine"
+  }
+ ],
+ "verticals": [
+  {
+   "id": "V0",
+   "time": "2026-08-25T00:15:00Z",
+   "time_utc": "2026-08-25T00:00:00.000Z",
+   "pixel_x": 166596.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "R4gh0N",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V1",
+   "time": "2026-11-25T14:15:00Z",
+   "time_utc": "2026-11-25T14:00:00.000Z",
+   "pixel_x": 191052.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(242, 54, 69, 1)",
+   "tv_id": "4V24xJ",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V2",
+   "time": "2027-02-11T08:15:00Z",
+   "time_utc": "2027-02-11T08:00:00.000Z",
+   "pixel_x": 211068.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "3ML2DC",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V3",
+   "time": "2026-10-09T06:15:00Z",
+   "time_utc": "2026-10-09T06:00:00.000Z",
+   "pixel_x": 178796.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "FJfRY9",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V4",
+   "time": "2027-01-09T00:15:00Z",
+   "time_utc": "2027-01-09T00:00:00.000Z",
+   "pixel_x": 202452.20304568528,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "VWY7xN",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V5",
+   "time": "2026-12-29T00:15:00Z",
+   "time_utc": "2026-12-29T00:00:00.000Z",
+   "pixel_x": 199164.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "1Uc7U2",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V6",
+   "time": "2027-01-20T04:15:00Z",
+   "time_utc": "2027-01-20T04:00:00.000Z",
+   "pixel_x": 205116.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "NJfM50",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V7",
+   "time": "2027-01-31T00:14:59.999999Z",
+   "time_utc": "2027-01-31T00:00:00.000Z",
+   "pixel_x": 207974.15228426395,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "JvaHDp",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V8",
+   "time": "2026-11-06T06:15:00Z",
+   "time_utc": "2026-11-06T06:00:00.000Z",
+   "pixel_x": 186140.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "Vovqr7",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V9",
+   "time": "2026-12-15T02:15:00Z",
+   "time_utc": "2026-12-15T02:00:00.000Z",
+   "pixel_x": 195936.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "IhVGez",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V10",
+   "time": "2026-09-16T14:15:00Z",
+   "time_utc": "2026-09-16T14:00:00.000Z",
+   "pixel_x": 172668.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "EmQlvn",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V11",
+   "time": "2026-09-10T02:15:00Z",
+   "time_utc": "2026-09-10T02:00:00.000Z",
+   "pixel_x": 171004.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "hv1dKq",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V12",
+   "time": "2026-09-24T10:15:00Z",
+   "time_utc": "2026-09-24T10:00:00.000Z",
+   "pixel_x": 174812.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "fWjNoJ",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V13",
+   "time": "2027-01-28T18:15:00Z",
+   "time_utc": "2027-01-28T18:00:00.000Z",
+   "pixel_x": 207548.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "InSFtU",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V14",
+   "time": "2026-10-26T10:15:00Z",
+   "time_utc": "2026-10-26T10:00:00.000Z",
+   "pixel_x": 182908.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "nk0g0b",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V15",
+   "time": "2026-09-04T08:15:00Z",
+   "time_utc": "2026-09-04T08:00:00.000Z",
+   "pixel_x": 169668.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "Asc5Mf",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V16",
+   "time": "2026-09-01T16:15:00Z",
+   "time_utc": "2026-09-01T16:00:00.000Z",
+   "pixel_x": 168692.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "VPi70C",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V17",
+   "time": "2026-08-27T22:15:00Z",
+   "time_utc": "2026-08-27T22:00:00.000Z",
+   "pixel_x": 167668.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "C4lje4",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V18",
+   "time": "2026-09-30T16:15:00Z",
+   "time_utc": "2026-09-30T16:00:00.000Z",
+   "pixel_x": 176380.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "n4U7Vv",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V19",
+   "time": "2026-10-19T22:15:00Z",
+   "time_utc": "2026-10-19T22:00:00.000Z",
+   "pixel_x": 181244.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "xwrS8p",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V20",
+   "time": "2027-02-05T16:15:00Z",
+   "time_utc": "2027-02-05T16:00:00.000Z",
+   "pixel_x": 209724.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "HFmP3a",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V21",
+   "time": "2026-12-18T08:15:00Z",
+   "time_utc": "2026-12-18T08:00:00.000Z",
+   "pixel_x": 197136.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "k6WNBr",
+   "tv_tool": "LineToolVertLine"
+  },
+  {
+   "id": "V22",
+   "time": "2026-12-08T00:15:00Z",
+   "time_utc": "2026-12-08T00:00:00.000Z",
+   "pixel_x": 194064.0,
+   "support_px": 660,
+   "confidence": 1.0,
+   "color": "rgba(0, 0, 0, 1)",
+   "tv_id": "VZaqZf",
+   "tv_tool": "LineToolVertLine"
+  }
+ ],
+ "diagonals": [
+  {
+   "id": "D0",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 181.57220722558012
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 181.57220722558012
+   },
+   "to": {
+    "x": 211100.0,
+    "y": 693.6026011015011
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 0.66,
+   "support_px": 44507,
+   "confidence": 1.0,
+   "tv_id": "05JwDC",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.11428503664569048
+  },
+  {
+   "id": "D1",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 694.226387457274
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 694.226387457274
+   },
+   "to": {
+    "x": 211036.0,
+    "y": 181.56028199113607
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -0.66,
+   "support_px": 44443,
+   "confidence": 1.0,
+   "tv_id": "y7vpjX",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.1145917185442097
+  },
+  {
+   "id": "D2",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 181.57220722558012
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 181.57220722558012
+   },
+   "to": {
+    "x": 191052.0,
+    "y": 694.2304777630201
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 1.2,
+   "support_px": 24461,
+   "confidence": 1.0,
+   "tv_id": "COrnk6",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.20822612633154
+  },
+  {
+   "id": "D3",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 191052.0,
+    "y": 694.23047776302
+   },
+   "from": {
+    "x": 191052.0,
+    "y": 694.23047776302
+   },
+   "to": {
+    "x": 211036.0,
+    "y": 181.56028199113607
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -1.47,
+   "support_px": 19991,
+   "confidence": 1.0,
+   "tv_id": "1cGW5U",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.25482869306730077
+  },
+  {
+   "id": "D4",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 181.57220722558012
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 181.57220722558012
+   },
+   "to": {
+    "x": 211068.0,
+    "y": 437.29214792237264
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 0.33,
+   "support_px": 44473,
+   "confidence": 1.0,
+   "tv_id": "uSYyYb",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.05711768691591641
+  },
+  {
+   "id": "D5",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 191052.0,
+    "y": 181.57209918481684
+   },
+   "from": {
+    "x": 191052.0,
+    "y": 181.57209918481684
+   },
+   "to": {
+    "x": 211036.0,
+    "y": 437.1671872707084
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 0.73,
+   "support_px": 19986,
+   "confidence": 1.0,
+   "tv_id": "jQSMe4",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.1270465160419248
+  },
+  {
+   "id": "D6",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 191052.0,
+    "y": 181.5631020928308
+   },
+   "from": {
+    "x": 191052.0,
+    "y": 181.5631020928308
+   },
+   "to": {
+    "x": 211100.0,
+    "y": 692.7459254385741
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 1.46,
+   "support_px": 20055,
+   "confidence": 1.0,
+   "tv_id": "U6XOSH",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.25327823800298305
+  },
+  {
+   "id": "D7",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 437.51115324370585
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 437.51115324370585
+   },
+   "to": {
+    "x": 211068.0,
+    "y": 181.75522079871493
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -0.33,
+   "support_px": 44473,
+   "confidence": 1.0,
+   "tv_id": "KD2HIT",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.05712572604418914
+  },
+  {
+   "id": "D8",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 437.5493995405799
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 437.5493995405799
+   },
+   "to": {
+    "x": 211100.0,
+    "y": 692.7459254385741
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 0.33,
+   "support_px": 44505,
+   "confidence": 1.0,
+   "tv_id": "rAnqte",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.05695979118218649
+  },
+  {
+   "id": "D9",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 437.5493995405799
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 437.5493995405799
+   },
+   "to": {
+    "x": 191052.0,
+    "y": 181.56760063882382
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -0.6,
+   "support_px": 24457,
+   "confidence": 1.0,
+   "tv_id": "3VRyAB",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.10397198574561806
+  },
+  {
+   "id": "D10",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 694.2073402834476
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 694.2073402834476
+   },
+   "to": {
+    "x": 191052.0,
+    "y": 181.57209918481684
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -1.2,
+   "support_px": 24461,
+   "confidence": 1.0,
+   "tv_id": "2oHhIR",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.20821677247711018
+  },
+  {
+   "id": "D11",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 694.226387457274
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 694.226387457274
+   },
+   "to": {
+    "x": 211068.0,
+    "y": 437.41710857403666
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -0.33,
+   "support_px": 44473,
+   "confidence": 1.0,
+   "tv_id": "6a6Wuv",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.057361001838129255
+  },
+  {
+   "id": "D12",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 166596.0,
+    "y": 437.5493995405799
+   },
+   "from": {
+    "x": 166596.0,
+    "y": 437.5493995405799
+   },
+   "to": {
+    "x": 191052.0,
+    "y": 694.2269869493915
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": 0.6,
+   "support_px": 24457,
+   "confidence": 1.0,
+   "tv_id": "pWYACp",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": -0.10425459377887637
+  },
+  {
+   "id": "D13",
+   "anchor": "tv_drawings",
+   "anchor_point": {
+    "x": 191052.0,
+    "y": 694.2269869493915
+   },
+   "from": {
+    "x": 191052.0,
+    "y": 694.2269869493915
+   },
+   "to": {
+    "x": 211068.0,
+    "y": 437.29214792237264
+   },
+   "ratio": null,
+   "ratio_estimated": true,
+   "angle_deg": -0.74,
+   "support_px": 20018,
+   "confidence": 1.0,
+   "tv_id": "uF8seW",
+   "tv_tool": "LineToolTrendLine",
+   "price_per_bar": 0.127508278267901
+  }
+ ],
+ "zones": [
+  {
+   "id": "Z0",
+   "kind": "time_band",
+   "x1": 166564.0,
+   "x2": 178796.0,
+   "time_start": "2026-08-24T22:15:00Z",
+   "time_end": "2026-10-09T06:15:00Z",
+   "price_top": 4702.681989437734,
+   "price_bottom": 4064.8969996901183,
+   "y_top": 180.73365919908278,
+   "y_bottom": 437.56120850711227,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "FhGfco",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z1",
+   "kind": "time_band",
+   "x1": 178860.0,
+   "x2": 191173.6,
+   "time_start": "2026-10-09T10:15:00Z",
+   "time_end": "2026-11-25T22:15:00Z",
+   "price_top": 4700.396557538197,
+   "price_bottom": 4067.010773350982,
+   "y_top": 181.65397228782564,
+   "y_bottom": 436.7100199124632,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "n7VBjm",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z2",
+   "kind": "time_band",
+   "x1": 191116.0,
+   "x2": 202452.69035532995,
+   "time_start": "2026-11-25T18:15:00Z",
+   "time_end": "2027-01-09T06:15:00Z",
+   "price_top": 4702.13398076816,
+   "price_bottom": 4059.653830932853,
+   "y_top": 180.95433501596273,
+   "y_bottom": 439.67256296697457,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "gFUuv3",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z3",
+   "kind": "time_band",
+   "x1": 202452.52791878174,
+   "x2": 211100.0,
+   "time_start": "2027-01-09T04:15:00Z",
+   "time_end": "2027-02-11T10:15:00Z",
+   "price_top": 4700.020207107296,
+   "price_bottom": 4061.9605870375017,
+   "y_top": 181.8055236106116,
+   "y_bottom": 438.74366290389423,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "pDZb19",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z4",
+   "kind": "time_band",
+   "x1": 166564.0,
+   "x2": 178796.0,
+   "time_start": "2026-08-24T22:15:00Z",
+   "time_end": "2026-10-09T06:15:00Z",
+   "price_top": 4062.7832260292544,
+   "price_bottom": 3430.6174882639975,
+   "y_top": 438.4123971017613,
+   "y_bottom": 692.9771482273742,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "w4URyW",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z5",
+   "kind": "time_band",
+   "x1": 178860.0,
+   "x2": 191084.0,
+   "time_start": "2026-10-09T10:15:00Z",
+   "time_end": "2026-11-25T16:15:00Z",
+   "price_top": 4064.896999690118,
+   "price_bottom": 3428.8851361985717,
+   "y_top": 437.56120850711244,
+   "y_bottom": 693.6747434085936,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "6zCClx",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z6",
+   "kind": "time_band",
+   "x1": 202452.04060913707,
+   "x2": 211132.0,
+   "time_start": "2027-01-08T22:15:00Z",
+   "time_end": "2027-02-11T12:15:00Z",
+   "price_top": 4061.0487661195007,
+   "price_bottom": 3429.9094143636535,
+   "y_top": 439.11084108391174,
+   "y_bottom": 693.2622801879528,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "S7WoaP",
+   "tv_tool": "LineToolRectangle"
+  },
+  {
+   "id": "Z7",
+   "kind": "time_band",
+   "x1": 191116.0,
+   "x2": 202452.20304568528,
+   "time_start": "2026-11-25T18:15:00Z",
+   "time_end": "2027-01-09T00:15:00Z",
+   "price_top": 4065.469295885013,
+   "price_bottom": 3427.284981639957,
+   "y_top": 437.33075242618247,
+   "y_bottom": 694.3191044086317,
+   "color": "rgba(156, 39, 176, 1)",
+   "tv_id": "JNR9UZ",
+   "tv_tool": "LineToolRectangle"
+  }
+ ],
+ "validation": {
+  "ref_levels_matched": 0,
+  "ref_levels_total": 0,
+  "match_rate": 1.0,
+  "passed": true,
+  "discarded_candidates": 0,
+  "source_kind": "tv_drawings_exact"
+ },
+ "nodes": [
+  {
+   "id": "N0",
+   "pixel_x": 191052.2,
+   "pixel_y": 181.6,
+   "price": 4700.5305880000005,
+   "time": "2026-11-25T14:15:45Z",
+   "lines": [
+    "H0",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N1",
+   "pixel_x": 188845.4,
+   "pixel_y": 437.6,
+   "price": 4064.8006680000003,
+   "time": "2026-11-17T14:20:15Z",
+   "lines": [
+    "H2",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N2",
+   "pixel_x": 178807.6,
+   "pixel_y": 437.6,
+   "price": 4064.8006680000003,
+   "time": "2026-10-09T06:58:30Z",
+   "lines": [
+    "H2",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N3",
+   "pixel_x": 166597.4,
+   "pixel_y": 437.6,
+   "price": 4064.8006680000003,
+   "time": "2026-08-25T00:20:15Z",
+   "lines": [
+    "H2",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N4",
+   "pixel_x": 178839.8,
+   "pixel_y": 437.6,
+   "price": 4064.8006680000003,
+   "time": "2026-10-09T08:59:15Z",
+   "lines": [
+    "H2",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N5",
+   "pixel_x": 177732.7,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-10-06T08:47:37.500000Z",
+   "lines": [
+    "H3",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N6",
+   "pixel_x": 172708.4,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-09-16T16:46:30Z",
+   "lines": [
+    "H3",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N7",
+   "pixel_x": 188879.1,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-11-17T16:26:37.500000Z",
+   "lines": [
+    "H3",
+    "D4"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N8",
+   "pixel_x": 196077.5,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-12-15T11:05:37.500000Z",
+   "lines": [
+    "H3",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N9",
+   "pixel_x": 188819.8,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-11-17T12:44:15Z",
+   "lines": [
+    "H3",
+    "D7"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N10",
+   "pixel_x": 178810.2,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-10-09T07:08:15Z",
+   "lines": [
+    "H3",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N11",
+   "pixel_x": 184939.3,
+   "pixel_y": 309.7,
+   "price": 4382.4172960000005,
+   "time": "2026-11-03T00:12:22.500000Z",
+   "lines": [
+    "H3",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N12",
+   "pixel_x": 177766.6,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-10-06T10:54:45Z",
+   "lines": [
+    "H4",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N13",
+   "pixel_x": 184904.4,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-11-02T21:01:30Z",
+   "lines": [
+    "H4",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N14",
+   "pixel_x": 196075.4,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-12-15T10:57:45Z",
+   "lines": [
+    "H4",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N15",
+   "pixel_x": 188885.2,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-11-17T16:49:30Z",
+   "lines": [
+    "H4",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N16",
+   "pixel_x": 172742.8,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-09-16T18:55:30Z",
+   "lines": [
+    "H4",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N17",
+   "pixel_x": 188911.8,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-11-17T18:29:15Z",
+   "lines": [
+    "H4",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N18",
+   "pixel_x": 178773.8,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-10-09T04:51:45Z",
+   "lines": [
+    "H4",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N19",
+   "pixel_x": 172120.9,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-09-15T03:03:22.500000Z",
+   "lines": [
+    "H5",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N20",
+   "pixel_x": 188011.3,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-11-13T08:12:22.500000Z",
+   "lines": [
+    "H5",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N21",
+   "pixel_x": 193536.6,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-12-04T13:17:15Z",
+   "lines": [
+    "H5",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N22",
+   "pixel_x": 169635.7,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-09-04T06:13:52.500000Z",
+   "lines": [
+    "H5",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N23",
+   "pixel_x": 177633.2,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-10-06T02:34:30Z",
+   "lines": [
+    "H5",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N24",
+   "pixel_x": 184979.3,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-11-03T02:42:22.500000Z",
+   "lines": [
+    "H5",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N25",
+   "pixel_x": 196017.3,
+   "pixel_y": 630.5,
+   "price": 3585.7682400000003,
+   "time": "2026-12-15T07:19:52.500000Z",
+   "lines": [
+    "H5",
+    "D13"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N26",
+   "pixel_x": 172166.8,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-09-15T05:55:30Z",
+   "lines": [
+    "H6",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N27",
+   "pixel_x": 169653.5,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-09-04T07:20:37.500000Z",
+   "lines": [
+    "H6",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N28",
+   "pixel_x": 177742.4,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-10-06T09:24:00Z",
+   "lines": [
+    "H6",
+    "D4"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N29",
+   "pixel_x": 196063.2,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-12-15T10:12:00Z",
+   "lines": [
+    "H6",
+    "D5"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N30",
+   "pixel_x": 193566.0,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-12-04T15:07:30Z",
+   "lines": [
+    "H6",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N31",
+   "pixel_x": 184928.2,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-11-02T23:30:45Z",
+   "lines": [
+    "H6",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N32",
+   "pixel_x": 187994.3,
+   "pixel_y": 245.7,
+   "price": 4541.349776,
+   "time": "2026-11-13T07:08:37.500000Z",
+   "lines": [
+    "H6",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N33",
+   "pixel_x": 181456.6,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-10-20T11:32:15Z",
+   "lines": [
+    "H7",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N34",
+   "pixel_x": 196214.1,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-12-15T19:37:52.500000Z",
+   "lines": [
+    "H7",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N35",
+   "pixel_x": 174752.3,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-09-24T06:31:07.500000Z",
+   "lines": [
+    "H7",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N36",
+   "pixel_x": 196330.1,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-12-16T03:52:52.500000Z",
+   "lines": [
+    "H7",
+    "D4"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N37",
+   "pixel_x": 197757.8,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-12-22T01:06:45Z",
+   "lines": [
+    "H7",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N38",
+   "pixel_x": 181369.9,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-10-20T06:07:07.500000Z",
+   "lines": [
+    "H7",
+    "D7"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N39",
+   "pixel_x": 174716.9,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-09-24T04:18:22.500000Z",
+   "lines": [
+    "H7",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N40",
+   "pixel_x": 182895.4,
+   "pixel_y": 352.5,
+   "price": 4276.1312,
+   "time": "2026-10-26T09:27:45Z",
+   "lines": [
+    "H7",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N41",
+   "pixel_x": 196258.5,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-12-15T23:24:22.500000Z",
+   "lines": [
+    "H8",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N42",
+   "pixel_x": 181451.8,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-10-20T11:14:15Z",
+   "lines": [
+    "H8",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N43",
+   "pixel_x": 182876.3,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-10-26T08:16:07.500000Z",
+   "lines": [
+    "H8",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N44",
+   "pixel_x": 197732.5,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-12-21T23:31:52.500000Z",
+   "lines": [
+    "H8",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N45",
+   "pixel_x": 181471.3,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-10-20T12:27:22.500000Z",
+   "lines": [
+    "H8",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N46",
+   "pixel_x": 174771.0,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-09-24T07:41:15Z",
+   "lines": [
+    "H8",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N47",
+   "pixel_x": 196273.9,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-12-16T00:22:07.500000Z",
+   "lines": [
+    "H8",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N48",
+   "pixel_x": 174723.1,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-09-24T04:41:37.500000Z",
+   "lines": [
+    "H8",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N49",
+   "pixel_x": 174087.7,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-09-22T10:58:52.500000Z",
+   "lines": [
+    "H9",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N50",
+   "pixel_x": 186929.0,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-11-10T09:33:45Z",
+   "lines": [
+    "H9",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N51",
+   "pixel_x": 194421.0,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-12-08T23:33:45Z",
+   "lines": [
+    "H9",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N52",
+   "pixel_x": 196286.4,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-12-16T01:09:00Z",
+   "lines": [
+    "H9",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N53",
+   "pixel_x": 170718.1,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-09-09T07:22:52.500000Z",
+   "lines": [
+    "H9",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N54",
+   "pixel_x": 181562.4,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-10-20T18:09:00Z",
+   "lines": [
+    "H9",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N55",
+   "pixel_x": 182817.4,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-10-26T04:35:15Z",
+   "lines": [
+    "H9",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N56",
+   "pixel_x": 197784.8,
+   "pixel_y": 607.8,
+   "price": 3642.1396040000004,
+   "time": "2026-12-22T02:48:00Z",
+   "lines": [
+    "H9",
+    "D13"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N57",
+   "pixel_x": 193297.0,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-12-03T21:18:45Z",
+   "lines": [
+    "H10",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N58",
+   "pixel_x": 184405.5,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-10-30T11:50:37.500000Z",
+   "lines": [
+    "H10",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N59",
+   "pixel_x": 181250.8,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-10-19T22:40:30Z",
+   "lines": [
+    "H10",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N60",
+   "pixel_x": 199060.7,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-12-28T16:47:37.500000Z",
+   "lines": [
+    "H10",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N61",
+   "pixel_x": 175529.1,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-09-28T09:04:07.500000Z",
+   "lines": [
+    "H10",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N62",
+   "pixel_x": 176396.5,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-09-30T17:16:52.500000Z",
+   "lines": [
+    "H10",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N63",
+   "pixel_x": 171476.6,
+   "pixel_y": 488.8,
+   "price": 3937.654684,
+   "time": "2026-09-11T08:47:15Z",
+   "lines": [
+    "H10",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N64",
+   "pixel_x": 184416.7,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-10-30T12:32:37.500000Z",
+   "lines": [
+    "H11",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N65",
+   "pixel_x": 193262.0,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-12-03T19:07:30Z",
+   "lines": [
+    "H11",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N66",
+   "pixel_x": 176376.9,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-09-30T16:03:22.500000Z",
+   "lines": [
+    "H11",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N67",
+   "pixel_x": 199093.5,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-12-28T18:50:37.500000Z",
+   "lines": [
+    "H11",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N68",
+   "pixel_x": 175448.0,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-09-28T04:00:00Z",
+   "lines": [
+    "H11",
+    "D7"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N69",
+   "pixel_x": 171463.2,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-09-11T07:57:00Z",
+   "lines": [
+    "H11",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N70",
+   "pixel_x": 181270.7,
+   "pixel_y": 386.6,
+   "price": 4191.449988,
+   "time": "2026-10-19T23:55:07.500000Z",
+   "lines": [
+    "H11",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N71",
+   "pixel_x": 173999.5,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-09-22T05:28:07.500000Z",
+   "lines": [
+    "H12",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N72",
+   "pixel_x": 170659.4,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-09-09T03:42:45Z",
+   "lines": [
+    "H12",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N73",
+   "pixel_x": 181409.3,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-10-20T08:34:52.500000Z",
+   "lines": [
+    "H12",
+    "D4"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N74",
+   "pixel_x": 197711.8,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-12-21T21:14:15Z",
+   "lines": [
+    "H12",
+    "D5"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N75",
+   "pixel_x": 194393.0,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-12-08T20:48:45Z",
+   "lines": [
+    "H12",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N76",
+   "pixel_x": 196288.6,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-12-16T01:17:15Z",
+   "lines": [
+    "H12",
+    "D7"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N77",
+   "pixel_x": 182913.8,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-10-26T10:36:45Z",
+   "lines": [
+    "H12",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N78",
+   "pixel_x": 186988.4,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-11-10T13:16:30Z",
+   "lines": [
+    "H12",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N79",
+   "pixel_x": 170369.4,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-09-08T08:35:15Z",
+   "lines": [
+    "H13",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N80",
+   "pixel_x": 188975.2,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-11-17T23:27:00Z",
+   "lines": [
+    "H13",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N81",
+   "pixel_x": 192749.0,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-12-02T10:03:45Z",
+   "lines": [
+    "H13",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N82",
+   "pixel_x": 168671.8,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-09-01T14:59:15Z",
+   "lines": [
+    "H13",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N83",
+   "pixel_x": 174134.2,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-09-22T13:53:15Z",
+   "lines": [
+    "H13",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N84",
+   "pixel_x": 186904.4,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-11-10T08:01:30Z",
+   "lines": [
+    "H13",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N85",
+   "pixel_x": 194443.2,
+   "pixel_y": 650.7,
+   "price": 3535.605176,
+   "time": "2026-12-09T00:57:00Z",
+   "lines": [
+    "H13",
+    "D13"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N86",
+   "pixel_x": 197683.1,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-12-21T19:26:37.500000Z",
+   "lines": [
+    "H14",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N87",
+   "pixel_x": 180031.1,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-10-14T14:26:37.500000Z",
+   "lines": [
+    "H14",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N88",
+   "pixel_x": 183658.2,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-10-28T11:08:15Z",
+   "lines": [
+    "H14",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N89",
+   "pixel_x": 197093.7,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-12-18T05:36:22.500000Z",
+   "lines": [
+    "H14",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N90",
+   "pixel_x": 184329.5,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-10-30T07:05:37.500000Z",
+   "lines": [
+    "H14",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N91",
+   "pixel_x": 173989.0,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-09-22T04:48:45Z",
+   "lines": [
+    "H14",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N92",
+   "pixel_x": 193435.6,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-12-04T06:58:30Z",
+   "lines": [
+    "H14",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N93",
+   "pixel_x": 176284.8,
+   "pixel_y": 539.2,
+   "price": 3812.4953560000004,
+   "time": "2026-09-30T10:18:00Z",
+   "lines": [
+    "H14",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N94",
+   "pixel_x": 168658.1,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-09-01T14:07:52.500000Z",
+   "lines": [
+    "H15",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N95",
+   "pixel_x": 189917.0,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-11-20T12:18:45Z",
+   "lines": [
+    "H15",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N96",
+   "pixel_x": 191979.5,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-11-30T07:58:07.500000Z",
+   "lines": [
+    "H15",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N97",
+   "pixel_x": 167730.0,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-08-28T02:07:30Z",
+   "lines": [
+    "H15",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N98",
+   "pixel_x": 170715.6,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-09-09T07:13:30Z",
+   "lines": [
+    "H15",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N99",
+   "pixel_x": 188785.3,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-11-17T10:34:52.500000Z",
+   "lines": [
+    "H15",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N100",
+   "pixel_x": 192905.3,
+   "pixel_y": 670.4,
+   "price": 3486.6837720000003,
+   "time": "2026-12-02T19:49:52.500000Z",
+   "lines": [
+    "H15",
+    "D13"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N101",
+   "pixel_x": 170429.4,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-09-08T12:20:15Z",
+   "lines": [
+    "H16",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N102",
+   "pixel_x": 168700.0,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-09-01T16:45:00Z",
+   "lines": [
+    "H16",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N103",
+   "pixel_x": 174266.1,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-09-22T23:07:52.500000Z",
+   "lines": [
+    "H16",
+    "D4"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N104",
+   "pixel_x": 194500.3,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-12-09T04:31:07.500000Z",
+   "lines": [
+    "H16",
+    "D5"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N105",
+   "pixel_x": 192782.1,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-12-02T12:07:52.500000Z",
+   "lines": [
+    "H16",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N106",
+   "pixel_x": 186837.9,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-11-10T03:52:07.500000Z",
+   "lines": [
+    "H16",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N107",
+   "pixel_x": 188947.9,
+   "pixel_y": 225.7,
+   "price": 4591.016176,
+   "time": "2026-11-17T20:44:37.500000Z",
+   "lines": [
+    "H16",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N108",
+   "pixel_x": 168492.1,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-09-01T03:45:22.500000Z",
+   "lines": [
+    "H17",
+    "D0"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N109",
+   "pixel_x": 167636.7,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-08-27T19:17:37.500000Z",
+   "lines": [
+    "H17",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N110",
+   "pixel_x": 170389.9,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-09-08T09:52:07.500000Z",
+   "lines": [
+    "H17",
+    "D4"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N111",
+   "pixel_x": 192757.7,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-12-02T10:36:22.500000Z",
+   "lines": [
+    "H17",
+    "D5"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N112",
+   "pixel_x": 191907.9,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-11-30T03:29:37.500000Z",
+   "lines": [
+    "H17",
+    "D6"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N113",
+   "pixel_x": 188967.4,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-11-17T22:48:45Z",
+   "lines": [
+    "H17",
+    "D9"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N114",
+   "pixel_x": 190011.3,
+   "pixel_y": 203.4,
+   "price": 4646.394212,
+   "time": "2026-11-20T18:12:22.500000Z",
+   "lines": [
+    "H17",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N115",
+   "pixel_x": 175513.5,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-09-28T08:05:37.500000Z",
+   "lines": [
+    "H18",
+    "D1"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N116",
+   "pixel_x": 186144.3,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-11-06T06:31:07.500000Z",
+   "lines": [
+    "H18",
+    "D2"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N117",
+   "pixel_x": 195062.2,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-12-10T16:38:15Z",
+   "lines": [
+    "H18",
+    "D3"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N118",
+   "pixel_x": 193417.9,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-12-04T05:52:07.500000Z",
+   "lines": [
+    "H18",
+    "D8"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N119",
+   "pixel_x": 171502.8,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-09-11T10:25:30Z",
+   "lines": [
+    "H18",
+    "D10"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N120",
+   "pixel_x": 184410.8,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-10-30T12:10:30Z",
+   "lines": [
+    "H18",
+    "D11"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N121",
+   "pixel_x": 181250.2,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-10-19T22:38:15Z",
+   "lines": [
+    "H18",
+    "D12"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N122",
+   "pixel_x": 199066.2,
+   "pixel_y": 591.4,
+   "price": 3682.8660520000003,
+   "time": "2026-12-28T17:08:15Z",
+   "lines": [
+    "H18",
+    "D13"
+   ],
+   "kinds": [
+    "H",
+    "D"
+   ]
+  },
+  {
+   "id": "N123",
+   "pixel_x": 166596.0,
+   "pixel_y": 181.6,
+   "price": 4700.5305880000005,
+   "time": "2026-08-25T00:15:00Z",
+   "lines": [
+    "V0",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N124",
+   "pixel_x": 166596.0,
+   "pixel_y": 694.2,
+   "price": 3427.5807560000003,
+   "time": "2026-08-25T00:15:00Z",
+   "lines": [
+    "V0",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N125",
+   "pixel_x": 191052.0,
+   "pixel_y": 462.9,
+   "price": 4001.9726720000003,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N126",
+   "pixel_x": 191052.0,
+   "pixel_y": 412.1,
+   "price": 4128.125328,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N127",
+   "pixel_x": 191052.0,
+   "pixel_y": 694.2,
+   "price": 3427.5807560000003,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N128",
+   "pixel_x": 191052.0,
+   "pixel_y": 322.2,
+   "price": 4351.375796,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N129",
+   "pixel_x": 191052.0,
+   "pixel_y": 296.9,
+   "price": 4414.203792,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N130",
+   "pixel_x": 191052.0,
+   "pixel_y": 577.8,
+   "price": 3716.6392040000005,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N131",
+   "pixel_x": 191052.0,
+   "pixel_y": 553.0,
+   "price": 3778.2255400000004,
+   "time": "2026-11-25T14:15:00Z",
+   "lines": [
+    "V1",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N132",
+   "pixel_x": 178796.0,
+   "pixel_y": 321.9,
+   "price": 4352.120792000001,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N133",
+   "pixel_x": 178796.0,
+   "pixel_y": 553.5,
+   "price": 3776.98388,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N134",
+   "pixel_x": 178796.0,
+   "pixel_y": 437.3,
+   "price": 4065.545664,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N135",
+   "pixel_x": 178796.0,
+   "pixel_y": 251.7,
+   "price": 4526.449856,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N136",
+   "pixel_x": 178796.0,
+   "pixel_y": 367.3,
+   "price": 4239.378064,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N137",
+   "pixel_x": 178796.0,
+   "pixel_y": 507.5,
+   "price": 3891.2166000000007,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N138",
+   "pixel_x": 178796.0,
+   "pixel_y": 309.9,
+   "price": 4381.920632,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N139",
+   "pixel_x": 178796.0,
+   "pixel_y": 623.8,
+   "price": 3602.4064840000005,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N140",
+   "pixel_x": 178796.0,
+   "pixel_y": 565.6,
+   "price": 3746.935708,
+   "time": "2026-10-09T06:15:00Z",
+   "lines": [
+    "V3",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N141",
+   "pixel_x": 199164.0,
+   "pixel_y": 556.3,
+   "price": 3770.0305840000005,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N142",
+   "pixel_x": 199164.0,
+   "pixel_y": 318.5,
+   "price": 4360.56408,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N143",
+   "pixel_x": 199164.0,
+   "pixel_y": 486.1,
+   "price": 3944.3596480000006,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D3"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N144",
+   "pixel_x": 199164.0,
+   "pixel_y": 368.8,
+   "price": 4235.6530840000005,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N145",
+   "pixel_x": 199164.0,
+   "pixel_y": 285.3,
+   "price": 4443.010304,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D5"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N146",
+   "pixel_x": 199164.0,
+   "pixel_y": 388.4,
+   "price": 4186.980012,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D6"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N147",
+   "pixel_x": 199164.0,
+   "pixel_y": 250.2,
+   "price": 4530.174836,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N148",
+   "pixel_x": 199164.0,
+   "pixel_y": 624.3,
+   "price": 3601.1648240000004,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N149",
+   "pixel_x": 199164.0,
+   "pixel_y": 506.2,
+   "price": 3894.4449160000004,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N150",
+   "pixel_x": 199164.0,
+   "pixel_y": 590.1,
+   "price": 3686.094368,
+   "time": "2026-12-29T00:15:00Z",
+   "lines": [
+    "V5",
+    "D13"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N151",
+   "pixel_x": 186140.0,
+   "pixel_y": 406.4,
+   "price": 4142.2802520000005,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N152",
+   "pixel_x": 186140.0,
+   "pixel_y": 468.8,
+   "price": 3987.321084,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N153",
+   "pixel_x": 186140.0,
+   "pixel_y": 591.3,
+   "price": 3683.1143840000004,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N154",
+   "pixel_x": 186140.0,
+   "pixel_y": 294.0,
+   "price": 4421.40542,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N155",
+   "pixel_x": 186140.0,
+   "pixel_y": 325.1,
+   "price": 4344.1741680000005,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N156",
+   "pixel_x": 186140.0,
+   "pixel_y": 549.6,
+   "price": 3786.6688280000003,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N157",
+   "pixel_x": 186140.0,
+   "pixel_y": 233.0,
+   "price": 4572.8879400000005,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N158",
+   "pixel_x": 186140.0,
+   "pixel_y": 284.5,
+   "price": 4444.99696,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N159",
+   "pixel_x": 186140.0,
+   "pixel_y": 581.4,
+   "price": 3707.6992520000003,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N160",
+   "pixel_x": 186140.0,
+   "pixel_y": 642.7,
+   "price": 3555.4717360000004,
+   "time": "2026-11-06T06:15:00Z",
+   "lines": [
+    "V8",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N161",
+   "pixel_x": 195936.0,
+   "pixel_y": 519.1,
+   "price": 3862.4100880000005,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N162",
+   "pixel_x": 195936.0,
+   "pixel_y": 355.8,
+   "price": 4267.936244,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N163",
+   "pixel_x": 195936.0,
+   "pixel_y": 568.9,
+   "price": 3738.7407520000006,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D3"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N164",
+   "pixel_x": 195936.0,
+   "pixel_y": 350.3,
+   "price": 4281.594504000001,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N165",
+   "pixel_x": 195936.0,
+   "pixel_y": 244.0,
+   "price": 4545.57142,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D5"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N166",
+   "pixel_x": 195936.0,
+   "pixel_y": 306.1,
+   "price": 4391.357248,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D6"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N167",
+   "pixel_x": 195936.0,
+   "pixel_y": 268.8,
+   "price": 4483.985084,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N168",
+   "pixel_x": 195936.0,
+   "pixel_y": 605.8,
+   "price": 3647.1062440000005,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N169",
+   "pixel_x": 195936.0,
+   "pixel_y": 524.8,
+   "price": 3848.255164,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N170",
+   "pixel_x": 195936.0,
+   "pixel_y": 631.5,
+   "price": 3583.28492,
+   "time": "2026-12-15T02:15:00Z",
+   "lines": [
+    "V9",
+    "D13"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N171",
+   "pixel_x": 172668.0,
+   "pixel_y": 251.4,
+   "price": 4527.1948520000005,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N172",
+   "pixel_x": 172668.0,
+   "pixel_y": 624.2,
+   "price": 3601.4131560000005,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N173",
+   "pixel_x": 172668.0,
+   "pixel_y": 308.9,
+   "price": 4384.403952000001,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N174",
+   "pixel_x": 172668.0,
+   "pixel_y": 216.5,
+   "price": 4613.86272,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N175",
+   "pixel_x": 172668.0,
+   "pixel_y": 402.6,
+   "price": 4151.716868,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N176",
+   "pixel_x": 172668.0,
+   "pixel_y": 472.4,
+   "price": 3978.3811320000004,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N177",
+   "pixel_x": 172668.0,
+   "pixel_y": 374.0,
+   "price": 4222.739820000001,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N178",
+   "pixel_x": 172668.0,
+   "pixel_y": 566.9,
+   "price": 3743.7073920000003,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N179",
+   "pixel_x": 172668.0,
+   "pixel_y": 659.2,
+   "price": 3514.496956,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N180",
+   "pixel_x": 172668.0,
+   "pixel_y": 501.3,
+   "price": 3906.6131840000003,
+   "time": "2026-09-16T14:15:00Z",
+   "lines": [
+    "V10",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N181",
+   "pixel_x": 171004.0,
+   "pixel_y": 232.3,
+   "price": 4574.626264,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N182",
+   "pixel_x": 171004.0,
+   "pixel_y": 643.4,
+   "price": 3553.7334120000005,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N183",
+   "pixel_x": 171004.0,
+   "pixel_y": 274.0,
+   "price": 4471.07182,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N184",
+   "pixel_x": 171004.0,
+   "pixel_y": 206.9,
+   "price": 4637.702592000001,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N185",
+   "pixel_x": 171004.0,
+   "pixel_y": 412.2,
+   "price": 4127.876996,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N186",
+   "pixel_x": 171004.0,
+   "pixel_y": 462.8,
+   "price": 4002.221004,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N187",
+   "pixel_x": 171004.0,
+   "pixel_y": 391.4,
+   "price": 4179.530052,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N188",
+   "pixel_x": 171004.0,
+   "pixel_y": 601.8,
+   "price": 3657.0395240000007,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N189",
+   "pixel_x": 171004.0,
+   "pixel_y": 668.8,
+   "price": 3490.6570840000004,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N190",
+   "pixel_x": 171004.0,
+   "pixel_y": 483.8,
+   "price": 3950.0712840000006,
+   "time": "2026-09-10T02:15:00Z",
+   "lines": [
+    "V11",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N191",
+   "pixel_x": 174812.0,
+   "pixel_y": 276.1,
+   "price": 4465.856848,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N192",
+   "pixel_x": 174812.0,
+   "pixel_y": 599.4,
+   "price": 3662.9994920000004,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N193",
+   "pixel_x": 174812.0,
+   "pixel_y": 353.8,
+   "price": 4272.902884,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N194",
+   "pixel_x": 174812.0,
+   "pixel_y": 228.8,
+   "price": 4583.317884,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N195",
+   "pixel_x": 174812.0,
+   "pixel_y": 390.3,
+   "price": 4182.2617040000005,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N196",
+   "pixel_x": 174812.0,
+   "pixel_y": 484.7,
+   "price": 3947.8362960000004,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N197",
+   "pixel_x": 174812.0,
+   "pixel_y": 522.0,
+   "price": 3855.2084600000003,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N198",
+   "pixel_x": 174812.0,
+   "pixel_y": 646.8,
+   "price": 3545.290124,
+   "time": "2026-09-24T10:15:00Z",
+   "lines": [
+    "V12",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N199",
+   "pixel_x": 182908.0,
+   "pixel_y": 369.2,
+   "price": 4234.659756,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N200",
+   "pixel_x": 182908.0,
+   "pixel_y": 506.0,
+   "price": 3894.9415800000006,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N201",
+   "pixel_x": 182908.0,
+   "pixel_y": 523.5,
+   "price": 3851.4834800000003,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N202",
+   "pixel_x": 182908.0,
+   "pixel_y": 275.4,
+   "price": 4467.595172,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N203",
+   "pixel_x": 182908.0,
+   "pixel_y": 343.7,
+   "price": 4297.984416,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N204",
+   "pixel_x": 182908.0,
+   "pixel_y": 531.1,
+   "price": 3832.610248,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N205",
+   "pixel_x": 182908.0,
+   "pixel_y": 266.8,
+   "price": 4488.9517240000005,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N206",
+   "pixel_x": 182908.0,
+   "pixel_y": 352.3,
+   "price": 4276.627864,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N207",
+   "pixel_x": 182908.0,
+   "pixel_y": 600.0,
+   "price": 3661.5095,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N208",
+   "pixel_x": 182908.0,
+   "pixel_y": 608.8,
+   "price": 3639.6562840000006,
+   "time": "2026-10-26T10:15:00Z",
+   "lines": [
+    "V14",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N209",
+   "pixel_x": 169668.0,
+   "pixel_y": 216.9,
+   "price": 4612.8693920000005,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N210",
+   "pixel_x": 169668.0,
+   "pixel_y": 658.8,
+   "price": 3515.4902840000004,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N211",
+   "pixel_x": 169668.0,
+   "pixel_y": 246.0,
+   "price": 4540.604780000001,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N212",
+   "pixel_x": 169668.0,
+   "pixel_y": 199.2,
+   "price": 4656.824156000001,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N213",
+   "pixel_x": 169668.0,
+   "pixel_y": 419.8,
+   "price": 4109.003764,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N214",
+   "pixel_x": 169668.0,
+   "pixel_y": 455.2,
+   "price": 4021.0942360000004,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N215",
+   "pixel_x": 169668.0,
+   "pixel_y": 405.4,
+   "price": 4144.763572000001,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N216",
+   "pixel_x": 169668.0,
+   "pixel_y": 629.8,
+   "price": 3587.5065640000003,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N217",
+   "pixel_x": 169668.0,
+   "pixel_y": 676.5,
+   "price": 3471.5355200000004,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N218",
+   "pixel_x": 169668.0,
+   "pixel_y": 469.8,
+   "price": 3984.8377640000003,
+   "time": "2026-09-04T08:15:00Z",
+   "lines": [
+    "V15",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N219",
+   "pixel_x": 168692.0,
+   "pixel_y": 205.7,
+   "price": 4640.682576,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N220",
+   "pixel_x": 168692.0,
+   "pixel_y": 670.0,
+   "price": 3487.6771000000003,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N221",
+   "pixel_x": 168692.0,
+   "pixel_y": 225.5,
+   "price": 4591.51284,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N222",
+   "pixel_x": 168692.0,
+   "pixel_y": 193.6,
+   "price": 4670.730748,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N223",
+   "pixel_x": 168692.0,
+   "pixel_y": 425.5,
+   "price": 4094.8488400000006,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N224",
+   "pixel_x": 168692.0,
+   "pixel_y": 449.6,
+   "price": 4035.000828,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N225",
+   "pixel_x": 168692.0,
+   "pixel_y": 415.6,
+   "price": 4119.4337080000005,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N226",
+   "pixel_x": 168692.0,
+   "pixel_y": 650.3,
+   "price": 3536.5985040000005,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N227",
+   "pixel_x": 168692.0,
+   "pixel_y": 682.1,
+   "price": 3457.628928,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N228",
+   "pixel_x": 168692.0,
+   "pixel_y": 459.5,
+   "price": 4010.4159600000003,
+   "time": "2026-09-01T16:15:00Z",
+   "lines": [
+    "V16",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N229",
+   "pixel_x": 167668.0,
+   "pixel_y": 193.9,
+   "price": 4669.9857520000005,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N230",
+   "pixel_x": 167668.0,
+   "pixel_y": 681.9,
+   "price": 3458.1255920000003,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N231",
+   "pixel_x": 167668.0,
+   "pixel_y": 204.0,
+   "price": 4644.90422,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N232",
+   "pixel_x": 167668.0,
+   "pixel_y": 187.7,
+   "price": 4685.382336000001,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N233",
+   "pixel_x": 167668.0,
+   "pixel_y": 431.3,
+   "price": 4080.445584,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N234",
+   "pixel_x": 167668.0,
+   "pixel_y": 443.7,
+   "price": 4049.6524160000004,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N235",
+   "pixel_x": 167668.0,
+   "pixel_y": 426.3,
+   "price": 4092.8621840000005,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N236",
+   "pixel_x": 167668.0,
+   "pixel_y": 671.7,
+   "price": 3483.455456,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N237",
+   "pixel_x": 167668.0,
+   "pixel_y": 688.0,
+   "price": 3442.9773400000004,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N238",
+   "pixel_x": 167668.0,
+   "pixel_y": 448.8,
+   "price": 4036.987484,
+   "time": "2026-08-27T22:15:00Z",
+   "lines": [
+    "V17",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N239",
+   "pixel_x": 176380.0,
+   "pixel_y": 294.1,
+   "price": 4421.157088,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N240",
+   "pixel_x": 176380.0,
+   "pixel_y": 581.4,
+   "price": 3707.6992520000003,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N241",
+   "pixel_x": 176380.0,
+   "pixel_y": 237.8,
+   "price": 4560.968004,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N242",
+   "pixel_x": 176380.0,
+   "pixel_y": 381.2,
+   "price": 4204.859916,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N243",
+   "pixel_x": 176380.0,
+   "pixel_y": 493.7,
+   "price": 3925.4864160000006,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N244",
+   "pixel_x": 176380.0,
+   "pixel_y": 335.1,
+   "price": 4319.340968,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N245",
+   "pixel_x": 176380.0,
+   "pixel_y": 489.1,
+   "price": 3936.909688,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N246",
+   "pixel_x": 176380.0,
+   "pixel_y": 637.7,
+   "price": 3567.888336,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N247",
+   "pixel_x": 176380.0,
+   "pixel_y": 540.2,
+   "price": 3810.012036,
+   "time": "2026-09-30T16:15:00Z",
+   "lines": [
+    "V18",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N248",
+   "pixel_x": 181244.0,
+   "pixel_y": 350.1,
+   "price": 4282.091168,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N249",
+   "pixel_x": 181244.0,
+   "pixel_y": 525.2,
+   "price": 3847.261836,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N250",
+   "pixel_x": 181244.0,
+   "pixel_y": 488.6,
+   "price": 3938.1513480000003,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D2"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N251",
+   "pixel_x": 181244.0,
+   "pixel_y": 265.8,
+   "price": 4491.435044,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N252",
+   "pixel_x": 181244.0,
+   "pixel_y": 284.2,
+   "price": 4445.741956,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D9"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N253",
+   "pixel_x": 181244.0,
+   "pixel_y": 387.2,
+   "price": 4189.9599960000005,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D10"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N254",
+   "pixel_x": 181244.0,
+   "pixel_y": 609.6,
+   "price": 3637.6696280000006,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N255",
+   "pixel_x": 181244.0,
+   "pixel_y": 591.3,
+   "price": 3683.1143840000004,
+   "time": "2026-10-19T22:15:00Z",
+   "lines": [
+    "V19",
+    "D12"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N256",
+   "pixel_x": 197136.0,
+   "pixel_y": 532.9,
+   "price": 3828.1402720000006,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N257",
+   "pixel_x": 197136.0,
+   "pixel_y": 341.9,
+   "price": 4302.454392000001,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N258",
+   "pixel_x": 197136.0,
+   "pixel_y": 538.2,
+   "price": 3814.978676,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D3"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N259",
+   "pixel_x": 197136.0,
+   "pixel_y": 357.2,
+   "price": 4264.459596000001,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N260",
+   "pixel_x": 197136.0,
+   "pixel_y": 259.4,
+   "price": 4507.328292,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D5"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N261",
+   "pixel_x": 197136.0,
+   "pixel_y": 336.7,
+   "price": 4315.367656,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D6"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N262",
+   "pixel_x": 197136.0,
+   "pixel_y": 612.7,
+   "price": 3629.9713360000005,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N263",
+   "pixel_x": 197136.0,
+   "pixel_y": 517.9,
+   "price": 3865.390072,
+   "time": "2026-12-18T08:15:00Z",
+   "lines": [
+    "V21",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N264",
+   "pixel_x": 194064.0,
+   "pixel_y": 497.6,
+   "price": 3915.8014680000006,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D0"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N265",
+   "pixel_x": 194064.0,
+   "pixel_y": 377.4,
+   "price": 4214.296532,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D1"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N266",
+   "pixel_x": 194064.0,
+   "pixel_y": 617.0,
+   "price": 3619.2930600000004,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D3"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N267",
+   "pixel_x": 194064.0,
+   "pixel_y": 339.5,
+   "price": 4308.414360000001,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D4"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N268",
+   "pixel_x": 194064.0,
+   "pixel_y": 220.1,
+   "price": 4604.922768,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D5"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N269",
+   "pixel_x": 194064.0,
+   "pixel_y": 258.4,
+   "price": 4509.811612,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D6"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N270",
+   "pixel_x": 194064.0,
+   "pixel_y": 279.5,
+   "price": 4457.41356,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D7"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N271",
+   "pixel_x": 194064.0,
+   "pixel_y": 595.1,
+   "price": 3673.6777680000005,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D8"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N272",
+   "pixel_x": 194064.0,
+   "pixel_y": 535.6,
+   "price": 3821.435308,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D11"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N273",
+   "pixel_x": 194064.0,
+   "pixel_y": 655.6,
+   "price": 3523.4369080000006,
+   "time": "2026-12-08T00:15:00Z",
+   "lines": [
+    "V22",
+    "D13"
+   ],
+   "kinds": [
+    "V",
+    "D"
+   ]
+  },
+  {
+   "id": "N274",
+   "pixel_x": 197276.2,
+   "pixel_y": 534.6,
+   "price": 3823.9186280000004,
+   "time": "2026-12-18T17:00:45Z",
+   "lines": [
+    "D0",
+    "D3"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N275",
+   "pixel_x": 181427.7,
+   "pixel_y": 352.2,
+   "price": 4276.876196,
+   "time": "2026-10-20T09:43:52.500000Z",
+   "lines": [
+    "D0",
+    "D7"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N276",
+   "pixel_x": 178246.0,
+   "pixel_y": 315.6,
+   "price": 4367.765708,
+   "time": "2026-10-07T17:52:30Z",
+   "lines": [
+    "D0",
+    "D9"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N277",
+   "pixel_x": 182385.5,
+   "pixel_y": 363.2,
+   "price": 4249.559676000001,
+   "time": "2026-10-23T00:35:37.500000Z",
+   "lines": [
+    "D0",
+    "D10"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N278",
+   "pixel_x": 196263.7,
+   "pixel_y": 522.9,
+   "price": 3852.9734720000006,
+   "time": "2026-12-15T23:43:52.500000Z",
+   "lines": [
+    "D0",
+    "D11"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N279",
+   "pixel_x": 182370.6,
+   "pixel_y": 512.2,
+   "price": 3879.5449960000005,
+   "time": "2026-10-22T23:39:45Z",
+   "lines": [
+    "D1",
+    "D2"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N280",
+   "pixel_x": 196252.7,
+   "pixel_y": 352.1,
+   "price": 4277.124528,
+   "time": "2026-12-15T23:02:37.500000Z",
+   "lines": [
+    "D1",
+    "D4"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N281",
+   "pixel_x": 197277.0,
+   "pixel_y": 340.3,
+   "price": 4306.427704000001,
+   "time": "2026-12-18T17:03:45Z",
+   "lines": [
+    "D1",
+    "D6"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N282",
+   "pixel_x": 181458.3,
+   "pixel_y": 522.8,
+   "price": 3853.2218040000007,
+   "time": "2026-10-20T11:38:37.500000Z",
+   "lines": [
+    "D1",
+    "D8"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N283",
+   "pixel_x": 178246.4,
+   "pixel_y": 559.8,
+   "price": 3761.3389640000005,
+   "time": "2026-10-07T17:54:00Z",
+   "lines": [
+    "D1",
+    "D12"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N284",
+   "pixel_x": 176176.9,
+   "pixel_y": 382.4,
+   "price": 4201.879932000001,
+   "time": "2026-09-30T03:33:22.500000Z",
+   "lines": [
+    "D2",
+    "D7"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N285",
+   "pixel_x": 183405.4,
+   "pixel_y": 533.9,
+   "price": 3825.6569520000003,
+   "time": "2026-10-27T18:20:15Z",
+   "lines": [
+    "D2",
+    "D8"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N286",
+   "pixel_x": 174740.5,
+   "pixel_y": 352.3,
+   "price": 4276.627864,
+   "time": "2026-09-24T05:46:52.500000Z",
+   "lines": [
+    "D2",
+    "D9"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N287",
+   "pixel_x": 178823.7,
+   "pixel_y": 437.9,
+   "price": 4064.0556720000004,
+   "time": "2026-10-09T07:58:52.500000Z",
+   "lines": [
+    "D2",
+    "D10"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N288",
+   "pixel_x": 185769.9,
+   "pixel_y": 583.5,
+   "price": 3702.4842800000006,
+   "time": "2026-11-05T06:07:07.500000Z",
+   "lines": [
+    "D2",
+    "D11"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N289",
+   "pixel_x": 194761.8,
+   "pixel_y": 599.1,
+   "price": 3663.7444880000003,
+   "time": "2026-12-09T20:51:45Z",
+   "lines": [
+    "D3",
+    "D8"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N290",
+   "pixel_x": 198156.3,
+   "pixel_y": 512.0,
+   "price": 3880.0416600000003,
+   "time": "2026-12-23T03:01:07.500000Z",
+   "lines": [
+    "D3",
+    "D11"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N291",
+   "pixel_x": 198173.5,
+   "pixel_y": 363.1,
+   "price": 4249.808008,
+   "time": "2026-12-23T04:05:37.500000Z",
+   "lines": [
+    "D4",
+    "D6"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N292",
+   "pixel_x": 188849.5,
+   "pixel_y": 309.5,
+   "price": 4382.91396,
+   "time": "2026-11-17T14:35:37.500000Z",
+   "lines": [
+    "D4",
+    "D7"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N293",
+   "pixel_x": 182380.3,
+   "pixel_y": 272.3,
+   "price": 4475.293464,
+   "time": "2026-10-23T00:16:07.500000Z",
+   "lines": [
+    "D4",
+    "D9"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N294",
+   "pixel_x": 185787.4,
+   "pixel_y": 291.9,
+   "price": 4426.620392000001,
+   "time": "2026-11-05T07:12:45Z",
+   "lines": [
+    "D4",
+    "D10"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N295",
+   "pixel_x": 197270.4,
+   "pixel_y": 261.1,
+   "price": 4503.106648,
+   "time": "2026-12-18T16:39:00Z",
+   "lines": [
+    "D5",
+    "D7"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N296",
+   "pixel_x": 194741.8,
+   "pixel_y": 275.6,
+   "price": 4467.098508,
+   "time": "2026-12-09T19:36:45Z",
+   "lines": [
+    "D6",
+    "D7"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N297",
+   "pixel_x": 166604.1,
+   "pixel_y": 437.5,
+   "price": 4065.049,
+   "time": "2026-08-25T00:45:22.500000Z",
+   "lines": [
+    "D7",
+    "D9"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N298",
+   "pixel_x": 183472.1,
+   "pixel_y": 340.5,
+   "price": 4305.93104,
+   "time": "2026-10-27T23:30:22.500000Z",
+   "lines": [
+    "D7",
+    "D10"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N299",
+   "pixel_x": 176210.2,
+   "pixel_y": 492.7,
+   "price": 3927.969736,
+   "time": "2026-09-30T05:38:15Z",
+   "lines": [
+    "D8",
+    "D10"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N300",
+   "pixel_x": 188898.5,
+   "pixel_y": 565.4,
+   "price": 3747.432372,
+   "time": "2026-11-17T17:39:22.500000Z",
+   "lines": [
+    "D8",
+    "D11"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N301",
+   "pixel_x": 197322.1,
+   "pixel_y": 613.7,
+   "price": 3627.4880160000002,
+   "time": "2026-12-18T19:52:52.500000Z",
+   "lines": [
+    "D8",
+    "D13"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N302",
+   "pixel_x": 174755.0,
+   "pixel_y": 523.2,
+   "price": 3852.2284760000002,
+   "time": "2026-09-24T06:41:15Z",
+   "lines": [
+    "D10",
+    "D12"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  },
+  {
+   "id": "N303",
+   "pixel_x": 182372.0,
+   "pixel_y": 603.1,
+   "price": 3653.811208,
+   "time": "2026-10-22T23:45:00Z",
+   "lines": [
+    "D11",
+    "D12"
+   ],
+   "kinds": [
+    "D",
+    "D"
+   ]
+  }
+ ]
+}

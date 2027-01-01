@@ -50,6 +50,8 @@ from VisionMap.python.heur_gates import (  # noqa: E402
     OTE_MAX_RETR,
     OTE_MIN_LEG_ATR,
     OTE_MIN_RETR,
+    TOP_DOWN_FAST,
+    TOP_DOWN_SLOW,
     build_gate_contexts,
 )
 from VisionMap.python.market_data import atr as atr_series  # noqa: E402
@@ -133,6 +135,8 @@ def render_report(gate: str, base, gated, verdict: str, reasons: list[str],
         lines.insert(3, f"> Parametros ote: {meta['ote']}")
     if meta.get("rsi_div") is not None:
         lines.insert(3, f"> Parametros rsi_div: {meta['rsi_div']}")
+    if meta.get("top_down") is not None:
+        lines.insert(3, f"> Parametros top_down: {meta['top_down']}")
     return "\n".join(lines) + "\n"
 
 
@@ -217,6 +221,13 @@ def main(argv=None) -> int:
                     help="gate rsi_div: janela de idade do par em barras "
                          "M15 (default D27 = so o par mais recente; "
                          "grade D48 usa 48/96/192)")
+    ap.add_argument("--top-down-fast", type=int, default=TOP_DOWN_FAST,
+                    help="gate top_down: SMA rapida do viés D1 em dias "
+                         f"(default D58 {TOP_DOWN_FAST})")
+    ap.add_argument("--top-down-slow", type=int, default=TOP_DOWN_SLOW,
+                    help="gate top_down: SMA lenta do viés D1 em dias "
+                         f"(default D58 {TOP_DOWN_SLOW}; grade so se "
+                         "INCONCLUSIVO)")
     ap.add_argument("--wyckoff-flat", type=float, default=None,
                     help="gate wyckoff_*: slope flat |slope|<=mult*ATR "
                          f"(default {SLOPE_FLAT_ATR_MULT}; diagnostico "
@@ -287,6 +298,17 @@ def main(argv=None) -> int:
             ap.error("--rsi-age só faz sentido com --gate ... rsi_div")
         if args.rsi_age < 2:
             ap.error("--rsi-age deve ser >= 2 barras (p2 <= i-2; D48)")
+    # SMAs do viés D1 do `top_down` (D58): default 10/30 dias; grade so
+    # se o default for INCONCLUSIVO (mesma regra da grade D48/D45).
+    if ("top_down" not in gates
+            and (args.top_down_fast != TOP_DOWN_FAST
+                 or args.top_down_slow != TOP_DOWN_SLOW)):
+        ap.error("--top-down-fast/--top-down-slow só faz sentido com "
+                 "--gate ... top_down")
+    if args.top_down_fast < 1 or args.top_down_slow < 2:
+        ap.error("--top-down-fast/--top-down-slow deve ser >= 1 / >= 2")
+    if args.top_down_fast >= args.top_down_slow:
+        ap.error("--top-down-fast deve ser menor que --top-down-slow")
     # thresholds do detector Wyckoff (diagnostico 2026-12-23, grade
     # pre-registrada em dica.txt antes dos runs): default = constantes.
     wyckoff_params = (args.wyckoff_flat, args.wyckoff_tol,
@@ -367,6 +389,8 @@ def main(argv=None) -> int:
                                    ote_max_retr=ote_max_retr,
                                    ote_min_leg_atr=ote_min_leg,
                                    rsi_age_bars=args.rsi_age,
+                                   top_down_fast=args.top_down_fast,
+                                   top_down_slow=args.top_down_slow,
                                    wyckoff_min_touches=wyckoff_min_touches,
                                    wyckoff_range_atr=wyckoff_range_atr,
                                    wyckoff_flat_atr=wyckoff_flat_atr,
@@ -403,6 +427,9 @@ def main(argv=None) -> int:
     if "rsi_div" in gates and args.rsi_age is not None:
         meta["rsi_div"] = (f"age={args.rsi_age} barras (D48) | "
                            "default = so o par mais recente (D27)")
+    if "top_down" in gates:
+        meta["top_down"] = (f"fast={args.top_down_fast}d slow="
+                            f"{args.top_down_slow}d bias D1 (D58)")
     if any(g.startswith("wyckoff_") for g in gates):
         meta["wyckoff"] = (f"flat={wyckoff_flat_atr} tol={wyckoff_tol_atr} "
                            f"min_touches={wyckoff_min_touches} "

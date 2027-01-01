@@ -335,3 +335,60 @@ def test_future_m5_spike_does_not_change_ltf_gate():
                     f"gate ltf mudou na barra {i} (d={d}, level={lv})"
                 checked += 1
     assert checked > 0
+
+
+def _make_m15_trend(days=40, seed=5) -> pd.DataFrame:
+    """M15 em alta clara (viés D1 = +1) p/ o gate `top_down` (D58)."""
+    rng = np.random.default_rng(seed)
+    n = days * 96
+    close = (3600.0 + 0.3 * np.arange(n)
+             + np.cumsum(rng.normal(0.0, 0.4, n)))
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    high = np.maximum(open_, close) + rng.uniform(0.5, 2.0, n)
+    low = np.minimum(open_, close) - rng.uniform(0.5, 2.0, n)
+    idx = pd.date_range("2026-06-01", periods=n, freq="15min")
+    return pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close,
+         "volume": rng.integers(800, 4000, n).astype(float)},
+        index=idx,
+    )
+
+
+def test_future_spike_does_not_change_top_down_gate():
+    """D58 (`top_down`): spike futuro não muda o gate (viés D1 causal).
+
+    O dia da anomalia só fica disponível no fecho da virada (D+1
+    00:00, paridade `_map_h1_bias`); para i <= I_REF o mapeamento usa
+    só dias FECHADOS <= fecho da barra i, então o veredito não muda em
+    nenhuma barra até I_REF. O spike é real (não-vazio): a partir do
+    dia seguinte ao da anomalia o ATR D1 estoura e o viés vira 0
+    (dead-zone) no frame alterado — só no FUTURO.
+    """
+    from VisionMap.python.heur_gates import build_gate_contexts
+    from VisionMap.python.market_data import atr as atr_series
+
+    m15 = _make_m15_trend()                 # 40 dias, alta
+    i_ref = 33 * 96 + 10                    # dia 33 (viés ativo, slow=30)
+    spike_bar = 36 * 96                     # dia 36 (5 dias depois de i_ref)
+    spiked = m15.copy()
+    sl = slice(spike_bar, spike_bar + 3)
+    for col in ("high", "low", "close"):
+        spiked.iloc[sl, spiked.columns.get_loc(col)] *= 100.0
+    atr_a = atr_series(m15, 14).to_numpy(float)
+    atr_b = atr_series(spiked, 14).to_numpy(float)
+    ga = build_gate_contexts(m15, atr_a, ("top_down",))["top_down"]
+    gb = build_gate_contexts(spiked, atr_b, ("top_down",))["top_down"]
+    assert ga.bias[i_ref] == 1              # alta -> viés bull (não-vazio)
+    checked = 0
+    for i in range(0, i_ref + 1):
+        for d in (1, -1, 0):
+            assert ga.ok(i, d) == gb.ok(i, d), \
+                f"gate top_down mudou na barra {i} (d={d})"
+            checked += 1
+    assert checked > 0
+    # o spike PROPAGA no futuro (prova que a perturbação é real):
+    # dia 37+ usa o dia 36 (ATR D1 estourado -> neutro) só no alterado
+    future = 37 * 96 + 5
+    assert ga.bias[future] == 1
+    assert gb.bias[future] == 0

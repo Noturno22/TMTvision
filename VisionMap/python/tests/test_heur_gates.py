@@ -22,6 +22,8 @@ from VisionMap.python.heur_gates import (
     DEFAULT_HEUR_GATES,
     DIAG_REJECT_MIN,
     GATES,
+    TOP_DOWN_FAST,
+    TOP_DOWN_SLOW,
     DiagAngleCtx,
     DiagRejectCtx,
     LiqSweepCtx,
@@ -31,6 +33,7 @@ from VisionMap.python.heur_gates import (
     OteCtx,
     RsiDivCtx,
     SrStrengthCtx,
+    TopDownCtx,
     apply_gates,
     build_gate_contexts,
     find_sweep_events,
@@ -1389,3 +1392,142 @@ def test_integration_diag_reject_subset():
                                     gates=("diag_reject",),
                                     gate_ctxs=ctxs_half)
     assert _keys(gated_half) == _keys(pured)[:half]
+
+
+#-- gate top_down (D58: viés D1 causal) ---------------------------------------
+def _top_down_frame(days=60, trend=1.0, crash_last_day=False):
+    """m15 sintético com `days` dias; close com inclinacao `trend`/barra.
+
+    trend>0 = alta (viés D1 bull), trend<0 = baixa (bear), 0 = plano
+    (neutro). crash_last_day: ultimo dia desaba (volta o ganho do dia
+    e mais) p/ testar que o dia so entra depois do fecho.
+    """
+    n = days * 96
+    t = np.arange(n, dtype=float)
+    close = 100.0 + trend * 0.01 * t
+    if crash_last_day:
+        last = float(close[-97])
+        close[-96:] = last - 5.0 * np.arange(1, 97)
+    open_ = np.roll(close, 1)
+    open_[0] = close[0]
+    high = np.maximum(open_, close) + 1.5
+    low = np.minimum(open_, close) - 1.5
+    idx = pd.date_range("2026-01-01", periods=n, freq="15min")
+    return pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close,
+         "volume": np.full(n, 100.0)},
+        index=idx,
+    )
+
+
+def _td_ctx(m15, fast=TOP_DOWN_FAST, slow=TOP_DOWN_SLOW) -> TopDownCtx:
+    return TopDownCtx(m15, fast=fast, slow=slow)
+
+
+def test_top_down_bull_bias_passes_long_blocks_short():
+    m15 = _top_down_frame(days=60, trend=1.0)
+    ctx = _td_ctx(m15)
+    last = len(m15) - 1
+    assert ctx.bias[last] == 1              # alta -> viés D1 bull
+    assert ctx.ok(last, +1) is True         # alinhado passa
+    assert ctx.ok(last, -1) is False        # contra-tendência bloqueada
+    assert ctx.ok(last, 0) is False         # direção inválida
+
+
+def test_top_down_bear_bias_mirrors():
+    m15 = _top_down_frame(days=60, trend=-1.0)
+    ctx = _td_ctx(m15)
+    last = len(m15) - 1
+    assert ctx.bias[last] == -1
+    assert ctx.ok(last, -1) is True
+    assert ctx.ok(last, +1) is False
+
+
+def test_top_down_neutral_flat_blocks_both_sides():
+    m15 = _top_down_frame(days=60, trend=0.0)
+    ctx = _td_ctx(m15)
+    last = len(m15) - 1
+    assert ctx.bias[last] == 0              # dead-zone D1 = neutro
+    assert ctx.ok(last, +1) is False
+    assert ctx.ok(last, -1) is False
+
+
+def test_top_down_insufficient_history_blocks():
+    m15 = _top_down_frame(days=20)          # 20 dias < slow=30
+    ctx = _td_ctx(m15)
+    assert (ctx.bias == 0).all()            # sem história D1 -> fechado
+    assert ctx.ok(len(m15) - 1, +1) is False
+    assert ctx.ok(len(m15) - 1, -1) is False
+
+
+def test_top_down_truncation_invariance_causal():
+    """Veredito em i nao muda se cortar o frame em i (só dias fechados)."""
+    m15 = _top_down_frame(days=45)
+    full = _td_ctx(m15)
+    assert (full.bias != 0).any()           # cenário não-vazio
+    for i in (500, 1500, 2500, len(m15) - 1):
+        trunc = TopDownCtx(m15.iloc[: i + 1])
+        assert trunc.bias[-1] == full.bias[i], i
+        for d in (1, -1, 0):
+            assert trunc.ok(i, d) == full.ok(i, d), (i, d)
+
+
+def test_top_down_crash_day_only_visible_after_its_close():
+    """Dia crashado só entra no viés a partir do fecho da virada (D+1)."""
+    m15 = _top_down_frame(days=45, trend=1.0, crash_last_day=True)
+    ctx = _td_ctx(m15)
+    n = len(m15)
+    # durante TODO o ultimo dia o viés é o de ONTEM (fechado) = alta
+    assert (ctx.bias[-96:-1] == 1).all()
+    # a última barra (fecha 00:00 de D+1) já vê o dia crashado: NÃO alta
+    assert ctx.bias[-1] != 1
+    assert ctx.ok(n - 2, +1) is True         # durante o dia: LONG passa
+    assert ctx.ok(n - 2, -1) is False
+    assert ctx.ok(n - 1, +1) is False        # após o fecho: contra cortada
+    # estrutural: barras do mesmo dia compartilham o mesmo viés fechado
+    day = ctx.bias[-192:-96]
+    assert (day == day[0]).all()
+
+
+def test_top_down_rejects_bad_direction_and_index():
+    ctx = _td_ctx(_top_down_frame(days=40))
+    assert ctx.ok(100, 0) is False
+    assert ctx.ok(-1, +1) is False
+    assert ctx.ok(ctx.n, +1) is False        # n = 3840
+
+
+def test_top_down_factory_and_registry():
+    m15 = _top_down_frame(days=40)
+    atr = atr_series(m15, 14).to_numpy(float)
+    ctxs = build_gate_contexts(m15, atr, ("top_down",))   # sem builder/m5
+    assert isinstance(ctxs["top_down"], TopDownCtx)
+    assert "top_down" in GATES
+    # defaults D58 expostos p/ o sweep (10/30 dias)
+    assert (ctxs["top_down"].fast, ctxs["top_down"].slow) == (10, 30)
+    assert (TOP_DOWN_FAST, TOP_DOWN_SLOW) == (10, 30)
+    ctxs2 = build_gate_contexts(m15, atr, ("top_down",),
+                                top_down_fast=5, top_down_slow=20)
+    assert (ctxs2["top_down"].fast, ctxs2["top_down"].slow) == (5, 20)
+    # apply_gates com viés bull: só LONG passa
+    last = len(m15) - 1
+    assert apply_gates(("top_down",), ctxs, last, +1) is True
+    assert apply_gates(("top_down",), ctxs, last, -1) is False
+
+
+def test_integration_top_down_subset():
+    m15, source, atr, builder = _r1_setup()
+    pure = gen_mode_heuristic(m15, source, atr, builder)
+    assert len(pure) > 0
+    # default D58 (slow=30): 960 barras = 10 dias < 30 -> viés 0 -> tudo
+    ctxs = build_gate_contexts(m15, atr, ("top_down",))
+    gated = gen_mode_heuristic(m15, source, atr, builder,
+                               gates=("top_down",), gate_ctxs=ctxs)
+    assert set(_keys(gated)) <= set(_keys(pure))
+    assert gated == []
+    # grade curta (2/5): 10 dias >= 5 -> viés definido, subconjunto
+    ctxs_fast = build_gate_contexts(m15, atr, ("top_down",),
+                                    top_down_fast=2, top_down_slow=5)
+    gated_f = gen_mode_heuristic(m15, source, atr, builder,
+                                 gates=("top_down",), gate_ctxs=ctxs_fast)
+    assert set(_keys(gated_f)) <= set(_keys(pure))
+    assert len(gated_f) <= len(pure)

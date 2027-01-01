@@ -26,6 +26,10 @@ D15 (DECISIONS.md): tudo vendorado aqui — zero import de
   (modo C `backtest_compare._model_candidates`) e **injetado** como mapa
   `{(barra, zone_id): p}` (D15 — nunca importar modelo/backtest aqui);
   veredito só via sweep D24
+- top_down (D58): sem port externo — viés D1 =
+  `market_data.bias_direction` sobre o D1 resample do próprio M15,
+  mapeado por fecho diário (espelho `_map_h1_bias`); definição mínima
+  D58, veredito só via sweep D24
 - contrato: `PythonAI/tests/test_structure.py`, `test_confluence.py`
 
 `liq_sweep` (gate mestre): wick BEYOND o pivô + fecho de volta para
@@ -41,7 +45,7 @@ import numpy as np
 import pandas as pd
 
 from VisionMap.python.labels import TOL_ATR_MULT
-from VisionMap.python.market_data import ema
+from VisionMap.python.market_data import bias_direction, ema
 
 PIVOT_K = 2             # pivô fractal 2-2 (paridade FeatureBuilder.swing_*)
 LIQ_WINDOW_BARS = 3     # evento nas últimas N barras M15 (45 min; calibrável 2–6)
@@ -70,6 +74,9 @@ ANGLE_MIN_DEG = 30.0        # corte monotônico do estudo: <30° = 73% da
 # diag_reject (DECISIONS.md D42 — definição mínima; veredito só via sweep D24)
 DIAG_REJECT_MIN = 0.5       # default do classificador (grade 0.5/0.65/0.8;
                             # 0.80 = limiar validado OOS, InpAIScoreMin)
+# top_down (DECISIONS.md D58 — definição mínima; veredito só via sweep D24)
+TOP_DOWN_FAST = 10          # dias — SMA rápida do viés D1 (calibrável)
+TOP_DOWN_SLOW = 30          # dias — SMA lenta do viés D1 (calibrável)
 
 
 def pivots_2_2(highs: np.ndarray, lows: np.ndarray
@@ -813,6 +820,77 @@ def _gate_diag_reject(ctx: DiagRejectCtx, i: int, direction: int,
     return ctx.ok(i, direction, zone, level)
 
 
+class TopDownCtx:
+    """Gate `top_down` (D58): direção precisa alinhar com o viés D1.
+
+    Definição mínima (candidato; veredito só via sweep D24): viés
+    diário = `bias_direction` (dead-zones do repo) sobre o D1 resample
+    do próprio M15 (open first / high max / low min / close last; dias
+    vazios dropados). Mapeamento por FECHO diário espelhando
+    `_map_h1_bias`: o dia D só entra a partir do fecho da 1a M15 de
+    D+1 (D+1 00:00) — barra M15 i usa o último dia FECHADO <= fecho de
+    i (a M15 que fecha exatamente no fecho do dia vê o próprio dia
+    fechado: causal, mesma paridade do H1). Neutro (dead-zones), ATR<=0
+    ou história insuficiente (< slow barras D1) = 0 = gate FECHADO nos
+    DOIS lados (precedente D28 "neutro não passa" / D29 "sem dado =
+    fechado"). `zone`/`level` ignorados (propriedade de mercado, como
+    `liq_sweep`/`ma_cross`). Pré-computa o mapeamento 1× por run —
+    NUNCA por barra.
+    """
+
+    def __init__(self, m15: pd.DataFrame, *,
+                 fast: int = TOP_DOWN_FAST,
+                 slow: int = TOP_DOWN_SLOW):
+        self.fast = int(fast)
+        self.slow = int(slow)
+        self.n = len(m15)
+        self.bias = np.zeros(self.n, dtype=np.int64)
+        if self.n == 0:
+            return
+        d1 = (
+            m15.resample("D")
+            .agg({"open": "first", "high": "max",
+                  "low": "min", "close": "last"})
+            .dropna(subset=["close"])
+        )
+        if len(d1) < self.slow:
+            return                      # sem história D1 -> 0 (fechado)
+        direction = bias_direction(d1, fast=self.fast, slow=self.slow)
+        # dia D fecha no fecho da 1a M15 de D+1 (paridade _map_h1_bias)
+        closed = pd.Series(
+            direction.to_numpy(),
+            index=d1.index + pd.Timedelta(days=1),
+        ).sort_index()
+        step = m15.index.to_series().diff().dropna()
+        bar_min = int(step.median().total_seconds() // 60) if len(step) else 15
+        m15_close = m15.index + pd.Timedelta(minutes=bar_min or 15)
+        mapped = (
+            closed.reindex(closed.index.union(m15_close))
+            .sort_index()
+            .ffill()
+            .reindex(m15_close)
+        )
+        self.bias[(mapped == "bull").to_numpy()] = 1
+        self.bias[(mapped == "bear").to_numpy()] = -1
+
+    def ok(self, i: int, direction: int, zone=None, level=None) -> bool:
+        """True se o viés D1 fechado até o fecho da barra i = `direction`.
+
+        - neutro/sem dado (bias 0) fecha os DOIS lados;
+        - `direction=0` ou i fora de faixa → fechado.
+        """
+        if direction not in (1, -1):
+            return False
+        if not (0 <= i < self.n):
+            return False
+        return int(self.bias[i]) == direction
+
+
+def _gate_top_down(ctx: TopDownCtx, i: int, direction: int,
+                   zone, level) -> bool:
+    return ctx.ok(i, direction, zone, level)
+
+
 from VisionMap.python.wyckoff import (  # defaults do detector (calibracao)
     RANGE_ATR_MULT,
     SLOPE_FLAT_ATR_MULT,
@@ -831,6 +909,7 @@ GATES: dict = {
     "ltf": _gate_ltf,
     "diag_angle": _gate_diag_angle,
     "diag_reject": _gate_diag_reject,
+    "top_down": _gate_top_down,
     **WYCKOFF_GATES,
 }
 
@@ -854,7 +933,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
                         ote_min_retr: float = OTE_MIN_RETR,
                         ote_max_retr: float = OTE_MAX_RETR,
                         ote_min_leg_atr: float = OTE_MIN_LEG_ATR,
-                        rsi_age_bars: int | None = None,
+                         rsi_age_bars: int | None = None,
+                         top_down_fast: int = TOP_DOWN_FAST,
+                         top_down_slow: int = TOP_DOWN_SLOW,
                          wyckoff_min_touches: int = 2,
                          wyckoff_range_atr: float = RANGE_ATR_MULT,
                          wyckoff_flat_atr: float = SLOPE_FLAT_ATR_MULT,
@@ -881,6 +962,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
     `rsi_age_bars`: janela de idade do par do gate `rsi_div` (D27 default
     None = só o par mais recente; grade de calibração pré-registrada em
     D48 = 48/96/192 barras — só o sweep usa).
+    `top_down_fast`/`top_down_slow`: SMAs em dias do viés D1 do gate
+    `top_down` (D58 default 10/30; só o sweep usa a grade se o default
+    for INCONCLUSIVO).
     `wyckoff_min_touches`/`wyckoff_range_atr`/`wyckoff_flat_atr`/
     `wyckoff_tol_atr`: thresholds do detector Wyckoff (defaults = constantes
     de `wyckoff.py`; diagnóstico 2026-12-23 mostrou default nunca confirma
@@ -921,6 +1005,9 @@ def build_gate_contexts(m15: pd.DataFrame, atr: np.ndarray,
             ctxs[name] = LtfCtx(m15, m5, atr)
         elif name == "diag_angle":
             ctxs[name] = DiagAngleCtx(diag_angle_min, diag_exclude)
+        elif name == "top_down":
+            ctxs[name] = TopDownCtx(m15, fast=top_down_fast,
+                                    slow=top_down_slow)
         elif name == "diag_reject":
             if diag_reject_scores is None:
                 raise ValueError(

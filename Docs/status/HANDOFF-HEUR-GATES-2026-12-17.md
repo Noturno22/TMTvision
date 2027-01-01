@@ -285,3 +285,30 @@ Docs/status/  (relatórios de keep/drop por gate)
 | `SWING_K=2`, `TOUCH_WINDOW=200` | `feature_builder.py:40-42` |
 | Pivô 2-2, `DETECT_BARS=40`, janela sweep 15min M5 (×3 → 45min M15) | `structure.py:4-5`, `SweepDetector.mqh:20-22`, `RobotConfig.mqh:51` |
 | Spread de teste: **0.20** | decisão deste plano |
+| `TOP_DOWN_FAST=10`, `TOP_DOWN_SLOW=30` (dias D1) | `heur_gates.py` (D58) |
+
+## 11. Gate candidato 8 — `top_down` (2026-12-31) — **DROP**
+
+8. ~~Candidato `top_down` (viés D1 top-down)~~ ✅ encerrado 2026-12-31 —
+   ciclo completo do protocolo: **análise §4.1 em `dica.txt` ANTES do
+   código** → definição congelada em **D58** (D57 reservado p/ sessão
+   TV MAPAS) → `TopDownCtx`/`GATES`/factory + args `--top-down-fast/
+   --top-down-slow` no `sweep_gates` → 10 testes novos (9 unitários +
+   1 no-lookahead M15-futuro) → suíte alvo **100 passed**, completa
+   **518 passed** (excluindo `test_tv_drawings_to_zonemap.py` = WIP TV)
+   → 2 sweeps (`spread 0.20`, M15 canônico 33691 barras) → veredito
+   **DROP** registrado em **D59**.
+   - **Sweep 1 isolado** (`--gate top_down`): baseline n=209/PF 1.14/
+     netR 19.46 → com gate n=137/PF 1.03/netR **2.72** → DROP
+     (n≥50 = conclusivo). Relatório
+     `SWEEP-GATES-top_down-20261231.md`.
+   - **Sweep 2 combo** (`--gate ma_cross,ltf,top_down`): n=53/PF 0.84/
+     netR **−6.68** → DROP (pior que `ma_cross,ltf` sózinho). Relatório
+     `SWEEP-GATES-ma_cross_ltf_top_down-20261231.md`.
+   - Evidência contra a hipótese da Cort 1 (10/11 trades contra o bias):
+     no horizonte causal de 17 meses o filtro derruba PF e netR — o
+     alinhamento sozinho não é filtro de qualidade (mesma leitura do
+     D51). **`DEFAULT_HEUR_GATES` (`ma_cross,ltf`) intacto.**
+   - Código fica registrado (gate opt-in via `--gate top_down`) para
+     futuras calibrações de grade (fast/slow) caso o usuário queira
+     retomar; `n<50` em variações = INCONCLUSIVO, não DROP automático.

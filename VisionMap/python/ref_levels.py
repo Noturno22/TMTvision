@@ -70,6 +70,23 @@ Ground truth da Fase 0 (gate D2/D10):
   2.405056 px/bar M15) + `ROI_OVERRIDES` (0,0,1264,675). Convenção do
   rodapé = centro do TEXTO (centro-caixa dá resid 1.7px); blue2
   25/12 06:30 (pill da hora atual) fora do índice do CSV = excluída.
+- Cort 1 (2026-12-30, teste IA diagonais+horizontais em USD): mapa
+  `magic/Bigmap2030/Cort 1.png` (1287x546, XAUUSD 1D OANDA, janela
+  04/12/2023 → ~fev/2025) — `REF_LEVELS_CORT1` (4 caixas pretas do
+  eixo de preço 2610.291/2587.495/2275.070/2010.558; y = centro das
+  linhas 122/134/299/440, lstsq y→preço a=-1.886711 b=2840.1730,
+  resíduo máx 0.52px; nas 2 caixas isoladas o centro da caixa dá
+  0.06px) e `TIME_ANCHORS_CORT1` (4 caixas pretas do rodapé —
+  "Mon 04 Dec '23"/"Mon 22 Apr '24"/"Tue 18 Jun '24"/"Tue 31 Dec '24",
+  centros x=64.5/431.0/587.0/1112.5; as 4 verticais desenhadas batem
+  com elas em ≤1.5px). O eixo é tempo de BARRAS (dias úteis, fds
+  comprimido): fit x↔dias úteis resid máx 1.26px vs 4.28px no
+  relógio de parede — overlay/touch usam `fit_x_by_bar` com o dataset
+  M15 cobrindo a janela (calendário só como fallback). `ROI_OVERRIDES`
+  (0,0,1227,514): detect_chart_roi devolve x1=1110 (para na vertical
+  de 31/12) e corta o eixo de preço (caixas em x≥1229), as linhas h
+  (que terminam em x=1227) e as diagonais; y1=514 antes das caixas de
+  data (y≥517). Needle "cort 1" único (varredura 2026-12-30).
 - `map_calibration(path)` devolve `(ref_levels, time_anchors)` por mapa;
   default = mapa principal.
 """
@@ -343,6 +360,17 @@ REF_LEVELS_MINMAP_M15_BIG = [
     3582.963, 3580.030, 3577.218, 3567.613,
 ]
 
+# Cort 1 (`magic/Bigmap2030/Cort 1.png`, 1287x546): 4 caixas pretas do
+# eixo de preço (medição 2026-12-30; rótulos conferidos nos recortes).
+# y = centro da linha desenhada (122/134/299/440; a 2587.495 é
+# tracejada, ocupa só a linha y=134): lstsq y→preço a=-1.886711
+# b=2840.1730, resíduo máx 0.52px (centro das caixas isoladas 300.0/
+# 440.5 dá 0.06px). FORA: rótulos cinza do eixo (2750.000/2550.000/…)
+# que não têm linha desenhada.
+REF_LEVELS_CORT1 = [
+    2610.291, 2587.495, 2275.070, 2010.558,
+]
+
 # Minmap M15 grande: 6 rótulos SÓLIDOS do rodapé, tick = centro do TEXTO
 # (convenção centro-caixa dá resid máx 1.718px; centro-texto = 0.266px).
 # Todos caem em índice de barra INTEIRO (1886/1929/1972/2057/2149/2249)
@@ -360,6 +388,20 @@ TIME_ANCHORS_MINMAP_M15_BIG = [
     (629.0, "2026-12-22T13:00:00+00:00"),
     (850.0, "2026-12-23T13:00:00+00:00"),
     (1091.0, "2026-12-24T15:00:00+00:00"),
+]
+
+# Cort 1: 4 caixas pretas do eixo de datas (centro da caixa = tick;
+# medição 2026-12-30, literais conferidos nos recortes). As 4 verticais
+# desenhadas (x=64/431 tracejada/586/1112) batem com os ticks em
+# ≤1.5px. O eixo é tempo de BARRAS (dias úteis; fds ausentes): fit
+# x↔dias úteis (feriados US) resid máx 1.26px; fit no relógio de
+# parede dá 4.28px (04/12→22/04) — usar fit_x_by_bar com o dataset
+# M15 que cobre a janela (2023-11→2025-03).
+TIME_ANCHORS_CORT1 = [
+    (64.5, "2023-12-04T00:00:00+00:00"),
+    (431.0, "2024-04-22T00:00:00+00:00"),
+    (587.0, "2024-06-18T00:00:00+00:00"),
+    (1112.5, "2024-12-31T00:00:00+00:00"),
 ]
 
 # Override de ROI por mapa (D17): detect_chart_roi acha x1=843 na aula porque
@@ -393,6 +435,12 @@ ROI_OVERRIDES = {
     # cortaria no eixo. 2 needles: magic/ (espaços) + cópias do upload.
     "xauusd_m15 17.12 to 25.12": (0, 0, 1264, 675),
     "xauusd_m15_17.12_to_25.12": (0, 0, 1264, 675),
+    # Cort 1: detect_chart_roi devolve (0,0,1110,545) — x1 para na
+    # vertical de 31/12 e corta o eixo de preço (caixas x≥1229), o fim
+    # das linhas h (x=1227) e as diagonais; y1=514 antes das caixas de
+    # data (y≥517, senão viram "linha h"). y0=0 mantido (toolbar não
+    # forma linha: densidade <0.5).
+    "cort 1": (0, 0, 1227, 514),
 }
 
 # Âncoras de tempo (x, data-hora do servidor, dígitos literais +00:00).
@@ -466,6 +514,10 @@ _MAP_DISPATCH = {
     # — sem efeito de ordem.
     "xauusd_m15 17.12 to 25.12": (REF_LEVELS_MINMAP_M15_BIG, TIME_ANCHORS_MINMAP_M15_BIG),
     "xauusd_m15_17.12_to_25.12": (REF_LEVELS_MINMAP_M15_BIG, TIME_ANCHORS_MINMAP_M15_BIG),
+    # Cort 1: needle = "cort 1" (stem de `magic/Bigmap2030/Cort 1.png`);
+    # único no repo (varredura 2026-12-30: 1/… imagens) e nenhum needle
+    # existente casa neste stem nem vice-versa — sem efeito de ordem.
+    "cort 1": (REF_LEVELS_CORT1, TIME_ANCHORS_CORT1),
 }
 
 

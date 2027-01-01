@@ -622,3 +622,14 @@ def test_simulate_scale_out_sl_wins_same_bar_as_tp1():
     t = res.trades[0]
     assert t.reason == "sl"
     assert t.r == pytest.approx(-1.0)
+
+
+def test_help_does_not_crash(capsys):
+    """Regression: literal %% no help do --exit quebrava argparse (%-format)."""
+    from VisionMap.python.backtest_compare import main
+
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+    assert exc.value.code == 0
+    out = capsys.readouterr().out
+    assert "50% + TP2=linha 50%" in out

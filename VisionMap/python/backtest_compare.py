@@ -1282,7 +1282,7 @@ def main(argv=None) -> int:
                          "dist = alvo/stop da tabela condicionada D37 (so "
                          "diagonais); hdist = SL de linha + TP dist com "
                          "guarda MIN_RR (hibridos D38); scale = scale-out "
-                         "50/50 (TP1=min(linha,dist) 50% + TP2=linha 50%)")
+                         "50/50 (TP1=min(linha,dist) 50%% + TP2=linha 50%%)")
     ap.add_argument("--exit-variant", choices=sorted(VALID_EXIT_VARIANTS),
                     default=DEFAULT_EXIT_VARIANT,
                     help="variante da saida: p50/tgt75/p75 (D37) ou "
